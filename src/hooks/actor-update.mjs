@@ -35,6 +35,17 @@ function hasActorIdentitySheetChange(changes) {
   return false;
 }
 
+function hasActorEquipmentSheetChange(changes) {
+  for (const path of collectChangePaths(changes)) {
+    if (path === "system.equipment" || path.startsWith("system.equipment.")) return true;
+  }
+  return false;
+}
+
+function hasActorSheetRenderChange(changes) {
+  return hasActorIdentitySheetChange(changes) || hasActorEquipmentSheetChange(changes);
+}
+
 export function buildActorUpdateHooks({
   characteristics,
   normalizeArchetypeBonusValue,
@@ -59,7 +70,7 @@ export function buildActorUpdateHooks({
 } = {}) {
   async function handleUpdateActorIdentitySheetRender(actor, changes) {
     if (!isCharacterLikeActor(actor)) return;
-    if (!hasActorIdentitySheetChange(changes)) return;
+    if (!hasActorSheetRenderChange(changes)) return;
     renderOpenActorSheetsForActor(actor);
   }
 

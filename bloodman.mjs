@@ -4171,7 +4171,10 @@ class BloodmanActorSheet extends BaseActorSheet {
       if (updated) {
         this._lastGenericActorSheetPersist = { signature, at: Date.now() };
         try {
-          foundry.utils.setProperty(this.actor, path, value);
+          const localValue = shouldRenderDerivedUi
+            ? foundry.utils.getProperty(this.actor, path) ?? value
+            : value;
+          foundry.utils.setProperty(this.actor, path, localValue);
         } catch (_error) {
           // The document update is authoritative; this only keeps the open sheet responsive.
         }
@@ -8742,4 +8745,3 @@ class BloodmanItemSheet extends BaseItemSheet {
     }
   }
 }
-

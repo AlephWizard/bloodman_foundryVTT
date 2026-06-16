@@ -169,11 +169,16 @@ export function createEquipmentCurrencyRules({
     nextEquipment.monnaies = normalizedType;
     nextEquipment.monnaiesActuel = normalizedCurrent.value;
 
+    const writeUpdateValue = (path, value) => {
+      if (Object.prototype.hasOwnProperty.call(updateData, path)) updateData[path] = value;
+      writeProperty(updateData, path, value);
+    };
+
     if (hasEquipmentRootUpdate) {
-      writeProperty(updateData, equipmentPath, nextEquipment);
+      writeUpdateValue(equipmentPath, nextEquipment);
     } else {
-      writeProperty(updateData, currencyTypePath, nextEquipment.monnaies);
-      writeProperty(updateData, currencyCurrentPath, nextEquipment.monnaiesActuel);
+      writeUpdateValue(currencyTypePath, nextEquipment.monnaies);
+      writeUpdateValue(currencyCurrentPath, nextEquipment.monnaiesActuel);
     }
 
     return {

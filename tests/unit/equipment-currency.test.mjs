@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
 import { createEquipmentCurrencyRules } from "../../src/rules/equipment-currency.mjs";
-
-function parseSimpleArithmeticInput(value) {
-  const raw = String(value ?? "").trim();
-  if (!raw) return { ok: true, empty: true, value: 0 };
-  const numeric = Number(raw.replace(",", "."));
-  if (!Number.isFinite(numeric)) return { ok: false, empty: false, value: Number.NaN };
-  return { ok: true, empty: false, value: numeric };
-}
+import { parseSimpleArithmeticInput } from "../../src/rules/numeric-input.mjs";
 
 function toFiniteNumber(value, fallback = 0) {
   const numeric = Number(value);
@@ -94,6 +87,7 @@ async function run() {
   assert.equal(rules.roundCurrencyValue(10.0000001), 10);
 
   assert.deepEqual(rules.normalizeCurrencyCurrentValue("15.5", 0), { ok: true, value: 15.5 });
+  assert.deepEqual(rules.normalizeCurrencyCurrentValue("2*3-1", 0), { ok: true, value: 5 });
   assert.deepEqual(rules.normalizeCurrencyCurrentValue("", 0), { ok: true, value: 0 });
   assert.deepEqual(rules.normalizeCurrencyCurrentValue("-1", 12), { ok: false, value: 12 });
   assert.deepEqual(rules.normalizeCurrencyCurrentValue("not-a-number", 9), { ok: false, value: 9 });
@@ -132,8 +126,19 @@ async function run() {
     pathUpdateData
   );
   assert.deepEqual(pathResult, { changed: true, invalid: false, currencyCurrent: 20 });
+  assert.equal(pathUpdateData["system.equipment.monnaies"], "Credits");
+  assert.equal(pathUpdateData["system.equipment.monnaiesActuel"], 20);
   assert.equal(getProperty(pathUpdateData, "system.equipment.monnaies"), "Credits");
   assert.equal(getProperty(pathUpdateData, "system.equipment.monnaiesActuel"), 20);
+
+  const formulaUpdateData = { "system.equipment.monnaiesActuel": "2*3-1" };
+  const formulaResult = rules.normalizeActorEquipmentCurrencyUpdateData(
+    { system: { equipment: { monnaies: "Or", monnaiesActuel: 7 } } },
+    formulaUpdateData
+  );
+  assert.deepEqual(formulaResult, { changed: true, invalid: false, currencyCurrent: 5 });
+  assert.equal(formulaUpdateData["system.equipment.monnaiesActuel"], 5);
+  assert.equal(getProperty(formulaUpdateData, "system.equipment.monnaiesActuel"), 5);
 
   const invalidUpdateData = { "system.equipment.monnaiesActuel": "-10" };
   const invalidResult = rules.normalizeActorEquipmentCurrencyUpdateData(
