@@ -55,6 +55,42 @@ export function createActorItemDndController({
     return Math.max(1, Math.floor(rawColumns));
   }
 
+  function getClosestItemListInContainer(container, eventLike) {
+    const HTMLElementClass = getHTMLElementClass();
+    if (!isHTMLElementLike(container, HTMLElementClass)) return null;
+    const lists = Array.from(container.querySelectorAll?.("ol.item-list") || [])
+      .filter(list => isHTMLElementLike(list, HTMLElementClass));
+    if (!lists.length) return null;
+    if (lists.length === 1) return lists[0];
+
+    const nativeEvent = eventLike?.originalEvent || eventLike;
+    const pointerX = Number(nativeEvent?.clientX);
+    const pointerY = Number(nativeEvent?.clientY);
+    if (!Number.isFinite(pointerX) || !Number.isFinite(pointerY)) return lists[0];
+
+    let closest = lists[0];
+    let closestDistance = Number.POSITIVE_INFINITY;
+    for (const list of lists) {
+      const rect = list.getBoundingClientRect?.();
+      if (!rect) continue;
+      const left = Number(rect.left);
+      const right = Number(rect.right);
+      const top = Number(rect.top);
+      const bottom = Number(rect.bottom);
+      if (![left, right, top, bottom].every(Number.isFinite)) continue;
+      if (pointerX >= left && pointerX <= right && pointerY >= top && pointerY <= bottom) return list;
+
+      const clampedX = Math.max(left, Math.min(pointerX, right));
+      const clampedY = Math.max(top, Math.min(pointerY, bottom));
+      const distance = Math.hypot(pointerX - clampedX, pointerY - clampedY);
+      if (distance < closestDistance) {
+        closest = list;
+        closestDistance = distance;
+      }
+    }
+    return closest;
+  }
+
   function getItemListDropTargetFromEvent(_sheet, eventLike) {
     const HTMLElementClass = getHTMLElementClass();
     const nativeEvent = eventLike?.originalEvent || eventLike;
@@ -62,13 +98,13 @@ export function createActorItemDndController({
       ? eventLike.currentTarget
       : null;
     if (currentTarget?.matches?.("ol.item-list")) return currentTarget;
-    const currentList = currentTarget?.querySelector?.("ol.item-list");
+    const currentList = getClosestItemListInContainer(currentTarget, eventLike);
     if (isHTMLElementLike(currentList, HTMLElementClass)) return currentList;
     const target = isHTMLElementLike(nativeEvent?.target, HTMLElementClass) ? nativeEvent.target : null;
     const targetList = target?.closest?.("ol.item-list");
     if (isHTMLElementLike(targetList, HTMLElementClass)) return targetList;
     const dropContainer = target?.closest?.("[data-item-list-drop-target='true']");
-    const containerList = dropContainer?.querySelector?.("ol.item-list");
+    const containerList = getClosestItemListInContainer(dropContainer, eventLike);
     return isHTMLElementLike(containerList, HTMLElementClass) ? containerList : null;
   }
 
@@ -325,6 +361,24 @@ export function createActorItemDndController({
       return normalized;
     }
     return "";
+  }
+
+  function getExternalItemDropEffect(data = null, payloadOverride = null) {
+    const override = payloadOverride && typeof payloadOverride === "object" ? payloadOverride : null;
+    const hasExplicitActorId = Boolean(String(override?.actorId || data?.actorId || "").trim());
+    const sourceRefs = [
+      override?.actorUuid,
+      data?.actorUuid,
+      data?.parentUuid,
+      data?.uuid,
+      data?.documentUuid
+    ].map(value => String(value || "").trim()).filter(Boolean);
+
+    const hasActorSource = hasExplicitActorId || sourceRefs.some(ref => (
+      ref.startsWith("Actor.")
+      || ref.includes(".Actor.")
+    ));
+    return hasActorSource ? "move" : "copy";
   }
 
   function getItemDropInFlightKeys(sheet) {
@@ -716,7 +770,7 @@ export function createActorItemDndController({
       eventLike?.preventDefault?.();
       nativeEvent?.preventDefault?.();
       if (nativeEvent?.dataTransfer) {
-        nativeEvent.dataTransfer.dropEffect = String(override?.actorId || data?.actorId || data?.uuid || "").includes("Actor.") ? "move" : "copy";
+        nativeEvent.dataTransfer.dropEffect = getExternalItemDropEffect(data, override);
       }
       clearItemReorderVisualState(sheet);
       sheet.highlightEquiperAvecDropTarget(equiperAvecParent);
@@ -736,7 +790,7 @@ export function createActorItemDndController({
     eventLike?.preventDefault?.();
     nativeEvent?.preventDefault?.();
     if (nativeEvent?.dataTransfer) {
-      nativeEvent.dataTransfer.dropEffect = String(override?.actorId || data?.actorId || data?.uuid || "").includes("Actor.") ? "move" : "copy";
+      nativeEvent.dataTransfer.dropEffect = getExternalItemDropEffect(data, override);
     }
     clearItemReorderVisualState(sheet);
     list.classList?.add?.("is-reorder-target");
@@ -810,6 +864,7 @@ export function createActorItemDndController({
 
   return {
     getItemListColumnCountFromElement,
+    getClosestItemListInContainer,
     getItemListDropTargetFromEvent,
     shouldSkipItemListContainerDelegate,
     getItemListReorderScopeFromElement,
@@ -829,6 +884,7 @@ export function createActorItemDndController({
     buildFoundryItemDragPayload,
     setDragTransferData,
     getExternalItemDragTypeFromData,
+    getExternalItemDropEffect,
     getItemDropInFlightKeys,
     buildExternalItemDropKey,
     clearItemReorderVisualState,

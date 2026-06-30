@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { createActorItemDndController } from "../../src/sheets/actor-item-dnd.mjs";
 
 class FakeElement {
-  constructor({ dataset = {}, classes = [], item = null } = {}) {
+  constructor({ dataset = {}, classes = [], item = null, rect = null } = {}) {
     this.dataset = { ...dataset };
     this.classes = new Set(classes);
     this.item = item;
+    this.rect = rect;
     this.children = [];
     this.classList = {
       add: name => this.classes.add(name),
@@ -46,7 +47,7 @@ class FakeElement {
   }
 
   getBoundingClientRect() {
-    return { left: 0, top: 0, width: 100, height: 40, right: 100, bottom: 40 };
+    return this.rect || { left: 0, top: 0, width: 100, height: 40, right: 100, bottom: 40 };
   }
 }
 
@@ -227,6 +228,61 @@ async function run() {
   assert.equal(controller.getItemListColumnCountFromElement(sheet, list), 2);
   assert.equal(controller.normalizeCarryColumn("objects-3"), "objects-3");
   assert.equal(controller.isCarryColumnAllowedForItemType(sheet, "objects-3", "objet"), true);
+  assert.equal(controller.getExternalItemDropEffect(null, { actorId: "actor-b", itemType: "objet" }), "move");
+  assert.equal(controller.getExternalItemDropEffect({ type: "Item", uuid: "Actor.actor-b.Item.i1" }), "move");
+  assert.equal(controller.getExternalItemDropEffect({ type: "Item", uuid: "Compendium.bloodman.items.Item.template" }), "copy");
+
+  const dragOverDataTransfer = { dropEffect: "" };
+  let dragOverPrevented = false;
+  controller.onExternalItemListDragOver(sheet, {
+    currentTarget: list,
+    target: list,
+    dataTransfer: dragOverDataTransfer,
+    preventDefault() {
+      dragOverPrevented = true;
+    }
+  }, {
+    actorId: "actor-b",
+    actorUuid: "Actor.actor-b",
+    itemId: "foreign-object",
+    itemType: "objet"
+  });
+  assert.equal(dragOverPrevented, true);
+  assert.equal(dragOverDataTransfer.dropEffect, "move");
+
+  const carryContainer = new FakeElement({ dataset: { itemListDropTarget: "true" } });
+  const carryListOne = new FakeElement({
+    classes: ["item-list"],
+    dataset: { carryColumn: "objects-1" },
+    rect: { left: 0, top: 0, width: 100, height: 200, right: 100, bottom: 200 }
+  });
+  const carryListTwo = new FakeElement({
+    classes: ["item-list"],
+    dataset: { carryColumn: "objects-2" },
+    rect: { left: 120, top: 0, width: 100, height: 200, right: 220, bottom: 200 }
+  });
+  const carryListThree = new FakeElement({
+    classes: ["item-list"],
+    dataset: { carryColumn: "objects-3" },
+    rect: { left: 240, top: 0, width: 100, height: 200, right: 340, bottom: 200 }
+  });
+  carryContainer.children.push(carryListOne, carryListTwo, carryListThree);
+  carryListOne.parent = carryContainer;
+  carryListTwo.parent = carryContainer;
+  carryListThree.parent = carryContainer;
+  assert.equal(
+    controller.getClosestItemListInContainer(carryContainer, { clientX: 290, clientY: 50 }),
+    carryListThree
+  );
+  assert.equal(
+    controller.getItemListDropTargetFromEvent(sheet, {
+      currentTarget: carryContainer,
+      target: carryContainer,
+      clientX: 150,
+      clientY: 50
+    }),
+    carryListTwo
+  );
 
   itemA.column = "objects-1";
   itemB.column = "objects-2";

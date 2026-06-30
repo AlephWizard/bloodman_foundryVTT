@@ -22,6 +22,15 @@ async function run() {
       permission: 0,
       testUserPermission: () => false,
       system: { price: "oops" }
+    },
+    f: {
+      id: "f",
+      type: "objet",
+      parent: {
+        id: "source-parent",
+        documentName: "Actor"
+      },
+      system: { price: "8" }
     }
   };
 
@@ -45,6 +54,13 @@ async function run() {
   });
   assert.equal(transfers.length, 1);
   assert.equal(transfers[0].sourceActor.id, "source-1");
+
+  const parentTransfers = await rules.resolveActorTransferEntries({
+    entries: [{ id: "f" }],
+    targetActorId: "target"
+  });
+  assert.equal(parentTransfers.length, 1);
+  assert.equal(parentTransfers[0].sourceActor.id, "source-parent");
 
   assert.deepEqual(
     await rules.resolveDropPermissionState({
@@ -72,7 +88,7 @@ async function run() {
 
   assert.deepEqual(
     await rules.resolveDropPermissionState({
-      entries: [{ id: "a" }],
+      entries: [{ id: "a" }, { id: "f" }],
       targetActorId: "target",
       currentUser: { id: "u1" },
       isGM: false,
@@ -100,7 +116,8 @@ async function run() {
       { id: "b", quantity: 3 }, // counted
       { id: "c", quantity: 1 }, // same actor => ignored
       { id: "d", quantity: 1 }, // pack but source null => counted in purchase path by original logic
-      { id: "e", quantity: 1 }  // invalid price
+      { id: "e", quantity: 1 }, // invalid price
+      { id: "f", quantity: 1 }  // parent actor => ignored
     ],
     targetActorId: "target"
   });
@@ -110,10 +127,12 @@ async function run() {
   });
 
   const incomingCarried = await rules.computeIncomingCarriedItemCount({
-    entries: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "e" }],
+    entries: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "e" }, { id: "f" }],
     targetActorId: "target"
   });
-  assert.equal(incomingCarried, 4);
+  assert.equal(incomingCarried, 5);
+
+  assert.equal(rules.resolveDroppedItemSourceActor(droppedTable.f).id, "source-parent");
 }
 
 run()

@@ -29,6 +29,27 @@ export function createDropEvaluationRules({
     ? getCarriedItemSlots
     : () => 1;
 
+  function resolveDroppedItemSourceActor(droppedItem) {
+    if (!droppedItem) return null;
+    if (droppedItem.actor) return droppedItem.actor;
+
+    const parent = droppedItem.parent || null;
+    if (!parent) return null;
+    if (parent.documentName === "Actor") return parent;
+    if (parent.actor?.documentName === "Actor") return parent.actor;
+    if (
+      parent.items
+      && (
+        typeof parent.createEmbeddedDocuments === "function"
+        || typeof parent.updateEmbeddedDocuments === "function"
+        || typeof parent.deleteEmbeddedDocuments === "function"
+      )
+    ) {
+      return parent;
+    }
+    return null;
+  }
+
   async function resolveActorTransferEntries({
     entries = [],
     targetActorId = ""
@@ -37,7 +58,7 @@ export function createDropEvaluationRules({
     for (const entry of entries) {
       const droppedItem = await resolveDropData(entry).catch(() => null);
       if (!droppedItem) continue;
-      const sourceActor = droppedItem.actor;
+      const sourceActor = resolveDroppedItemSourceActor(droppedItem);
       if (!sourceActor || sourceActor?.id === targetActorId) continue;
       transfers.push({ entry, droppedItem, sourceActor });
     }
@@ -57,7 +78,7 @@ export function createDropEvaluationRules({
     for (const entry of entries) {
       const droppedItem = await resolveDropData(entry).catch(() => null);
       if (!droppedItem) continue;
-      const sourceActor = droppedItem.actor;
+      const sourceActor = resolveDroppedItemSourceActor(droppedItem);
       if (sourceActor?.id === targetActorId) continue;
       const isMenuSource = !sourceActor;
       if (isMenuSource && !canDropMenuItems) return { allowed: false, reason: "role" };
@@ -83,7 +104,7 @@ export function createDropEvaluationRules({
     for (const entry of entries) {
       const droppedItem = await resolveDropData(entry).catch(() => null);
       if (!droppedItem) continue;
-      const sourceActor = droppedItem.actor;
+      const sourceActor = resolveDroppedItemSourceActor(droppedItem);
       if (sourceActor?.id === targetActorId) continue;
       if (sourceActor) continue;
       const priceState = getUnitPrice(droppedItem);
@@ -111,7 +132,7 @@ export function createDropEvaluationRules({
       const droppedItem = await resolveDropData(entry).catch(() => null);
       if (!droppedItem || !carriedTypes.has(droppedItem.type)) continue;
       if (!shouldCountCarried(droppedItem)) continue;
-      const sourceActor = droppedItem.actor;
+      const sourceActor = resolveDroppedItemSourceActor(droppedItem);
       if (sourceActor?.id === targetActorId) continue;
       incomingCarriedItemCount += Math.max(1, Math.floor(Number(resolveCarriedItemSlots(droppedItem)) || 1));
     }
@@ -119,6 +140,7 @@ export function createDropEvaluationRules({
   }
 
   return {
+    resolveDroppedItemSourceActor,
     resolveActorTransferEntries,
     resolveDropPermissionState,
     resolveDropPurchaseSummary,

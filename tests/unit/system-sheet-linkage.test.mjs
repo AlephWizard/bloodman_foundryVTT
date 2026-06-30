@@ -139,6 +139,12 @@ function assertAbilitiesPowersDropScopes(templateText, label) {
 }
 
 function assertEquipmentObjectColumns(templateText, label) {
+  assert.equal(
+    templateText.includes('<div class="equip-block" data-item-list-drop-target="true">')
+      && templateText.includes('<div class="equip-block equip-block-objects" data-item-list-drop-target="true">'),
+    true,
+    `${label} actor sheet should make equipment blocks broad item drop targets`
+  );
   for (const [column, contextName] of [
     ["objects-1", "objectColumnOneItems"],
     ["objects-2", "objectColumnTwoItems"],
@@ -151,6 +157,26 @@ function assertEquipmentObjectColumns(templateText, label) {
       `${label} actor sheet should expose object carry column ${column}`
     );
   }
+}
+
+function assertTransportDropSupport(templateText, runtimeSource, label) {
+  assert.equal(
+    templateText.includes('data-transport-drop')
+      && templateText.includes('name="system.equipment.transports"')
+      && templateText.includes("{{#each transportNpcs}}")
+      && templateText.includes("{{this.typeLabel}}"),
+    true,
+    `${label} actor sheet should expose a transport actor drop zone with dynamic type labels`
+  );
+  assert.equal(
+    runtimeSource.includes('html.on("dragover", "[data-transport-drop]"')
+      && runtimeSource.includes('html.on("drop", "[data-transport-drop]"')
+      && runtimeSource.includes("async _onDropTransportNpc(event, data)")
+      && runtimeSource.includes("isTransportActorType(actorType)")
+      && runtimeSource.includes("this.queueSheetRender(false)"),
+    true,
+    "Actor sheets should handle transport actor drops directly and render the added transport immediately"
+  );
 }
 
 function collectLocalCssImports(relativePath, seen = new Set()) {
@@ -270,6 +296,8 @@ function run() {
   assertAbilitiesPowersDropScopes(npcSheetTemplate, "NPC");
   assertEquipmentObjectColumns(playerSheetTemplate, "Player");
   assertEquipmentObjectColumns(npcSheetTemplate, "NPC");
+  assertTransportDropSupport(playerSheetTemplate, runtimeSource, "Player");
+  assertTransportDropSupport(npcSheetTemplate, runtimeSource, "NPC");
 
   assert.equal(
     runtimeSource.includes('const CARRY_COLUMN_OBJECTS_THREE = "objects-3"')

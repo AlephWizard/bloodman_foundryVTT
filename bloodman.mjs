@@ -3384,6 +3384,16 @@ function getTransportNpcRefs(actor) {
     .filter(ref => ref.length > 0);
 }
 
+function isTransportActorType(actorType) {
+  return actorType === PLAYER_ACTOR_TYPE || actorType === NPC_ACTOR_TYPE;
+}
+
+function getTransportActorTypeLabel(actorType) {
+  if (actorType === PLAYER_ACTOR_TYPE) return "PJ";
+  if (actorType === NPC_ACTOR_TYPE) return "PNJ";
+  return "Fiche";
+}
+
 function resolveTransportNpcSync(ref) {
   const normalizedRef = String(ref || "").trim();
   if (!normalizedRef) return null;
@@ -3396,11 +3406,11 @@ function resolveTransportNpcSync(ref) {
   for (const candidate of syncCandidates) {
     if (!candidate.includes(".")) continue;
     const resolved = compatFromUuidSync(candidate);
-    if (resolved?.type === "personnage-non-joueur") return resolved;
+    if (isTransportActorType(resolved?.type)) return resolved;
   }
 
   const worldActor = game.actors?.get(normalizedRef) || null;
-  if (worldActor?.type === "personnage-non-joueur") return worldActor;
+  if (isTransportActorType(worldActor?.type)) return worldActor;
 
   return null;
 }
@@ -3420,7 +3430,7 @@ async function resolveTransportNpc(ref) {
     : [`Actor.${normalizedRef}`];
   for (const candidate of uuidCandidates) {
     const resolved = await compatFromUuid(candidate).catch(() => null);
-    if (resolved?.type === "personnage-non-joueur") return resolved;
+    if (isTransportActorType(resolved?.type)) return resolved;
   }
 
   return syncResolved;
@@ -3440,6 +3450,7 @@ function buildTransportNpcDisplayData(actor) {
         id: ref,
         name: fallbackName,
         img: "icons/svg/mystery-man.svg",
+        typeLabel: "Fiche",
         missing: true
       });
       continue;
@@ -3451,7 +3462,8 @@ function buildTransportNpcDisplayData(actor) {
       ref,
       id,
       name,
-      img
+      img,
+      typeLabel: getTransportActorTypeLabel(npc.type)
     });
   }
   return transportNpcs;
@@ -6142,6 +6154,24 @@ class BloodmanActorSheet extends BaseActorSheet {
       this.queueAutoResizeToContent(true);
     });
 
+    html.on("dragover", "[data-transport-drop]", ev => {
+      const nativeEvent = ev?.originalEvent || ev;
+      const data = getDragEventData(nativeEvent);
+      if (String(data?.type || "").trim().toLowerCase() !== "actor") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (nativeEvent?.dataTransfer) nativeEvent.dataTransfer.dropEffect = "link";
+    });
+
+    html.on("drop", "[data-transport-drop]", async ev => {
+      const nativeEvent = ev?.originalEvent || ev;
+      const data = getDragEventData(nativeEvent);
+      if (String(data?.type || "").trim().toLowerCase() !== "actor") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      await this._onDropTransportNpc(ev, data);
+    });
+
     html.on("click", ".char-edit-toggle", ev => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -6697,8 +6727,8 @@ class BloodmanActorSheet extends BaseActorSheet {
       const itemList = nativeEvent?.target?.closest?.("ol.item-list");
       if (itemList instanceof HTMLElement) return this.onItemReorderDrop(event);
     }
-    if (data?.type === "Actor") {
-      const handled = await this._onDropTransportNpc(event, data);
+    if (String(data?.type || "").trim().toLowerCase() === "actor") {
+      const handled = await this._onDropTransportNpc(nativeEvent, data);
       if (handled) return;
     }
     return this.callBaseOnDrop(event);
@@ -7129,23 +7159,38 @@ class BloodmanActorSheet extends BaseActorSheet {
   }
 
   async _onDropTransportNpc(event, data) {
-    const transportZone = event.target?.closest?.("[data-transport-drop]");
+    const nativeEvent = event?.originalEvent || event;
+    const transportZone = nativeEvent?.target?.closest?.("[data-transport-drop]")
+      || event?.currentTarget?.closest?.("[data-transport-drop]")
+      || null;
     if (!transportZone) return false;
-    let droppedActor = await Actor.implementation.fromDropData(data).catch(() => null);
+    const actorDocumentClass = Actor?.implementation?.fromDropData ? Actor.implementation : Actor;
+    let droppedActor = await actorDocumentClass?.fromDropData?.(data).catch(() => null);
     if (!droppedActor && data?.uuid) {
       droppedActor = await resolveTransportNpc(data.uuid);
     }
     if (!droppedActor && data?.id) {
       droppedActor = await resolveTransportNpc(data.id);
     }
-    if (!droppedActor || droppedActor.type !== "personnage-non-joueur") return true;
+    if (!droppedActor || !isTransportActorType(droppedActor.type)) {
+      ui.notifications?.warn(tl(
+        "BLOODMAN.Notifications.InvalidTransportActorDrop",
+        "Deposez une fiche de personnage ou de personnage non-joueur dans Transport."
+      ));
+      return true;
+    }
 
     const ref = String(data?.uuid || droppedActor.uuid || droppedActor.id || "").trim();
     if (!ref) return true;
 
     const refs = getTransportNpcRefs(this.actor);
     if (refs.includes(ref)) return true;
-    await this.applyActorUpdate({ "system.equipment.transportNpcs": [...refs, ref] });
+    const nextRefs = [...refs, ref];
+    const updated = await this.applyActorUpdate({ "system.equipment.transportNpcs": nextRefs });
+    if (updated) {
+      foundry.utils.setProperty(this.actor, "system.equipment.transportNpcs", nextRefs);
+      this.queueSheetRender(false);
+    }
     return true;
   }
 

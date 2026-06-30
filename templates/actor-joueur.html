@@ -267,7 +267,7 @@
         </div>
         <div class="equipment-layout">
           <div class="equipment-column equipment-column-primary">
-            <div class="equip-block">
+            <div class="equip-block" data-item-list-drop-target="true">
               <div class="equip-title"><i class="fa-solid fa-gun"></i> {{localize "BLOODMAN.Equipment.Weapons"}}</div>
               <div class="weapon-header-row">
                 <textarea
@@ -416,7 +416,7 @@
               </div>
             </div>
 
-            <div class="equip-block">
+            <div class="equip-block" data-item-list-drop-target="true">
               <div class="equip-title"><i class="fa-solid fa-shield-halved"></i> {{localize "BLOODMAN.Equipment.Protections"}}</div>
               <textarea
                 class="bm-autogrow-field equip-autogrow-field"
@@ -479,7 +479,7 @@
           </div>
           <div class="equipment-column equipment-column-secondary">
 
-        <div class="equip-block equip-block-objects">
+        <div class="equip-block equip-block-objects" data-item-list-drop-target="true">
           <div class="equip-title equip-title-row">
             <span class="equip-title-label">
               <i class="fa-solid fa-box-open"></i> {{localize "BLOODMAN.Equipment.Objects"}}
@@ -708,7 +708,7 @@
                 <a class="transport-npc-delete" title="{{localize 'BLOODMAN.Common.Delete'}}">&times;</a>
                 <img class="item-icon transport-npc-open" src="{{this.img}}" />
                 <span class="item-name transport-npc-open">{{this.name}}</span>
-                <span class="item-meta">PNJ</span>
+                <span class="item-meta">{{this.typeLabel}}</span>
               </li>
             {{/each}}
           </ol>
@@ -878,4 +878,3 @@
     </section>
   </section>
 </form>
-
