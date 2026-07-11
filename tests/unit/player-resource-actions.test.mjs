@@ -32,7 +32,16 @@ async function run() {
       updates.push({ data, options });
     }
   });
-  const npc = createActor({ id: "n1", name: "Boss", type: "personnage-non-joueur" });
+  const npc = createActor({
+    id: "n1",
+    name: "Boss",
+    type: "personnage-non-joueur",
+    pp: { current: 2, max: 6 },
+    pv: { current: 4, max: 9 },
+    update: async (data, options) => {
+      updates.push({ data, options });
+    }
+  });
   const selectedTokens = [
     { document: { id: "t1", actorId: "a1" }, actor: player },
     { document: { id: "t1-duplicate", actorId: "a1" }, actor: player },
@@ -48,6 +57,7 @@ async function run() {
   });
 
   assert.deepEqual(rules.getSelectedPlayerActors().map(actor => actor.id), ["a1"]);
+  assert.deepEqual(rules.getSelectedVitalResourceActors().map(actor => actor.id), ["a1", "n1"]);
 
   const grant = await rules.grantVoyageXpToSelectedPlayers(3);
   assert.equal(grant.reason, "ok");
@@ -58,21 +68,41 @@ async function run() {
     "system.resources.voyage.max": 8
   });
 
+  updates.length = 0;
   const ppRestore = await rules.restoreFullPpToSelectedPlayers({ selectedTokens });
   assert.equal(ppRestore.reason, "ok");
-  assert.deepEqual(ppRestore.restores, [{ actorName: "Ada", previousPp: 1, maxPp: 4, changed: true }]);
-  assert.deepEqual(updates.at(-1), {
-    data: { "system.resources.pp.current": 4 },
-    options: { bloodmanAllowVitalResourceUpdate: true }
-  });
+  assert.deepEqual(ppRestore.restores, [
+    { actorName: "Ada", previousPp: 1, maxPp: 4, changed: true },
+    { actorName: "Boss", previousPp: 2, maxPp: 6, changed: true }
+  ]);
+  assert.deepEqual(updates, [
+    {
+      data: { "system.resources.pp.current": 4 },
+      options: { bloodmanAllowVitalResourceUpdate: true }
+    },
+    {
+      data: { "system.resources.pp.current": 6 },
+      options: { bloodmanAllowVitalResourceUpdate: true }
+    }
+  ]);
 
+  updates.length = 0;
   const pvRestore = await rules.restoreFullPvToSelectedPlayers({ selectedTokens });
   assert.equal(pvRestore.reason, "ok");
-  assert.deepEqual(pvRestore.restores, [{ actorName: "Ada", previousPv: 3, maxPv: 7, changed: true }]);
-  assert.deepEqual(updates.at(-1), {
-    data: { "system.resources.pv.current": 7 },
-    options: { bloodmanAllowVitalResourceUpdate: true }
-  });
+  assert.deepEqual(pvRestore.restores, [
+    { actorName: "Ada", previousPv: 3, maxPv: 7, changed: true },
+    { actorName: "Boss", previousPv: 4, maxPv: 9, changed: true }
+  ]);
+  assert.deepEqual(updates, [
+    {
+      data: { "system.resources.pv.current": 7 },
+      options: { bloodmanAllowVitalResourceUpdate: true }
+    },
+    {
+      data: { "system.resources.pv.current": 9 },
+      options: { bloodmanAllowVitalResourceUpdate: true }
+    }
+  ]);
 
   await rules.postVoyageXpGrantSummary({
     reason: "ok",

@@ -1112,7 +1112,8 @@ const playerResourceActionRules = createPlayerResourceActionRules({
   getCanvas: () => globalThis.canvas,
   createChatMessage: data => globalThis.ChatMessage?.create?.(data),
   warn: (...args) => bmLog.warn(...args),
-  playerActorType: PLAYER_ACTOR_TYPE
+  playerActorType: PLAYER_ACTOR_TYPE,
+  npcActorType: NPC_ACTOR_TYPE
 });
 
 const parseLooseNumericInput = ruleParseLooseNumericInput;
@@ -1599,6 +1600,10 @@ function getPlayerCountOnScene() {
 
 function getSelectedVoyageXpRecipientActors(controlledTokens = null) {
   return playerResourceActionRules.getSelectedPlayerActors(controlledTokens);
+}
+
+function getSelectedVitalResourceRecipientActors(controlledTokens = null) {
+  return playerResourceActionRules.getSelectedVitalResourceActors(controlledTokens);
 }
 
 function formatVoyageXpGrantLine(actorName, amount) {
@@ -3074,7 +3079,7 @@ function showSelectedFullPpRestoreConfirmDialog() {
 
   const selectedTokens = [...(globalThis.canvas?.tokens?.controlled || [])];
   const selectedCount = Array.isArray(selectedTokens) ? selectedTokens.length : 0;
-  const recipients = getSelectedVoyageXpRecipientActors(selectedTokens);
+  const recipients = getSelectedVitalResourceRecipientActors(selectedTokens);
   if (!selectedCount || !recipients.length) {
     void restoreFullPpToSelectedPlayers({ selectedTokens }).then(postFullPpRestoreSummary);
     return;
@@ -3084,11 +3089,11 @@ function showSelectedFullPpRestoreConfirmDialog() {
   const titleText = tl("BLOODMAN.Dialogs.FullPPRestore.Title", "Restauration PP");
   const promptText = tl(
     "BLOODMAN.Dialogs.FullPPRestore.Prompt",
-    "Restaurer integralement les points de puissance (PP) des tokens joueurs selectionnes ?"
+    "Restaurer integralement les points de puissance (PP) des tokens selectionnes ?"
   );
   const selectionHint = tl(
     "BLOODMAN.Dialogs.FullPPRestore.SelectionHint",
-    "{selected} token(s) selectionne(s), {eligible} token(s) joueur(s) concerne(s).",
+    "{selected} token(s) selectionne(s), {eligible} personnage(s) concerne(s).",
     { selected: selectedCount, eligible: recipients.length }
   );
   const confirmLabel = tl("BLOODMAN.Dialogs.FullPPRestore.Confirm", "Restaurer");
@@ -3130,7 +3135,7 @@ function showSelectedFullPvRestoreConfirmDialog() {
 
   const selectedTokens = [...(globalThis.canvas?.tokens?.controlled || [])];
   const selectedCount = Array.isArray(selectedTokens) ? selectedTokens.length : 0;
-  const recipients = getSelectedVoyageXpRecipientActors(selectedTokens);
+  const recipients = getSelectedVitalResourceRecipientActors(selectedTokens);
   if (!selectedCount || !recipients.length) {
     void restoreFullPvToSelectedPlayers({ selectedTokens }).then(postFullPvRestoreSummary);
     return;
@@ -3140,11 +3145,11 @@ function showSelectedFullPvRestoreConfirmDialog() {
   const titleText = tl("BLOODMAN.Dialogs.FullPVRestore.Title", "Restauration PV");
   const promptText = tl(
     "BLOODMAN.Dialogs.FullPVRestore.Prompt",
-    "Restaurer integralement les points de vie (PV) des tokens joueurs selectionnes ?"
+    "Restaurer integralement les points de vie (PV) des tokens selectionnes ?"
   );
   const selectionHint = tl(
     "BLOODMAN.Dialogs.FullPVRestore.SelectionHint",
-    "{selected} token(s) selectionne(s), {eligible} token(s) joueur(s) concerne(s).",
+    "{selected} token(s) selectionne(s), {eligible} personnage(s) concerne(s).",
     { selected: selectedCount, eligible: recipients.length }
   );
   const confirmLabel = tl("BLOODMAN.Dialogs.FullPVRestore.Confirm", "Restaurer");

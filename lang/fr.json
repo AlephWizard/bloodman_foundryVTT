@@ -230,14 +230,14 @@
       },
       "FullPPRestore": {
         "Title": "Restauration PP",
-        "Prompt": "Restaurer integralement les points de puissance (PP) des tokens joueurs selectionnes ?",
-        "SelectionHint": "{selected} token(s) selectionne(s), {eligible} token(s) joueur(s) concerne(s).",
+        "Prompt": "Restaurer integralement les points de puissance (PP) des tokens selectionnes ?",
+        "SelectionHint": "{selected} token(s) selectionne(s), {eligible} personnage(s) concerne(s).",
         "Confirm": "Restaurer"
       },
       "FullPVRestore": {
         "Title": "Restauration PV",
-        "Prompt": "Restaurer integralement les points de vie (PV) des tokens joueurs selectionnes ?",
-        "SelectionHint": "{selected} token(s) selectionne(s), {eligible} token(s) joueur(s) concerne(s).",
+        "Prompt": "Restaurer integralement les points de vie (PV) des tokens selectionnes ?",
+        "SelectionHint": "{selected} token(s) selectionne(s), {eligible} personnage(s) concerne(s).",
         "Confirm": "Restaurer"
       },
       "InsufficientFundsTransfer": {
@@ -286,14 +286,14 @@
       "VoyageXPGrantPartialFailure": "{count} attribution(s) d'XP voyage n'ont pas pu etre appliquees.",
       "FullPPRestoreLine": "{actor} : PP {before} -> {after}.",
       "FullPPRestoreAlreadyFullLine": "{actor} a deja tous ses PP ({max}/{max}).",
-      "FullPPRestoreNoSelection": "Selectionnez au moins un token joueur pour restaurer les PP.",
-      "FullPPRestoreNoRecipients": "Aucun token joueur selectionne pour restaurer les PP.",
+      "FullPPRestoreNoSelection": "Selectionnez au moins un token de personnage pour restaurer les PP.",
+      "FullPPRestoreNoRecipients": "Aucun token de personnage selectionne pour restaurer les PP.",
       "FullPPRestoreAllFailed": "Aucune restauration de PP n'a pu etre appliquee.",
       "FullPPRestorePartialFailure": "{count} restauration(s) de PP n'ont pas pu etre appliquees.",
       "FullPVRestoreLine": "{actor} : PV {before} -> {after}.",
       "FullPVRestoreAlreadyFullLine": "{actor} a deja tous ses PV ({max}/{max}).",
-      "FullPVRestoreNoSelection": "Selectionnez au moins un token joueur pour restaurer les PV.",
-      "FullPVRestoreNoRecipients": "Aucun token joueur selectionne pour restaurer les PV.",
+      "FullPVRestoreNoSelection": "Selectionnez au moins un token de personnage pour restaurer les PV.",
+      "FullPVRestoreNoRecipients": "Aucun token de personnage selectionne pour restaurer les PV.",
       "FullPVRestoreAllFailed": "Aucune restauration de PV n'a pu etre appliquee.",
       "FullPVRestorePartialFailure": "{count} restauration(s) de PV n'ont pas pu etre appliquees.",
       "ItemAudioMissing": "Aucun fichier audio selectionne pour {item}.",

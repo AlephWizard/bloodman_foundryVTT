@@ -45,7 +45,8 @@ export function createPlayerResourceActionRules({
   getCanvas,
   createChatMessage,
   warn,
-  playerActorType = "personnage"
+  playerActorType = "personnage",
+  npcActorType = "personnage-non-joueur"
 } = {}) {
   const normalizeInteger = typeof normalizeNonNegativeInteger === "function"
     ? normalizeNonNegativeInteger
@@ -59,6 +60,11 @@ export function createPlayerResourceActionRules({
     : async data => globalThis.ChatMessage?.create?.(data);
   const logWarn = typeof warn === "function" ? warn : () => {};
   const normalizedPlayerActorType = String(playerActorType || "personnage").trim().toLowerCase();
+  const normalizedNpcActorType = String(npcActorType || "personnage-non-joueur").trim().toLowerCase();
+  const normalizedVitalResourceActorTypes = new Set([
+    normalizedPlayerActorType,
+    normalizedNpcActorType
+  ].filter(Boolean));
 
   function getControlledTokens(options = {}) {
     if (Array.isArray(options.selectedTokens)) return options.selectedTokens;
@@ -76,6 +82,25 @@ export function createPlayerResourceActionRules({
       if (!actor) continue;
       const type = String(actor.type || "").trim().toLowerCase();
       if (type !== normalizedPlayerActorType) continue;
+      const key = String(actor.uuid || actor.id || tokenDocument?.uuid || tokenDocument?.id || tokenDocument?.actorId || "");
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      recipients.push(actor);
+    }
+    return recipients;
+  }
+
+  function getSelectedVitalResourceActors(controlledTokens = null) {
+    const tokens = Array.isArray(controlledTokens) ? controlledTokens : getControlledTokens();
+    const gameLike = readGame();
+    const recipients = [];
+    const seen = new Set();
+    for (const token of tokens) {
+      const tokenDocument = getTokenDocument(token);
+      const actor = getTokenActor(token, tokenDocument, gameLike);
+      if (!actor) continue;
+      const type = String(actor.type || "").trim().toLowerCase();
+      if (!normalizedVitalResourceActorTypes.has(type)) continue;
       const key = String(actor.uuid || actor.id || tokenDocument?.uuid || tokenDocument?.id || tokenDocument?.actorId || "");
       if (!key || seen.has(key)) continue;
       seen.add(key);
@@ -201,7 +226,7 @@ export function createPlayerResourceActionRules({
       return { selectedTokens, restores: [], failures: [], reason: "no-selection" };
     }
 
-    const recipients = getSelectedPlayerActors(selectedTokens);
+    const recipients = getSelectedVitalResourceActors(selectedTokens);
     if (!recipients.length) {
       return { selectedTokens, restores: [], failures: [], reason: "no-recipients" };
     }
@@ -311,9 +336,9 @@ export function createPlayerResourceActionRules({
     if (!result) return false;
     const lines = [];
     if (result.reason === "no-selection") {
-      lines.push(tl("BLOODMAN.Notifications.FullPPRestoreNoSelection", "Selectionnez au moins un token joueur pour restaurer les PP."));
+      lines.push(tl("BLOODMAN.Notifications.FullPPRestoreNoSelection", "Selectionnez au moins un token de personnage pour restaurer les PP."));
     } else if (result.reason === "no-recipients") {
-      lines.push(tl("BLOODMAN.Notifications.FullPPRestoreNoRecipients", "Aucun token joueur selectionne pour restaurer les PP."));
+      lines.push(tl("BLOODMAN.Notifications.FullPPRestoreNoRecipients", "Aucun token de personnage selectionne pour restaurer les PP."));
     } else if (result.reason === "all-failed") {
       lines.push(tl("BLOODMAN.Notifications.FullPPRestoreAllFailed", "Aucune restauration de PP n'a pu etre appliquee."));
     } else {
@@ -339,9 +364,9 @@ export function createPlayerResourceActionRules({
     if (!result) return false;
     const lines = [];
     if (result.reason === "no-selection") {
-      lines.push(tl("BLOODMAN.Notifications.FullPVRestoreNoSelection", "Selectionnez au moins un token joueur pour restaurer les PV."));
+      lines.push(tl("BLOODMAN.Notifications.FullPVRestoreNoSelection", "Selectionnez au moins un token de personnage pour restaurer les PV."));
     } else if (result.reason === "no-recipients") {
-      lines.push(tl("BLOODMAN.Notifications.FullPVRestoreNoRecipients", "Aucun token joueur selectionne pour restaurer les PV."));
+      lines.push(tl("BLOODMAN.Notifications.FullPVRestoreNoRecipients", "Aucun token de personnage selectionne pour restaurer les PV."));
     } else if (result.reason === "all-failed") {
       lines.push(tl("BLOODMAN.Notifications.FullPVRestoreAllFailed", "Aucune restauration de PV n'a pu etre appliquee."));
     } else {
@@ -365,6 +390,7 @@ export function createPlayerResourceActionRules({
 
   return {
     getSelectedPlayerActors,
+    getSelectedVitalResourceActors,
     formatVoyageXpGrantLine,
     grantVoyageXpToSelectedPlayers,
     formatFullPpRestoreLine,

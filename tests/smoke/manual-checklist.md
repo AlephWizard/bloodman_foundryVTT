@@ -128,8 +128,8 @@ Objectif: valider rapidement le systeme Bloodman dans Foundry VTT v14 apres une 
 - [ ] Deplacer le panneau et verifier qu'il reste dans le viewport.
 - [ ] Recharger la world et verifier que la position client est conservee.
 - [ ] Cliquer `XP`, attribuer de l'XP voyage a un token joueur, puis verifier le chat et la ressource voyage.
-- [ ] Cliquer `FULL PV` avec un token joueur selectionne et verifier la restauration.
-- [ ] Cliquer `FULL PP` avec un token joueur selectionne et verifier la restauration.
+- [ ] Cliquer `FULL PV` avec un token joueur puis un token PNJ selectionne et verifier la restauration.
+- [ ] Cliquer `FULL PP` avec un token joueur puis un token PNJ selectionne et verifier la restauration.
 - [ ] Comme joueur, provoquer une demande d'ajustement chaos via reroll et verifier que le GM la recoit/applique sans erreur.
 
 ## Fiches Items
