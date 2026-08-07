@@ -2,12 +2,14 @@
 
 ## Project Structure
 - `bloodman.mjs`: point d'entree principal, hooks, sheets et orchestration.
+- `src/dice/lazy-roll-helpers.mjs`: facade asynchrone chargeant le moteur de jets a la premiere action.
 - `src/dice/roll-helpers.mjs`: orchestration publique des jets, degats, ressources et fallback socket.
 - `src/dice/damage-config-options.mjs`: options et validation des formules de degats.
 - `src/dice/damage-dialog-memory.mjs`: persistance utilisateur de la configuration de degats.
 - `src/dice/weapon-category.mjs`: normalisation des types/catégories d'armes.
 - `src/compat/`: couche de compatibilite Foundry (version + wrappers API instables).
-- `src/migrations/`: migrations de donnees versionnees et idempotentes.
+- `src/migrations/settings.mjs`: enregistrement leger des settings de migration au `init`.
+- `src/migrations/index.mjs`: migrations de donnees versionnees et idempotentes, chargees au `ready` uniquement chez le MJ.
 - `src/hooks/`: handlers et wrappers de hooks Foundry extraits par domaine (canvas, cycles de vie actor/item, items derives, combat/tokens, HUD).
 - `src/hooks/actor-lifecycle.mjs`: orchestration `updateActor` et invalidation des caches de fiches ouvertes.
 - `src/hooks/item-lifecycle.mjs`: orchestration `createItem` / `preCreateItem` / `preUpdateItem` / `updateItem` / `deleteItem`, en gardant l'ordre des normalisations.
@@ -37,7 +39,7 @@
 - `utils/`: points de compatibilite (re-exports) pour anciens chemins.
 - `templates/`: vues Handlebars des sheets Actor/Item.
 - `templates/partials/`: fragments Handlebars partages et precharges au `init`.
-- `styles/`: CSS du systeme, avec `styles/bloodman.css` comme facade d'imports.
+- `styles/`: CSS du systeme; le manifest charge directement les feuilles finales dans l'ordre de cascade, tandis que `styles/bloodman.css` reste la facade documentaire.
 - `styles/base/`: fondations partagees et surcharges communes.
 - `styles/actors/`: sections CSS de la fiche acteur `personnage` / `personnage-non-joueur`.
 - `styles/dialogs/`: styles des dialogues Bloodman.
@@ -109,6 +111,10 @@
 
 ## Tests Locaux
 - Unitaires (si Node disponible):
+- `node --test tests/unit/*.test.mjs` (suite complete)
+- `node tests/unit/startup-loading.test.mjs`
+- `node tests/unit/lazy-roll-helpers.test.mjs`
+- `node tests/unit/migration-settings.test.mjs`
 - `node tests/unit/actor-item-dnd.test.mjs`
 - `node tests/unit/compat-version.test.mjs`
 - `node tests/unit/migrations-note.test.mjs`

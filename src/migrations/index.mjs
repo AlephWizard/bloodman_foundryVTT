@@ -1,9 +1,14 @@
 import { bmLog } from "../core/logger.mjs";
 import { SYSTEM_ID } from "../core/constants.mjs";
+import {
+  INCLUDE_COMPENDIUMS_SETTING_KEY,
+  LAST_REPORT_SETTING_KEY,
+  SCHEMA_SETTING_KEY,
+  hasBloodmanMigrationSettingsRegistry as hasSettingsRegistry
+} from "./settings.mjs";
 
-const SCHEMA_SETTING_KEY = "schemaVersion";
-const INCLUDE_COMPENDIUMS_SETTING_KEY = "includeCompendiumMigrations";
-const LAST_REPORT_SETTING_KEY = "lastMigrationReport";
+export { registerBloodmanMigrationSettings } from "./settings.mjs";
+
 const NOTE_BACKUP_FLAG_PATH = "flags.bloodman.migrations.noteBackup";
 const CURRENCY_CURRENT_MAX = 1_000_000;
 const NPC_ROLE_OPTIONS = new Set(["", "sbire", "sbire-fort", "boss-seul"]);
@@ -136,10 +141,6 @@ function areArraysEqual(left, right) {
   return true;
 }
 
-function hasSettingsRegistry() {
-  return Boolean(globalThis.game?.settings && typeof game.settings.register === "function");
-}
-
 function readMigrationSetting(settingKey, fallback) {
   try {
     return game.settings.get(SYSTEM_ID, settingKey);
@@ -150,43 +151,6 @@ function readMigrationSetting(settingKey, fallback) {
 
 async function writeMigrationSetting(settingKey, value) {
   return game.settings.set(SYSTEM_ID, settingKey, value);
-}
-
-export function registerBloodmanMigrationSettings() {
-  if (!hasSettingsRegistry()) return;
-  const registerSettingIfMissing = (settingKey, config) => {
-    const settingPath = `${SYSTEM_ID}.${settingKey}`;
-    if (game.settings.settings?.has?.(settingPath)) return false;
-    game.settings.register(SYSTEM_ID, settingKey, config);
-    return true;
-  };
-
-  registerSettingIfMissing(SCHEMA_SETTING_KEY, {
-    name: "Bloodman schema version",
-    hint: "Internal schema migration version for Bloodman.",
-    scope: "world",
-    config: false,
-    type: Number,
-    default: 0
-  });
-
-  registerSettingIfMissing(INCLUDE_COMPENDIUMS_SETTING_KEY, {
-    name: "Bloodman include compendiums in startup migrations",
-    hint: "When enabled, unlocked Actor and Item compendiums are migrated at startup.",
-    scope: "world",
-    config: false,
-    type: Boolean,
-    default: false
-  });
-
-  registerSettingIfMissing(LAST_REPORT_SETTING_KEY, {
-    name: "Bloodman last migration report",
-    hint: "Internal JSON report of the last migration run.",
-    scope: "world",
-    config: false,
-    type: String,
-    default: ""
-  });
 }
 
 function getStoredSchemaVersion() {

@@ -76,7 +76,34 @@ function assertCssImportsAreAcyclic(entryPath, stack = [], seen = new Set()) {
 
 function run() {
   const manifest = JSON.parse(readText("system.json"));
-  assert.deepEqual(manifest.styles, ["styles/bloodman.css"], "System manifest should load the CSS import facade only");
+  assert.deepEqual(manifest.styles, [
+    "styles/base/foundation.css",
+    "styles/ui/chaos-panel.css",
+    "styles/dialogs/bloodman-dialogs.css",
+    "styles/dialogs/player-resource-actions.css",
+    "styles/ui/document-create-type-icons.css",
+    "styles/dialogs/bloodman-dialog-responsive.css",
+    "styles/chat.css",
+    "styles/ui/token-hud.css",
+    "styles/base/item-sheet-shared-overrides.css",
+    "styles/ui/chaos-panel-overrides.css",
+    "styles/dialogs/bloodman-dialog-overrides.css",
+    "styles/ui/chaos-panel-final.css",
+    "styles/dialogs/drop-decision.css",
+    "styles/actors/actor-personnage-core.css",
+    "styles/actors/actor-personnage-reference-layout.css",
+    "styles/actors/actor-personnage-characteristics-layout.css",
+    "styles/actors/actor-personnage-visual-pass.css",
+    "styles/actors/actor-personnage-window.css",
+    "styles/actors/actor-personnage-responsive.css",
+    "styles/actors/actor-personnage-ux.css",
+    "styles/actors/actor-personnage-dark-theme.css",
+    "styles/features/carried-items.css",
+    "styles/items/item-unified-core.css",
+    "styles/items/item-unified-layout.css",
+    "styles/items/item-unified-polish.css",
+    "styles/base/visual-refinements.css"
+  ], "System manifest should load leaf styles directly in facade cascade order");
 
   assert.deepEqual(parseCssImports(readText("styles/bloodman.css")), [
     "./bloodman-base.css",

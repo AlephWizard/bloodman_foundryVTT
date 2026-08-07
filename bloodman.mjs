@@ -1,4 +1,13 @@
-import { applyDamageToActor, doCharacteristicRoll, doDamageRoll, doDirectDamageRoll, doGrowthRoll, doHealRoll, getWeaponCategory, normalizeWeaponType, postDamageTakenChatMessage } from "./src/dice/roll-helpers.mjs";
+import {
+  applyDamageToActor,
+  doCharacteristicRoll,
+  doDamageRoll,
+  doDirectDamageRoll,
+  doGrowthRoll,
+  doHealRoll,
+  postDamageTakenChatMessage
+} from "./src/dice/lazy-roll-helpers.mjs";
+import { getWeaponCategory, normalizeWeaponType } from "./src/dice/weapon-category.mjs";
 import { bmLog } from "./src/core/logger.mjs";
 import {
   CHAT_ROLL_TYPES,
@@ -76,10 +85,7 @@ import {
   socketOn,
   socketOff
 } from "./src/compat/index.mjs";
-import {
-  registerBloodmanMigrationSettings,
-  runBloodmanMigrations
-} from "./src/migrations/index.mjs";
+import { registerBloodmanMigrationSettings } from "./src/migrations/settings.mjs";
 import { buildCanvasReadyHooks } from "./src/hooks/canvas-ready.mjs";
 import { buildItemDerivedSyncHooks } from "./src/hooks/item-derived-sync.mjs";
 import { createItemLifecycleHooks } from "./src/hooks/item-lifecycle.mjs";
@@ -3190,12 +3196,13 @@ Hooks.once("ready", async () => {
   } catch (error) {
     bmLog.error("socket handler registration failed", { error });
   }
+  if (!game.user?.isGM) return;
   try {
+    const { runBloodmanMigrations } = await import("./src/migrations/index.mjs");
     await runBloodmanMigrations();
   } catch (error) {
     bmLog.error("migration runner failed", { error });
   }
-  if (!game.user?.isGM) return;
   const startupNormalizationState = await startupNormalizationRunner.runIfNeeded();
   if (!startupNormalizationState.ran) {
     bmLog.info("startup normalization skipped", {
