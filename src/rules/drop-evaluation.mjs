@@ -3,6 +3,7 @@ export function createDropEvaluationRules({
   roundCurrencyValue,
   getDropItemQuantity,
   getDroppedItemUnitPrice,
+  getDropItemTemplateChildren,
   carriedItemTypes,
   shouldCountCarriedItem,
   getCarriedItemSlots
@@ -19,6 +20,22 @@ export function createDropEvaluationRules({
   const getUnitPrice = typeof getDroppedItemUnitPrice === "function"
     ? getDroppedItemUnitPrice
     : () => ({ ok: true, value: 0 });
+  const getTemplateChildren = typeof getDropItemTemplateChildren === "function"
+    ? getDropItemTemplateChildren
+    : item => {
+      const linkData = item?.system?.link;
+      if (!linkData || typeof linkData !== "object") return [];
+      const normalizedEnabled = String(linkData.equiperAvecEnabled ?? "").trim().toLowerCase();
+      const enabled = linkData.equiperAvecEnabled === true
+        || linkData.equiperAvecEnabled === 1
+        || normalizedEnabled === "true"
+        || normalizedEnabled === "1"
+        || normalizedEnabled === "on"
+        || normalizedEnabled === "yes";
+      return enabled && Array.isArray(linkData.equiperAvecTemplates)
+        ? linkData.equiperAvecTemplates.filter(entry => entry && typeof entry === "object")
+        : [];
+    };
   const carriedTypes = carriedItemTypes instanceof Set
     ? carriedItemTypes
     : new Set(Array.isArray(carriedItemTypes) ? carriedItemTypes : []);
@@ -110,11 +127,21 @@ export function createDropEvaluationRules({
       const priceState = getUnitPrice(droppedItem);
       if (!priceState.ok) {
         hasInvalidPrice = true;
-        continue;
+      } else if (priceState.value > 0) {
+        const quantity = getQuantity(entry, droppedItem);
+        totalCost += priceState.value * quantity;
       }
-      if (!(priceState.value > 0)) continue;
       const quantity = getQuantity(entry, droppedItem);
-      totalCost += priceState.value * quantity;
+      const templateChildren = getTemplateChildren(droppedItem);
+      for (const templateChild of templateChildren) {
+        const childPriceState = getUnitPrice(templateChild);
+        if (!childPriceState.ok) {
+          hasInvalidPrice = true;
+          continue;
+        }
+        if (!(childPriceState.value > 0)) continue;
+        totalCost += childPriceState.value * quantity;
+      }
     }
 
     return {

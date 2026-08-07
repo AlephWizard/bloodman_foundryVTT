@@ -31,6 +31,49 @@ async function run() {
         documentName: "Actor"
       },
       system: { price: "8" }
+    },
+    g: {
+      id: "g",
+      type: "arme",
+      actor: null,
+      system: {
+        price: "20",
+        link: {
+          equiperAvecEnabled: true,
+          equiperAvecTemplates: [
+            { id: "g-child-1", type: "objet", system: { price: "5" } },
+            { id: "g-child-2", type: "implant", system: { price: "2.5" } }
+          ]
+        }
+      }
+    },
+    h: {
+      id: "h",
+      type: "objet",
+      actor: null,
+      system: {
+        price: "",
+        link: {
+          equiperAvecEnabled: true,
+          equiperAvecTemplates: [
+            { id: "h-child-1", type: "module", system: { price: "oops" } }
+          ]
+        }
+      }
+    },
+    i: {
+      id: "i",
+      type: "protection",
+      actor: null,
+      system: {
+        price: "7",
+        link: {
+          equiperAvecEnabled: false,
+          equiperAvecTemplates: [
+            { id: "i-child-1", type: "objet", system: { price: "99" } }
+          ]
+        }
+      }
     }
   };
 
@@ -124,6 +167,19 @@ async function run() {
   assert.deepEqual(purchase, {
     hasInvalidPrice: true,
     totalCost: 18
+  });
+
+  const purchaseWithTemplates = await rules.resolveDropPurchaseSummary({
+    entries: [
+      { id: "g", quantity: 2 },
+      { id: "h", quantity: 1 },
+      { id: "i", quantity: 1 }
+    ],
+    targetActorId: "target"
+  });
+  assert.deepEqual(purchaseWithTemplates, {
+    hasInvalidPrice: true,
+    totalCost: 62
   });
 
   const incomingCarried = await rules.computeIncomingCarriedItemCount({

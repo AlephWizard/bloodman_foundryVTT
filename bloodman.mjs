@@ -1410,6 +1410,7 @@ const dropEvaluationRules = createDropEvaluationRules({
   getCarriedItemSlots: item => getCarriedItemInventorySlots(item)
 });
 const {
+  resolveDroppedItemSourceActor: resolveDroppedItemSourceActorFromDrop,
   resolveActorTransferEntries: resolveActorTransferEntriesFromDrop,
   resolveDropPermissionState: resolveDropPermissionStateFromEntries,
   resolveDropPurchaseSummary: resolveDropPurchaseSummaryFromEntries,
@@ -4942,13 +4943,10 @@ class BloodmanActorSheet extends BaseActorSheet {
       const acceptedTypes = this.getItemListAcceptedTypesFromElement(list);
       const droppedItem = await this.resolveDroppedItemDocument(data);
       const droppedType = String(droppedItem?.type || "").trim().toLowerCase();
-      const equiperAvecParent = this.getEquiperAvecParentItemFromDropEvent(eventLike, { allowItemRow: true })
-        || this.getRememberedEquiperAvecDropTarget()
-        || this.getEquiperAvecParentFromListForDroppedItem(list, droppedItem, eventLike);
+      const equiperAvecParent = this.getEquiperAvecParentItemFromDropEvent(eventLike);
       if (equiperAvecParent) {
         const parentLink = resolveItemLinkState(equiperAvecParent);
         if (parentLink.equiperAvecEnabled) {
-          this.rememberEquiperAvecDropTarget(equiperAvecParent);
           return this.onEquiperAvecDrop(eventLike);
         }
       }
@@ -5001,10 +4999,7 @@ class BloodmanActorSheet extends BaseActorSheet {
   async onItemReorderDrop(eventLike) {
     const startedAt = startPerfTimer();
     const nativeEvent = eventLike?.originalEvent || eventLike;
-    if (
-      this.getEquiperAvecDropContainerFromEvent(eventLike)
-      || this.getRememberedEquiperAvecDropTarget()
-    ) {
+    if (this.getEquiperAvecDropContainerFromEvent(eventLike)) {
       return this.onEquiperAvecDrop(eventLike);
     }
     const payload = this.getItemReorderPayloadFromEvent(eventLike);
@@ -5214,7 +5209,7 @@ class BloodmanActorSheet extends BaseActorSheet {
   }
 
   rememberEquiperAvecDropTargetFromEvent(eventLike) {
-    const parentItem = this.getEquiperAvecParentItemFromDropEvent(eventLike, { allowItemRow: true });
+    const parentItem = this.getEquiperAvecParentItemFromDropEvent(eventLike);
     if (!parentItem) return null;
     return this.rememberEquiperAvecDropTarget(parentItem);
   }
@@ -5286,16 +5281,7 @@ class BloodmanActorSheet extends BaseActorSheet {
     const droppedItem = await this.resolveDroppedItemDocument(data);
     if (!droppedItem) return null;
 
-    const directParent = this.getEquiperAvecParentItemFromDropEvent(eventLike, { allowItemRow: true })
-      || this.getRememberedEquiperAvecDropTarget();
-    if (directParent) return directParent;
-
-    const list = this.getItemListDropTargetFromEvent(eventLike);
-    if (!(list instanceof HTMLElement)) return null;
-    const droppedType = String(droppedItem.type || "").trim().toLowerCase();
-    const acceptedTypes = this.getItemListAcceptedTypesFromElement(list);
-    if (acceptedTypes && acceptedTypes.has(droppedType)) return null;
-    return this.getEquiperAvecParentFromListForDroppedItem(list, droppedItem, eventLike);
+    return this.getEquiperAvecParentItemFromDropEvent(eventLike);
   }
 
   getEquiperAvecAcceptedTypes(container) {
@@ -5484,9 +5470,8 @@ class BloodmanActorSheet extends BaseActorSheet {
 
   async onEquiperAvecDrop(eventLike) {
     const container = this.getEquiperAvecDropContainerFromEvent(eventLike);
-    const parentItem = this.getEquiperAvecParentItemFromDropEvent(eventLike, { allowItemRow: true })
-      || this.getRememberedEquiperAvecDropTarget();
-    if (!container && !parentItem) {
+    const parentItem = this.getEquiperAvecParentItemFromDropEvent(eventLike);
+    if (!container || !parentItem) {
       this.clearRememberedEquiperAvecDropTarget();
       return false;
     }
@@ -5532,7 +5517,8 @@ class BloodmanActorSheet extends BaseActorSheet {
     }
     const droppedItem = await this.resolveDroppedItemDocument(data);
     const sourceOriginalType = String(droppedItem?.type || "").trim().toLowerCase();
-    if (droppedItem?.actor?.id === this.actor?.id) {
+    const sourceActor = resolveDroppedItemSourceActorFromDrop(droppedItem);
+    if (sourceActor?.id === this.actor?.id) {
       const linked = await this.linkChildItemToParent(parentItem, droppedItem, {
         acceptedTypes,
         sourceOriginalType
@@ -5541,18 +5527,86 @@ class BloodmanActorSheet extends BaseActorSheet {
       this.clearRememberedEquiperAvecDropTarget();
       return linked;
     }
+    if (!this.isEquiperAvecTypeCompatible(parentItem, droppedItem, acceptedTypes)) {
+      safeWarn(tl("BLOODMAN.Notifications.ItemLinkTypeIncompatible", "Type incompatible avec Equiper avec."));
+      this.clearRememberedEquiperAvecDropTarget();
+      return false;
+    }
+
+    const permissionState = await this.resolveDropPermissionState(data);
+    if (!permissionState.allowed) {
+      const notificationKey = resolveDropPermissionNotificationKey(permissionState);
+      ui.notifications?.warn(t(notificationKey));
+      this.clearRememberedEquiperAvecDropTarget();
+      return false;
+    }
+
+    const shouldPromptPurchase = !sourceActor;
+    let previousCurrency = null;
+    let deductedBeforeDrop = false;
+    let createItemOptions = {
+      bloodmanPreserveOriginalType: true,
+      [VOYAGE_XP_SKIP_CREATE_OPTION]: true
+    };
+    if (shouldPromptPurchase) {
+      const purchase = await this.resolveDropPurchaseSummary(data);
+      const preview = await this.buildDropDecisionPreview(data, purchase);
+      if (!preview) {
+        this.clearRememberedEquiperAvecDropTarget();
+        return false;
+      }
+      const selectedAction = await this.promptDropDecision(preview);
+      if (isDropDecisionClosed(selectedAction)) {
+        this.clearRememberedEquiperAvecDropTarget();
+        return false;
+      }
+
+      const shouldBuy = isDropDecisionBuy(selectedAction);
+      if (shouldBuy) {
+        previousCurrency = this.getActorCurrencyCurrentValue();
+        const purchaseState = resolveDropPurchaseState({
+          purchase,
+          currentCurrency: previousCurrency
+        });
+        if (purchaseState.reason === "invalid-price") {
+          ui.notifications?.warn(t("BLOODMAN.Notifications.InvalidPurchasePrice"));
+          this.clearRememberedEquiperAvecDropTarget();
+          return false;
+        }
+        if (purchaseState.reason === "insufficient-funds") {
+          ui.notifications?.warn(t("BLOODMAN.Notifications.NotEnoughCurrency", {
+            cost: formatCurrencyValue(purchaseState.totalCost),
+            current: formatCurrencyValue(purchaseState.currentCurrency)
+          }));
+          this.clearRememberedEquiperAvecDropTarget();
+          return false;
+        }
+        if (purchaseState.shouldDeduct) {
+          await this.applyActorUpdate({ "system.equipment.monnaiesActuel": purchaseState.nextCurrency });
+          deductedBeforeDrop = true;
+        }
+        createItemOptions = {
+          bloodmanPreserveOriginalType: true
+        };
+      }
+    }
 
     const beforeIds = new Set((this.actor?.items || []).map(item => String(item?.id || "").trim()).filter(Boolean));
     this._equiperAvecDropInProgress = true;
     let dropped = null;
     try {
       dropped = await this.withDropItemCreateOptions(
-        {
-          bloodmanPreserveOriginalType: true,
-          [VOYAGE_XP_SKIP_CREATE_OPTION]: true
-        },
+        createItemOptions,
         () => this.callBaseOnDropItem(eventLike, data)
       );
+      if (!dropped && deductedBeforeDrop && previousCurrency != null) {
+        await this.applyActorUpdate({ "system.equipment.monnaiesActuel": previousCurrency });
+      }
+    } catch (error) {
+      if (deductedBeforeDrop && previousCurrency != null) {
+        await this.applyActorUpdate({ "system.equipment.monnaiesActuel": previousCurrency });
+      }
+      throw error;
     } finally {
       this._equiperAvecDropInProgress = false;
     }
