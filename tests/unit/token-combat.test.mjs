@@ -45,6 +45,7 @@ function createHooks(overrides = {}) {
     tokenMoveLimitEpsilon: 0.000001,
     safeWarn: () => {},
     t: key => key,
+    confirmGmMoveLimitOverride: async () => false,
     setActorMoveGauge: async () => {},
     syncActorAndPrototypeImageFromTokenImage: async () => {},
     syncCombatantNameForToken: async () => {},
@@ -54,6 +55,38 @@ function createHooks(overrides = {}) {
     syncNpcDeadStatusToZeroPvForToken: async () => false,
     ...overrides
   });
+}
+
+function createCombatMoveHooks({
+  remaining = 0,
+  moveCost = 2,
+  actorType = "personnage",
+  confirmGmMoveLimitOverride = async () => false,
+  safeWarn = () => {},
+  setActorMoveGauge = async () => {}
+} = {}) {
+  return createHooks({
+    getTokenActorType: () => actorType,
+    isAssistantOrHigherRole: currentRole => Number(currentRole) >= 3,
+    getStartedActiveCombat: () => ({
+      active: true,
+      round: 1,
+      id: "combat-1",
+      combatants: [{ tokenId: "token-1" }]
+    }),
+    getCombatantForToken: (_combat, tokenDoc) => String(tokenDoc?.id || "") === "token-1"
+      ? { tokenId: "token-1" }
+      : null,
+    normalizeActorMoveGauge: () => ({ value: remaining, max: 3 }),
+    getTokenMoveDistanceInCells: () => moveCost,
+    safeWarn,
+    confirmGmMoveLimitOverride,
+    setActorMoveGauge
+  });
+}
+
+async function waitForQueuedPromise() {
+  await new Promise(resolve => setTimeout(resolve, 0));
 }
 
 async function run() {
@@ -150,6 +183,186 @@ async function run() {
 
     await hooks.onUpdateToken({ id: "token-npc" }, { statuses: ["dead"] }, {}, "u1");
     assert.equal(calls.length, 0);
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: false, id: "player-1", role: 1 },
+      users: new Map([["player-1", { isGM: false, id: "player-1", role: 1 }]]),
+      actors: { get: () => null }
+    },
+    foundryValue: {
+      utils: {
+        getProperty,
+        flattenObject: object => object || {},
+        deepClone: value => JSON.parse(JSON.stringify(value ?? {}))
+      }
+    }
+  }, async () => {
+    const warnings = [];
+    let confirmCalls = 0;
+    const tokenDoc = {
+      id: "token-1",
+      actor: { type: "personnage" },
+      update: async () => {
+        throw new Error("player movement should not be replayed");
+      }
+    };
+    const hooks = createCombatMoveHooks({
+      remaining: 0,
+      safeWarn: message => warnings.push(message),
+      confirmGmMoveLimitOverride: async () => {
+        confirmCalls += 1;
+        return true;
+      }
+    });
+
+    const result = hooks.onPreUpdateToken(tokenDoc, { x: 100 }, { bloodmanIgnoreMoveLimit: true }, "player-1");
+    assert.equal(result, false);
+    assert.equal(confirmCalls, 0);
+    assert.deepEqual(warnings, ["BLOODMAN.Notifications.MoveLimitExceeded"]);
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: true, id: "gm-1", role: 4 },
+      users: new Map([["gm-1", { isGM: true, id: "gm-1", role: 4 }]]),
+      actors: { get: () => null }
+    },
+    foundryValue: {
+      utils: {
+        getProperty,
+        flattenObject: object => object || {},
+        deepClone: value => JSON.parse(JSON.stringify(value ?? {}))
+      }
+    }
+  }, async () => {
+    let confirmCalls = 0;
+    const options = {};
+    const hooks = createCombatMoveHooks({
+      remaining: 3,
+      confirmGmMoveLimitOverride: async () => {
+        confirmCalls += 1;
+        return true;
+      }
+    });
+
+    const result = hooks.onPreUpdateToken({ id: "token-1", actor: { type: "personnage" } }, { x: 100 }, options, "gm-1");
+    assert.equal(result, undefined);
+    assert.equal(confirmCalls, 0);
+    assert.equal(options.bloodmanMoveCost, 2);
+    assert.equal(options.bloodmanMoveCombatId, "combat-1");
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: true, id: "gm-1", role: 4 },
+      users: new Map([["gm-1", { isGM: true, id: "gm-1", role: 4 }]]),
+      actors: { get: () => null }
+    },
+    foundryValue: {
+      utils: {
+        getProperty,
+        flattenObject: object => object || {},
+        deepClone: value => JSON.parse(JSON.stringify(value ?? {}))
+      }
+    }
+  }, async () => {
+    let confirmCalls = 0;
+    let updateCalls = 0;
+    const tokenDoc = {
+      id: "token-1",
+      actor: { type: "personnage" },
+      update: async () => {
+        updateCalls += 1;
+      }
+    };
+    const hooks = createCombatMoveHooks({
+      remaining: 0,
+      confirmGmMoveLimitOverride: async () => {
+        confirmCalls += 1;
+        return false;
+      }
+    });
+
+    const result = hooks.onPreUpdateToken(tokenDoc, { x: 100 }, {}, "gm-1");
+    await waitForQueuedPromise();
+    assert.equal(result, false);
+    assert.equal(confirmCalls, 1);
+    assert.equal(updateCalls, 0);
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: true, id: "gm-1", role: 4 },
+      users: new Map([["gm-1", { isGM: true, id: "gm-1", role: 4 }]]),
+      actors: { get: () => null }
+    },
+    foundryValue: {
+      utils: {
+        getProperty,
+        flattenObject: object => object || {},
+        deepClone: value => JSON.parse(JSON.stringify(value ?? {}))
+      }
+    }
+  }, async () => {
+    let confirmCalls = 0;
+    const updates = [];
+    const tokenDoc = {
+      id: "token-1",
+      actor: { type: "personnage" },
+      update: async (changes, options) => {
+        updates.push({ changes, options });
+      }
+    };
+    const hooks = createCombatMoveHooks({
+      remaining: 0,
+      confirmGmMoveLimitOverride: async () => {
+        confirmCalls += 1;
+        return true;
+      }
+    });
+
+    const result = hooks.onPreUpdateToken(tokenDoc, { x: 100 }, {}, "gm-1");
+    await waitForQueuedPromise();
+    assert.equal(result, false);
+    assert.equal(confirmCalls, 1);
+    assert.deepEqual(updates, [{
+      changes: { x: 100 },
+      options: { bloodmanGmMoveLimitOverrideConfirmed: true }
+    }]);
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: true, id: "gm-1", role: 4 },
+      users: new Map([["gm-1", { isGM: true, id: "gm-1", role: 4 }]]),
+      actors: { get: () => null }
+    },
+    foundryValue: {
+      utils: {
+        getProperty,
+        flattenObject: object => object || {},
+        deepClone: value => JSON.parse(JSON.stringify(value ?? {}))
+      }
+    }
+  }, async () => {
+    const moveGaugeUpdates = [];
+    const options = { bloodmanGmMoveLimitOverrideConfirmed: true };
+    const tokenDoc = { id: "token-1", actor: { type: "personnage" } };
+    const hooks = createCombatMoveHooks({
+      remaining: 0,
+      setActorMoveGauge: async (_actor, value, max) => {
+        moveGaugeUpdates.push({ value, max });
+      }
+    });
+
+    const result = hooks.onPreUpdateToken(tokenDoc, { x: 100 }, options, "gm-1");
+    assert.equal(result, undefined);
+    assert.equal(options.bloodmanMoveCost, 2);
+    assert.equal(options.bloodmanMoveCombatId, "combat-1");
+    await hooks.onUpdateToken(tokenDoc, { x: 100 }, options, "gm-1");
+    assert.deepEqual(moveGaugeUpdates, [{ value: 0, max: 3 }]);
   });
 }
 

@@ -2,6 +2,19 @@ function isCharacterLikeActorType(actorType) {
   return actorType === "personnage" || actorType === "personnage-non-joueur";
 }
 
+function clonePlainUpdateData(value) {
+  const foundryUtils = globalThis.foundry?.utils;
+  if (typeof foundryUtils?.deepClone === "function") return foundryUtils.deepClone(value);
+  if (typeof globalThis.structuredClone === "function") {
+    try {
+      return globalThis.structuredClone(value);
+    } catch (_error) {
+      // Fall through to the JSON clone for plain update data.
+    }
+  }
+  return JSON.parse(JSON.stringify(value ?? {}));
+}
+
 export function buildTokenCombatHooks({
   bmLog,
   getTokenActorType,
@@ -26,6 +39,7 @@ export function buildTokenCombatHooks({
   tokenMoveLimitEpsilon,
   safeWarn,
   t,
+  confirmGmMoveLimitOverride,
   setActorMoveGauge,
   syncActorAndPrototypeImageFromTokenImage,
   syncCombatantNameForToken,
@@ -133,8 +147,44 @@ export function buildTokenCombatHooks({
     resetCombatRuntimeKeys();
   }
 
+  function requestConfirmedGmMoveLimitOverride(tokenDoc, changes, options, context = {}) {
+    if (typeof confirmGmMoveLimitOverride !== "function" || typeof tokenDoc?.update !== "function") {
+      safeWarn(t("BLOODMAN.Notifications.MoveLimitExceeded", {
+        max: context.remaining ?? 0,
+        attempted: context.moveCost ?? 0
+      }));
+      return;
+    }
+
+    const confirmedChanges = clonePlainUpdateData(changes || {});
+    const confirmedOptions = clonePlainUpdateData(options || {});
+    delete confirmedOptions.bloodmanMoveCost;
+    delete confirmedOptions.bloodmanMoveCombatId;
+    confirmedOptions.bloodmanGmMoveLimitOverrideConfirmed = true;
+
+    void Promise.resolve(confirmGmMoveLimitOverride({
+      tokenDoc,
+      changes: confirmedChanges,
+      options: confirmedOptions,
+      ...context
+    }))
+      .then(confirmed => {
+        if (!confirmed) return null;
+        return tokenDoc.update(confirmedChanges, confirmedOptions);
+      })
+      .catch(error => {
+        bmLog.warn("[bloodman] GM move limit override confirmation failed", error);
+      });
+  }
+
   function onPreUpdateToken(tokenDoc, changes, options, userId) {
-    const updaterRole = game.users?.get(userId)?.role ?? game.user?.role;
+    if (!options || typeof options !== "object") options = {};
+    const sourceUserId = String(userId || "");
+    const currentUserId = String(game.user?.id || "");
+    const sourceUser = sourceUserId ? game.users?.get?.(sourceUserId) : null;
+    const updaterUser = sourceUser || (!sourceUserId || sourceUserId === currentUserId ? game.user : null);
+    const updaterRole = updaterUser?.role ?? game.user?.role;
+    const updaterIsGM = Boolean(updaterUser?.isGM);
     if (!isAssistantOrHigherRole(updaterRole)) {
       const blockedTokenImageUpdate = stripUpdatePaths(changes, tokenImageUpdatePaths);
       if (blockedTokenImageUpdate) {
@@ -143,7 +193,6 @@ export function buildTokenCombatHooks({
       }
     }
 
-    if (options?.bloodmanIgnoreMoveLimit) return;
     const hasX = foundry.utils.getProperty(changes, "x") != null;
     const hasY = foundry.utils.getProperty(changes, "y") != null;
     if (!hasX && !hasY) return;
@@ -153,8 +202,6 @@ export function buildTokenCombatHooks({
     const combatant = getCombatantForToken(combat, tokenDoc);
     if (!combatant) return;
 
-    const sourceUserId = String(userId || "");
-    const currentUserId = String(game.user?.id || "");
     if (sourceUserId && currentUserId && sourceUserId !== currentUserId) return;
 
     const actorType = getTokenActorType(tokenDoc);
@@ -169,6 +216,22 @@ export function buildTokenCombatHooks({
     const moveCost = Math.max(0, Math.ceil(Math.max(0, movedCells) - tokenMoveLimitEpsilon));
     if (moveCost <= tokenMoveLimitEpsilon) return;
     if (moveCost > remaining + tokenMoveLimitEpsilon) {
+      if (updaterIsGM && options?.bloodmanGmMoveLimitOverrideConfirmed) {
+        options.bloodmanMoveCost = moveCost;
+        options.bloodmanMoveCombatId = String(combat.id || "");
+        return;
+      }
+      if (updaterIsGM) {
+        requestConfirmedGmMoveLimitOverride(tokenDoc, changes, options, {
+          actor,
+          actorType,
+          combat,
+          combatant,
+          remaining,
+          moveCost
+        });
+        return false;
+      }
       safeWarn(t("BLOODMAN.Notifications.MoveLimitExceeded", { max: remaining, attempted: moveCost }));
       return false;
     }

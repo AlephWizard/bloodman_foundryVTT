@@ -240,6 +240,10 @@
         "SelectionHint": "{selected} token(s) selectionne(s), {eligible} personnage(s) concerne(s).",
         "Confirm": "Restaurer"
       },
+      "MoveLimitOverride": {
+        "Title": "Depassement de mouvement",
+        "Prompt": "Vous vous appretez a deplacer ce personnage au-dela de sa valeur de deplacement disponible. Voulez-vous continuer ?"
+      },
       "InsufficientFundsTransfer": {
         "Title": "Fonds insuffisants",
         "Eyebrow": "Verification MJ",

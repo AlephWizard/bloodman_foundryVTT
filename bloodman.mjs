@@ -3185,6 +3185,57 @@ function showSelectedFullPvRestoreConfirmDialog() {
   if (dialog?.render) dialog.render(true);
 }
 
+function confirmGmMoveLimitOverride() {
+  if (!game.user?.isGM) return Promise.resolve(false);
+  if (typeof getDialogClass() !== "function" && typeof getDialogV2Class() !== "function") return Promise.resolve(false);
+
+  const escapeHtml = escapeChatMarkup;
+  const titleText = tl("BLOODMAN.Dialogs.MoveLimitOverride.Title", "Depassement de mouvement");
+  const promptText = tl(
+    "BLOODMAN.Dialogs.MoveLimitOverride.Prompt",
+    "Vous vous appretez a deplacer ce personnage au-dela de sa valeur de deplacement disponible. Voulez-vous continuer ?"
+  );
+  const yesLabel = tl("BLOODMAN.Common.Yes", "Oui");
+  const noLabel = tl("BLOODMAN.Common.No", "Non");
+  const content = `<form class="bm-move-limit-override-dialog">
+    <p>${escapeHtml(promptText)}</p>
+  </form>`;
+
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      resolve(Boolean(value));
+    };
+
+    const dialog = createBloodmanDialog(
+      {
+        title: titleText,
+        content,
+        buttons: {
+          yes: {
+            label: yesLabel,
+            callback: () => finish(true)
+          },
+          no: {
+            label: noLabel,
+            callback: () => finish(false)
+          }
+        },
+        default: "no",
+        close: () => finish(false)
+      },
+      {
+        classes: ["bloodman-damage-dialog", "bloodman-move-limit-override-dialog"],
+        width: 460
+      }
+    );
+    if (dialog?.render) dialog.render(true);
+    else finish(false);
+  });
+}
+
 const itemNormalizationRules = createItemNormalizationRules({
   normalizeNonNegativeInteger,
   toCheckboxBoolean,
@@ -3498,6 +3549,7 @@ const tokenCombatHooks = buildTokenCombatHooks({
   tokenMoveLimitEpsilon: TOKEN_MOVE_LIMIT_EPSILON,
   safeWarn,
   t,
+  confirmGmMoveLimitOverride,
   setActorMoveGauge,
   syncActorAndPrototypeImageFromTokenImage,
   syncCombatantNameForToken,
