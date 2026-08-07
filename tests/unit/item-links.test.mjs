@@ -6,8 +6,12 @@ import {
   ITEM_LINK_TRIGGER_ITEM_USE,
   createItemLinkDeletionRules,
   createItemLinkRules,
+  getActorItemById,
+  getLinkedParentItemId,
+  isActorItemLinkedChild,
   isUsageLinkedItem,
   resolveItemLinkData,
+  shouldDisplayEquiperAvec,
   shouldItemApplyGlobalBonuses
 } from "../../src/rules/item-links.mjs";
 
@@ -134,6 +138,10 @@ async function run() {
     true
   );
 
+  assert.equal(shouldDisplayEquiperAvec({ system: { link: { equiperAvecEnabled: false } } }, 0), false);
+  assert.equal(shouldDisplayEquiperAvec({ system: { link: { equiperAvecEnabled: false } } }, 1), true);
+  assert.equal(shouldDisplayEquiperAvec({ system: { link: { equiperAvecEnabled: true } } }, 0), true);
+
   const linkedItem = {
     system: {
       link: {
@@ -222,6 +230,56 @@ async function run() {
   assert.deepEqual(normalizedLinkedChild.link.equiperAvec, []);
   assert.equal(getProperty(linkedChildUpdate, "system.link.equiperAvecEnabled"), false);
   assert.deepEqual(getProperty(linkedChildUpdate, "system.link.equiperAvec"), []);
+
+  const parentWithChildUpdate = {
+    "system.link.equiperAvecEnabled": false,
+    "system.link.equiperAvec": ["accessory-1"]
+  };
+  const parentWithChild = {
+    id: "weapon-with-child",
+    system: {
+      link: {
+        parentItemId: "",
+        equiperAvecEnabled: false,
+        equiperAvec: ["accessory-1"]
+      }
+    }
+  };
+  const normalizedParentWithChild = rules.normalizeItemLinkUpdate(
+    parentWithChild,
+    parentWithChildUpdate,
+    { includeSourceWhenMissing: false }
+  );
+  assert.equal(normalizedParentWithChild.link.equiperAvecEnabled, true);
+  assert.equal(getProperty(parentWithChildUpdate, "system.link.equiperAvecEnabled"), true);
+
+  const legacyParent = {
+    id: "legacy-weapon",
+    system: {
+      link: {
+        parentItemId: "",
+        equiperAvecEnabled: true,
+        equiperAvec: ["legacy-accessory"]
+      }
+    }
+  };
+  const legacyChild = {
+    id: "legacy-accessory",
+    system: { link: { parentItemId: "", equiperAvec: [] } }
+  };
+  const browserActor = {
+    items: {
+      get: () => null,
+      contents: [legacyParent, legacyChild]
+    }
+  };
+  assert.equal(getActorItemById(browserActor, "legacy-accessory"), legacyChild);
+  assert.equal(getLinkedParentItemId(legacyChild, browserActor), "legacy-weapon");
+  assert.equal(isActorItemLinkedChild(legacyChild, browserActor), true);
+  assert.equal(getLinkedParentItemId({
+    id: "orphan-accessory",
+    system: { link: { parentItemId: "missing-weapon" } }
+  }, browserActor), "");
 
   const updates = [];
   const childA = {

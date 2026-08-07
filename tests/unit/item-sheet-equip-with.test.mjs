@@ -20,6 +20,7 @@ class FakeElement {
   closest(selector) {
     if (selector === "[data-item-equiper-avec-drop='true']" && this.matchesDrop) return this;
     if (selector === "[data-template-index]" && this.dataset.templateIndex != null) return this;
+    if (selector === "[data-linked-child-item-id]" && this.dataset.linkedChildItemId) return this;
     return null;
   }
 
@@ -48,7 +49,7 @@ function buildTemplateEntry(itemDocument, options = {}) {
   return entry;
 }
 
-function createController({ droppedItem = null, warnings = [], opened = [] } = {}) {
+function createController({ droppedItem = null, warnings = [], opened = [], linked = [], unlinked = [] } = {}) {
   return createItemSheetEquipWithController({
     normalizeItemLinkTemplateEntries: normalizeTemplates,
     buildItemLinkTemplateEntryFromItemDocument: buildTemplateEntry,
@@ -56,6 +57,14 @@ function createController({ droppedItem = null, warnings = [], opened = [] } = {
     resolveDroppedItemFromDropData: async () => droppedItem,
     getDragEventData: event => event?.dropData || null,
     fromUuid: async uuid => ({ sheet: { render: force => opened.push({ uuid, force }) } }),
+    linkActorChildItem: async (sheet, itemDocument, acceptedTypes) => {
+      linked.push({ sheet, itemDocument, acceptedTypes });
+      return true;
+    },
+    unlinkActorChildItem: async (sheet, childItemId) => {
+      unlinked.push({ sheet, childItemId });
+      return true;
+    },
     warn: message => warnings.push(message),
     translateWithFallback: (_key, fallback) => fallback,
     getHTMLElementClass: () => FakeElement
@@ -119,8 +128,10 @@ function createHtml() {
 async function run() {
   const warnings = [];
   const opened = [];
+  const linked = [];
+  const unlinked = [];
   const droppedItem = { id: "child", uuid: "Item.child", name: "Child", type: "soin", system: {} };
-  const controller = createController({ droppedItem, warnings, opened });
+  const controller = createController({ droppedItem, warnings, opened, linked, unlinked });
   const { sheet, updates, renders } = createSheet();
 
   assert.deepEqual(controller.buildItemSheetDragPayload(sheet), {
@@ -152,6 +163,9 @@ async function run() {
   assert.equal(controller.getItemSheetEquiperAvecDropContainerFromEvent({ currentTarget: container }), container);
   assert.deepEqual([...controller.getItemSheetEquiperAvecAcceptedTypes(container)], ["arme", "soin"]);
   assert.equal(controller.getItemSheetEquiperAvecTemplateIndexFromEvent({ currentTarget: new FakeElement({ index: 2 }) }), 2);
+  assert.equal(controller.getItemSheetLinkedChildIdFromEvent({
+    currentTarget: new FakeElement({ dataset: { linkedChildItemId: "actor-child" } })
+  }), "actor-child");
   assert.equal(controller.isItemSheetEquiperAvecTypeAccepted("soin", new Set(["soin"])), true);
   assert.equal(controller.isItemSheetEquiperAvecTypeAccepted("objet", new Set(["soin"])), false);
 
@@ -163,6 +177,25 @@ async function run() {
 
   assert.equal(await controller.removeItemSheetEquiperAvecTemplateByIndex(sheet, 0), true);
   assert.equal(updates.at(-1)["system.link.equiperAvecTemplates"].length, 0);
+
+  const actorParent = {
+    id: "actor-parent",
+    uuid: "Actor.actor-1.Item.actor-parent",
+    type: "arme",
+    actor: { id: "actor-1", uuid: "Actor.actor-1" },
+    system: { link: { equiperAvecTemplates: [] } }
+  };
+  const { sheet: actorItemSheet, updates: actorItemUpdates, renders: actorItemRenders } = createSheet({ item: actorParent });
+  assert.equal(await controller.addItemSheetEquiperAvecTemplateFromDocument(
+    actorItemSheet,
+    droppedItem,
+    new Set(["soin"])
+  ), true);
+  assert.equal(linked.length, 1);
+  assert.equal(linked[0].sheet, actorItemSheet);
+  assert.equal(linked[0].itemDocument, droppedItem);
+  assert.equal(actorItemUpdates.length, 0);
+  assert.deepEqual(actorItemRenders, [false]);
 
   assert.equal(await controller.addItemSheetEquiperAvecTemplateFromDocument(sheet, { id: "parent", uuid: "Item.parent", type: "arme" }), false);
   assert.equal(warnings.at(-1), "Un objet ne peut pas s'equiper avec lui-meme.");
@@ -196,6 +229,13 @@ async function run() {
   assert.equal(selections.get(".bm-item-top, .bm-item-img-el").attrs.get("draggable"), true);
   assert.ok(handlers.has("dragstart|.bm-item-top, .bm-item-img-el"));
   assert.ok(handlers.has("drop|[data-item-equiper-avec-drop='true']"));
+  const removeButton = selections.get(".bm-item-equiper-avec-remove");
+  await removeButton.clickHandler({
+    currentTarget: new FakeElement({ dataset: { linkedChildItemId: "actor-child" } }),
+    preventDefault() {},
+    stopPropagation() {}
+  });
+  assert.deepEqual(unlinked, [{ sheet, childItemId: "actor-child" }]);
   const openButton = selections.get(".bm-item-equiper-avec-open");
   await openButton.clickHandler({
     currentTarget: { dataset: { sourceUuid: "Item.open" } },

@@ -26,6 +26,10 @@ import {
   buildGmDamageSummaryMarkup
 } from "../ui/damage-chat.mjs";
 import {
+  getLinkedParentItemId,
+  isActorItemLinkedChild
+} from "../rules/item-links.mjs";
+import {
   getWeaponCategory,
   normalizeWeaponType
 } from "./weapon-category.mjs";
@@ -189,20 +193,6 @@ function buildCharacteristicSummaryFlavor({
 
 function isBonusItem(item) {
   return BONUS_ITEM_TYPES.has(item?.type);
-}
-
-function getLinkedParentItemId(item, actorLike = null) {
-  const itemId = String(item?.id || item?._id || "").trim();
-  const parentItemId = String(item?.system?.link?.parentItemId || "").trim();
-  if (!parentItemId) return "";
-  if (itemId && parentItemId === itemId) return "";
-  const actor = actorLike || item?.actor || item?.parent || null;
-  if (!actor?.items?.has?.(parentItemId)) return "";
-  return parentItemId;
-}
-
-function isActorItemLinkedChild(item, actorLike = null) {
-  return Boolean(getLinkedParentItemId(item, actorLike));
 }
 
 function getItemBonus(actor, key) {
@@ -2312,4 +2302,3 @@ export async function doGrowthRoll(actor, key) {
 
   return { roll, success, effective, grew: success };
 }
-

@@ -286,9 +286,9 @@
             data-accepted-types="{{itemLinkAcceptedTypes}}"
           >
             <ul class="bm-item-equiper-avec-list">
-              {{#if itemLinkHasEquiperAvecTemplates}}
-                {{#each itemLinkEquiperAvecTemplates}}
-                  <li class="bm-item-equiper-avec-entry" data-template-index="{{this.index}}">
+              {{#if itemLinkHasEquiperAvecEntries}}
+                {{#each itemLinkEquiperAvecEntries}}
+                  <li class="bm-item-equiper-avec-entry" {{#if this.linkedChildItemId}}data-linked-child-item-id="{{this.linkedChildItemId}}"{{else}}data-template-index="{{this.index}}"{{/if}}>
                     <button type="button" class="bm-item-equiper-avec-remove" title="{{localize 'BLOODMAN.Common.Delete'}}" aria-label="{{localize 'BLOODMAN.Common.Delete'}}">&times;</button>
                     <img class="bm-item-equiper-avec-icon" src="{{this.img}}" />
                     <div class="bm-item-equiper-avec-body">

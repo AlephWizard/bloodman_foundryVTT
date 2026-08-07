@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createActorSheetLayoutRules } from "../../src/ui/actor-sheet-layout.mjs";
 
 async function run() {
@@ -110,6 +111,12 @@ async function run() {
   assert.equal(rules.resolveResponsiveLayoutMode({ width: 1300, height: 640, activeTab: "carac" }), "compact");
   assert.equal(rules.resolveResponsiveLayoutMode({ width: 1300, height: 900, activeTab: " equipement " }), "compact");
   assert.equal(rules.resolveResponsiveLayoutMode({ width: 1500, height: 900, activeTab: "pouvoirs" }), "wide");
+
+  for (const templateName of ["actor-joueur.html", "actor-non-joueur.html"]) {
+    const template = readFileSync(new URL(`../../templates/${templateName}`, import.meta.url), "utf8");
+    assert.equal(template.includes("{{#if this.equiperAvecEnabled}}"), false);
+    assert.equal(template.includes("{{#if this.equiperAvecVisible}}"), true);
+  }
 }
 
 run()

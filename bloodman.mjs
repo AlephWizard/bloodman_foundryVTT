@@ -185,7 +185,11 @@ import { createUpdatePathHelpers } from "./src/rules/update-paths.mjs";
 import {
   createItemLinkDeletionRules,
   createItemLinkRules,
-  resolveItemLinkData
+  getActorItemById,
+  getLinkedParentItemId as resolveLinkedParentItemId,
+  isActorItemLinkedChild as resolveActorItemLinkedChild,
+  resolveItemLinkData,
+  shouldDisplayEquiperAvec
 } from "./src/rules/item-links.mjs";
 import { createResourceGaugeRules } from "./src/rules/resource-gauge.mjs";
 import { createStatePresetRules } from "./src/rules/state-presets.mjs";
@@ -1313,6 +1317,40 @@ const itemSheetEquipWithController = createItemSheetEquipWithController({
   resolveDroppedItemFromDropData: resolveDroppedItemFromDropDataCached,
   getDragEventData,
   fromUuid: compatFromUuid,
+  linkActorChildItem: async (sheet, droppedItem, acceptedTypes) => {
+    const parentItem = sheet?.item || null;
+    const actor = parentItem?.actor || parentItem?.parent || null;
+    if (!actor || !parentItem || !droppedItem) return false;
+
+    let childItem = droppedItem;
+    const sourceActor = droppedItem?.actor || droppedItem?.parent || null;
+    if (String(sourceActor?.uuid || sourceActor?.id || "") !== String(actor?.uuid || actor?.id || "")) {
+      if (!actor.createEmbeddedDocuments) return false;
+      const templateEntry = buildItemLinkTemplateEntryFromItemDocument(droppedItem, { keepSourceReference: false });
+      const childData = buildActorChildCreateDataFromItemTemplate(templateEntry, parentItem.id);
+      if (!childData) return false;
+      const createdItems = await actor.createEmbeddedDocuments("Item", [childData]);
+      childItem = createdItems?.[0] || null;
+      if (!childItem) return false;
+    }
+
+    return linkActorChildItemToParent(actor, parentItem, childItem, {
+      acceptedTypes,
+      sourceOriginalType: String(droppedItem?.type || "").trim().toLowerCase()
+    });
+  },
+  unlinkActorChildItem: async (sheet, childItemId) => {
+    const parentItem = sheet?.item || null;
+    const actor = parentItem?.actor || parentItem?.parent || null;
+    const parentItemId = String(parentItem?.id || parentItem?._id || "").trim();
+    const childId = String(childItemId || "").trim();
+    if (!actor?.updateEmbeddedDocuments || !parentItemId || !childId) return false;
+    const childItem = getActorItemById(actor, childId);
+    if (!childItem) return false;
+    const unlinked = await unlinkActorChildItemFromParent(actor, parentItem, childItem);
+    if (unlinked) sheet?.render?.(false);
+    return unlinked;
+  },
   warn: safeWarn,
   translateWithFallback: tl,
   getHTMLElementClass: () => globalThis.HTMLElement
@@ -1649,18 +1687,11 @@ function resolveItemLinkState(itemOrSystem = null) {
 }
 
 function getLinkedParentItemId(item, actorLike = null) {
-  const itemId = String(item?.id || item?._id || "").trim();
-  const link = resolveItemLinkState(item);
-  const parentItemId = String(link?.parentItemId || "").trim();
-  if (!parentItemId) return "";
-  if (itemId && parentItemId === itemId) return "";
-  const actor = actorLike || item?.actor || item?.parent || null;
-  if (!actor?.items?.has?.(parentItemId)) return "";
-  return parentItemId;
+  return resolveLinkedParentItemId(item, actorLike, { resolveItemLinkState });
 }
 
 function isActorItemLinkedChild(item, actorLike = null) {
-  return Boolean(getLinkedParentItemId(item, actorLike));
+  return resolveActorItemLinkedChild(item, actorLike, { resolveItemLinkState });
 }
 
 function isItemLinkSupportedType(typeLike) {
@@ -1807,6 +1838,17 @@ function buildItemLinkTemplateDisplayData(entry, index = 0) {
     shortNote: note,
     shortNoteHtml: formatMultilineTextToHtml(note),
     sourceUuid: String(entry?._templateSourceUuid || "").trim()
+  };
+}
+
+function buildActorLinkedItemSheetDisplayData(childItem, index = 0) {
+  const source = typeof childItem?.toObject === "function"
+    ? childItem.toObject()
+    : childItem;
+  return {
+    ...buildItemLinkTemplateDisplayData(source, index),
+    linkedChildItemId: String(childItem?.id || childItem?._id || "").trim(),
+    sourceUuid: String(childItem?.uuid || "").trim()
   };
 }
 
@@ -1996,34 +2038,146 @@ function buildLinkedChildDisplayData(childItem, options = {}) {
   return display;
 }
 
-function buildEquiperAvecChildrenForParent(actor, parentItem, options = {}) {
+function getEquiperAvecChildItemsForParent(actor, parentItem) {
   if (!actor || !parentItem) return [];
   const parentId = String(parentItem.id || parentItem._id || "").trim();
   if (!parentId) return [];
   const parentLink = resolveItemLinkState(parentItem);
-  if (!parentLink.equiperAvecEnabled) return [];
   const orderedChildren = [];
   const seen = new Set();
   for (const childId of parentLink.equiperAvec || []) {
     const normalizedChildId = String(childId || "").trim();
     if (!normalizedChildId || seen.has(normalizedChildId)) continue;
-    const child = actor.items?.get?.(normalizedChildId) || null;
+    const child = getActorItemById(actor, normalizedChildId);
     if (!child) continue;
     if (getLinkedParentItemId(child, actor) !== parentId) continue;
     seen.add(normalizedChildId);
-    orderedChildren.push(buildLinkedChildDisplayData(child, options));
+    orderedChildren.push(child);
   }
   return orderedChildren;
+}
+
+function buildEquiperAvecChildrenForParent(actor, parentItem, options = {}) {
+  return getEquiperAvecChildItemsForParent(actor, parentItem)
+    .map(child => buildLinkedChildDisplayData(child, options));
 }
 
 function buildEquiperAvecDisplayData(actor, parentItem, options = {}) {
   const link = resolveItemLinkState(parentItem);
   const children = buildEquiperAvecChildrenForParent(actor, parentItem, options);
+  const hasChildren = children.length > 0;
   return {
     equiperAvecEnabled: Boolean(link.equiperAvecEnabled),
+    equiperAvecVisible: shouldDisplayEquiperAvec(parentItem, children.length),
     equiperAvecChildren: children,
-    hasEquiperAvecChildren: children.length > 0
+    hasEquiperAvecChildren: hasChildren
   };
+}
+
+function isActorItemLinkTypeCompatible(parentItem, childItem, acceptedTypes = null) {
+  if (!parentItem || !childItem) return false;
+  const parentType = String(parentItem.type || "").trim().toLowerCase();
+  const childType = String(childItem.type || "").trim().toLowerCase();
+  if (!isItemLinkSupportedType(parentType) || !isItemLinkSupportedType(childType)) return false;
+  if (acceptedTypes && acceptedTypes.size && !acceptedTypes.has(childType)) return false;
+  return true;
+}
+
+async function applyActorItemLinkUpdates(actor, updates = []) {
+  if (!actor?.updateEmbeddedDocuments || !Array.isArray(updates) || !updates.length) return false;
+  const sanitized = updates
+    .map(update => {
+      const itemId = String(update?._id || "").trim();
+      return itemId ? { ...update, _id: itemId } : null;
+    })
+    .filter(Boolean);
+  if (!sanitized.length) return false;
+  try {
+    await actor.updateEmbeddedDocuments("Item", sanitized);
+    return true;
+  } catch (_error) {
+    safeWarn(tl("BLOODMAN.Notifications.ItemLinkUpdateFailed", "Mise a jour impossible des objets equipes."));
+    return false;
+  }
+}
+
+async function linkActorChildItemToParent(actor, parentItem, childItem, options = {}) {
+  if (!actor || !parentItem || !childItem) return false;
+  const parentId = String(parentItem.id || parentItem._id || "").trim();
+  const childId = String(childItem.id || childItem._id || "").trim();
+  if (!parentId || !childId) return false;
+  if (parentId === childId) {
+    if (options.notify !== false) {
+      safeWarn(tl("BLOODMAN.Notifications.ItemLinkSelfForbidden", "Un objet ne peut pas s'equiper avec lui-meme."));
+    }
+    return false;
+  }
+
+  const parentLink = resolveItemLinkState(parentItem);
+  if (!parentLink.equiperAvecEnabled) {
+    if (options.notify !== false) {
+      safeWarn(tl("BLOODMAN.Notifications.ItemLinkParentDisabled", "Activez d'abord Equiper avec sur l'objet parent."));
+    }
+    return false;
+  }
+  if (!isActorItemLinkTypeCompatible(parentItem, childItem, options.acceptedTypes || null)) {
+    if (options.notify !== false) {
+      safeWarn(tl("BLOODMAN.Notifications.ItemLinkTypeIncompatible", "Type incompatible avec Equiper avec."));
+    }
+    return false;
+  }
+
+  const childType = String(childItem?.type || "").trim().toLowerCase();
+  const sourceOriginalType = String(options?.sourceOriginalType || "").trim().toLowerCase();
+  const canPersistOriginalType = childType === "objet"
+    && (sourceOriginalType === "pouvoir" || sourceOriginalType === "aptitude");
+  const previousParentId = getLinkedParentItemId(childItem, actor);
+  const updates = [];
+  if (previousParentId && previousParentId !== parentId) {
+    const previousParent = getActorItemById(actor, previousParentId);
+    if (previousParent) {
+      const previousParentLink = resolveItemLinkState(previousParent);
+      updates.push({
+        _id: previousParentId,
+        "system.link.equiperAvec": (previousParentLink.equiperAvec || []).filter(itemId => itemId !== childId)
+      });
+    }
+  }
+
+  const nextParentChildren = (parentLink.equiperAvec || []).filter(itemId => itemId !== childId);
+  nextParentChildren.push(childId);
+  updates.push({
+    _id: parentId,
+    "system.link.equiperAvecEnabled": true,
+    "system.link.equiperAvec": nextParentChildren
+  });
+  const childUpdate = {
+    _id: childId,
+    "system.link.parentItemId": parentId,
+    "system.link.equiperAvecEnabled": false,
+    "system.link.equiperAvec": []
+  };
+  if (canPersistOriginalType) childUpdate["system.link.originalItemType"] = sourceOriginalType;
+  updates.push(childUpdate);
+  return applyActorItemLinkUpdates(actor, updates);
+}
+
+async function unlinkActorChildItemFromParent(actor, parentItem, childItem) {
+  if (!actor || !parentItem || !childItem) return false;
+  const parentId = String(parentItem.id || parentItem._id || "").trim();
+  const childId = String(childItem.id || childItem._id || "").trim();
+  if (!parentId || !childId) return false;
+  const parentLink = resolveItemLinkState(parentItem);
+  const childLink = resolveItemLinkState(childItem);
+  const updates = [{
+    _id: parentId,
+    "system.link.equiperAvecEnabled": true,
+    "system.link.equiperAvec": (parentLink.equiperAvec || []).filter(itemId => itemId !== childId)
+  }];
+  if (String(childLink.parentItemId || "").trim() === parentId) {
+    updates.push({ _id: childId, "system.link.parentItemId": "" });
+  }
+  return applyActorItemLinkUpdates(actor, updates);
 }
 
 function getProtectionPA(actor) {
@@ -5364,120 +5518,19 @@ class BloodmanActorSheet extends BaseActorSheet {
   }
 
   isEquiperAvecTypeCompatible(parentItem, childItem, acceptedTypes = null) {
-    if (!parentItem || !childItem) return false;
-    const parentType = String(parentItem.type || "").trim().toLowerCase();
-    const childType = String(childItem.type || "").trim().toLowerCase();
-    if (!isItemLinkSupportedType(parentType)) return false;
-    if (!isItemLinkSupportedType(childType)) return false;
-    if (acceptedTypes && acceptedTypes.size && !acceptedTypes.has(childType)) return false;
-    return true;
+    return isActorItemLinkTypeCompatible(parentItem, childItem, acceptedTypes);
   }
 
   async applyItemLinkUpdates(updates = []) {
-    if (!this.actor || !Array.isArray(updates) || !updates.length) return false;
-    const sanitized = updates
-      .map(update => {
-        const itemId = String(update?._id || "").trim();
-        if (!itemId) return null;
-        return { ...update, _id: itemId };
-      })
-      .filter(Boolean);
-    if (!sanitized.length) return false;
-
-    try {
-      await this.actor.updateEmbeddedDocuments("Item", sanitized);
-      return true;
-    } catch (_error) {
-      safeWarn(tl("BLOODMAN.Notifications.ItemLinkUpdateFailed", "Mise a jour impossible des objets equipes."));
-      return false;
-    }
+    return applyActorItemLinkUpdates(this.actor, updates);
   }
 
   async linkChildItemToParent(parentItem, childItem, options = {}) {
-    if (!parentItem || !childItem || !this.actor) return false;
-    const parentId = String(parentItem.id || "").trim();
-    const childId = String(childItem.id || "").trim();
-    if (!parentId || !childId) return false;
-    if (parentId === childId) {
-      if (options.notify !== false) {
-        safeWarn(tl("BLOODMAN.Notifications.ItemLinkSelfForbidden", "Un objet ne peut pas s'equiper avec lui-meme."));
-      }
-      return false;
-    }
-
-    const parentLink = resolveItemLinkState(parentItem);
-    if (!parentLink.equiperAvecEnabled) {
-      if (options.notify !== false) {
-        safeWarn(tl("BLOODMAN.Notifications.ItemLinkParentDisabled", "Activez d'abord Equiper avec sur l'objet parent."));
-      }
-      return false;
-    }
-    if (!this.isEquiperAvecTypeCompatible(parentItem, childItem, options.acceptedTypes || null)) {
-      if (options.notify !== false) {
-        safeWarn(tl("BLOODMAN.Notifications.ItemLinkTypeIncompatible", "Type incompatible avec Equiper avec."));
-      }
-      return false;
-    }
-
-    const childLink = resolveItemLinkState(childItem);
-    const childType = String(childItem?.type || "").trim().toLowerCase();
-    const sourceOriginalType = String(options?.sourceOriginalType || "").trim().toLowerCase();
-    const canPersistOriginalType = childType === "objet"
-      && (sourceOriginalType === "pouvoir" || sourceOriginalType === "aptitude");
-    const previousParentId = getLinkedParentItemId(childItem, this.actor);
-    const updates = [];
-
-    if (previousParentId && previousParentId !== parentId) {
-      const previousParent = this.actor.items.get(previousParentId);
-      if (previousParent) {
-        const previousParentLink = resolveItemLinkState(previousParent);
-        updates.push({
-          _id: previousParentId,
-          "system.link.equiperAvec": (previousParentLink.equiperAvec || []).filter(itemId => itemId !== childId)
-        });
-      }
-    }
-
-    const nextParentChildren = (parentLink.equiperAvec || []).filter(itemId => itemId !== childId);
-    nextParentChildren.push(childId);
-    updates.push({
-      _id: parentId,
-      "system.link.equiperAvec": nextParentChildren
-    });
-    const childUpdate = {
-      _id: childId,
-      "system.link.parentItemId": parentId,
-      "system.link.equiperAvecEnabled": false,
-      "system.link.equiperAvec": []
-    };
-    if (canPersistOriginalType) {
-      childUpdate["system.link.originalItemType"] = sourceOriginalType;
-    }
-    updates.push(childUpdate);
-
-    return this.applyItemLinkUpdates(updates);
+    return linkActorChildItemToParent(this.actor, parentItem, childItem, options);
   }
 
   async unlinkChildItemFromParent(parentItem, childItem) {
-    if (!parentItem || !childItem || !this.actor) return false;
-    const parentId = String(parentItem.id || "").trim();
-    const childId = String(childItem.id || "").trim();
-    if (!parentId || !childId) return false;
-
-    const parentLink = resolveItemLinkState(parentItem);
-    const childLink = resolveItemLinkState(childItem);
-    const updates = [{
-      _id: parentId,
-      "system.link.equiperAvec": (parentLink.equiperAvec || []).filter(itemId => itemId !== childId)
-    }];
-
-    if (String(childLink.parentItemId || "").trim() === parentId) {
-      updates.push({
-        _id: childId,
-        "system.link.parentItemId": ""
-      });
-    }
-    return this.applyItemLinkUpdates(updates);
+    return unlinkActorChildItemFromParent(this.actor, parentItem, childItem);
   }
 
   onEquiperAvecDragOver(eventLike) {
@@ -8568,16 +8621,20 @@ class BloodmanItemSheet extends BaseItemSheet {
     const templateEntries = supportsEquiperAvec
       ? normalizeItemLinkTemplateEntries(this.item.system?.link?.equiperAvecTemplates, { keepSourceReference: keepTemplateSourceReference })
       : [];
+    const actorLinkedChildren = supportsEquiperAvec && this.item?.actor
+      ? getEquiperAvecChildItemsForParent(this.item.actor, this.item)
+      : [];
+    const displayedLinkEntries = this.item?.actor
+      ? actorLinkedChildren.map((childItem, index) => buildActorLinkedItemSheetDisplayData(childItem, index))
+      : templateEntries.map((entry, index) => buildItemLinkTemplateDisplayData(entry, index));
     systemData.link.equiperAvecTemplates = templateEntries;
     data.itemLinkSupported = isItemLinkSupportedType(itemType);
     data.itemLinkIsLinkedChild = isLinkedChild;
     data.itemLinkSupportsEquiperAvec = supportsEquiperAvec;
     data.itemLinkSupportsCarryCount = supportsCarryCount;
     data.itemLinkAcceptedTypes = ITEM_LINK_EQUIPER_AVEC_ACCEPTED_TYPES;
-    data.itemLinkEquiperAvecTemplates = templateEntries.map((entry, index) => (
-      buildItemLinkTemplateDisplayData(entry, index)
-    ));
-    data.itemLinkHasEquiperAvecTemplates = data.itemLinkEquiperAvecTemplates.length > 0;
+    data.itemLinkEquiperAvecEntries = displayedLinkEntries;
+    data.itemLinkHasEquiperAvecEntries = displayedLinkEntries.length > 0;
 
     const usableFieldPath = itemType === "pouvoir" ? "system.usableEnabled" : "system.useEnabled";
     let usableValue = false;

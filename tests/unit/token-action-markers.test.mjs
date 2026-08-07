@@ -288,6 +288,28 @@ async function run() {
     });
     assert.equal(nextTurnCalls.length, 1);
 
+    combat.turn = 1;
+    combat.combatant = combatantB;
+    await controller.ensureActiveCombatantActionMarkers(combat);
+    combat.turn = 0;
+    combat.combatant = combatantA;
+    await controller.ensureActiveCombatantActionMarkers(combat);
+    assert.equal(combatantA.flags.bloodman[TOKEN_ACTION_MARKER_FLAG].simpleAvailable, true);
+    assert.equal(combatantA.flags.bloodman[TOKEN_ACTION_MARKER_FLAG].complexAvailable, true);
+
+    await controller.handleConsumeCombatActionMarkerRequest({
+      ...socketPayloads[0].payload,
+      requesterId: "gm",
+      action: TOKEN_ACTION_SIMPLE
+    });
+    assert.equal(nextTurnCalls.length, 1);
+    await controller.handleConsumeCombatActionMarkerRequest({
+      ...socketPayloads[0].payload,
+      requesterId: "gm",
+      action: TOKEN_ACTION_COMPLEX
+    });
+    assert.deepEqual(nextTurnCalls[1], { round: 1, turn: 0, combatantId: "combatant-a" });
+
     let fallbackSocketCalls = 0;
     const fallbackController = createTokenActionMarkerController({
       systemId: "bloodman",

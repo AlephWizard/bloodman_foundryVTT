@@ -96,6 +96,64 @@ function normalizeEquiperAvecItemIds(value, { fallback = [] } = {}) {
   return ordered;
 }
 
+export function getActorItemsArray(actorLike = null) {
+  const items = actorLike?.items || actorLike;
+  if (!items) return [];
+  if (Array.isArray(items)) return items.filter(Boolean);
+  if (Array.isArray(items.contents)) return items.contents.filter(Boolean);
+  if (typeof items.values === "function") return [...items.values()].filter(Boolean);
+  if (typeof items[Symbol.iterator] === "function") return [...items].filter(Boolean);
+  return [];
+}
+
+export function getActorItemById(actorLike = null, itemId = "") {
+  const normalizedItemId = normalizeParentItemId(itemId);
+  if (!normalizedItemId) return null;
+  const items = actorLike?.items || actorLike;
+  const directMatch = items?.get?.(normalizedItemId) || null;
+  if (directMatch) return directMatch;
+  return getActorItemsArray(actorLike).find(item => (
+    normalizeParentItemId(item?.id || item?._id) === normalizedItemId
+  )) || null;
+}
+
+export function getLinkedParentItemId(item, actorLike = null, {
+  resolveItemLinkState = resolveItemLinkData
+} = {}) {
+  const itemId = normalizeParentItemId(item?.id || item?._id);
+  if (!itemId) return "";
+
+  const actor = actorLike || item?.actor || item?.parent || item?._parent || null;
+  const resolveLink = typeof resolveItemLinkState === "function"
+    ? resolveItemLinkState
+    : resolveItemLinkData;
+  const explicitParentId = normalizeParentItemId(resolveLink(item)?.parentItemId);
+  if (
+    explicitParentId
+    && explicitParentId !== itemId
+    && getActorItemById(actor, explicitParentId)
+  ) {
+    return explicitParentId;
+  }
+
+  // Legacy actor items can store the relationship only in the parent's child list.
+  for (const candidate of getActorItemsArray(actor)) {
+    const candidateId = normalizeParentItemId(candidate?.id || candidate?._id);
+    if (!candidateId || candidateId === itemId) continue;
+    const candidateLink = resolveLink(candidate);
+    if ((candidateLink?.equiperAvec || []).some(childId => (
+      normalizeParentItemId(childId) === itemId
+    ))) {
+      return candidateId;
+    }
+  }
+  return "";
+}
+
+export function isActorItemLinkedChild(item, actorLike = null, options = {}) {
+  return Boolean(getLinkedParentItemId(item, actorLike, options));
+}
+
 export function normalizeItemLinkApplyMode(value, fallback = ITEM_LINK_APPLY_MODE_GLOBAL) {
   const rawFallback = String(fallback || ITEM_LINK_APPLY_MODE_GLOBAL).trim().toLowerCase();
   const safeFallback = ITEM_LINK_APPLY_MODE_SET.has(rawFallback)
@@ -178,6 +236,16 @@ export function shouldItemApplyGlobalBonuses(item) {
 export function isItemLinkContainerEnabled(itemOrSystem = null, { toCheckboxBoolean = defaultToCheckboxBoolean } = {}) {
   const link = resolveItemLinkData(itemOrSystem, { toCheckboxBoolean });
   return Boolean(link.equiperAvecEnabled);
+}
+
+export function shouldDisplayEquiperAvec(itemOrSystem = null, childCount = 0, {
+  toCheckboxBoolean = defaultToCheckboxBoolean
+} = {}) {
+  const link = resolveItemLinkData(itemOrSystem, { toCheckboxBoolean });
+  const normalizedChildCount = Number.isFinite(Number(childCount))
+    ? Math.max(0, Number(childCount))
+    : 0;
+  return Boolean(link.equiperAvecEnabled || normalizedChildCount > 0);
 }
 
 export function isUsageLinkedItem(item, { parentItemId = "", requiredTrigger = "" } = {}) {
@@ -274,7 +342,7 @@ export function createItemLinkRules({
     const isLinkedChild = Boolean(parentItemId);
     const applyMode = normalizeItemLinkApplyMode(rawApplyMode, current.applyMode);
     const active = toCheckbox(rawActive, true);
-    const equiperAvecEnabled = isLinkedChild
+    let equiperAvecEnabled = isLinkedChild
       ? false
       : toCheckbox(rawEquiperAvecEnabled, false);
     const equiperAvec = isLinkedChild
@@ -285,6 +353,9 @@ export function createItemLinkRules({
       : (selfItemId
         ? equiperAvec.filter(itemId => itemId !== selfItemId)
         : equiperAvec);
+    if (!isLinkedChild && sanitizedEquiperAvec.length > 0) {
+      equiperAvecEnabled = true;
+    }
     const containerCountsForCarry = toCheckbox(rawContainerCountsForCarry, true);
     const triggerFallback = applyMode === ITEM_LINK_APPLY_MODE_ON_USE
       ? (current.triggers.length ? current.triggers : ITEM_LINK_DEFAULT_USAGE_TRIGGERS)

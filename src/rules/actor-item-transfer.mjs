@@ -1,3 +1,5 @@
+import { getActorItemById } from "./item-links.mjs";
+
 export function createActorItemTransferRules({
   translate,
   warn,
@@ -106,13 +108,13 @@ export function createActorItemTransferRules({
 
     const children = [];
     for (const childId of parentLink.equiperAvec) {
-      const child = sourceActor.items?.get?.(childId) || null;
+      const child = getActorItemById(sourceActor, childId);
       if (!child) continue;
       const childData = typeof child?.toObject === "function"
         ? child.toObject()
         : child;
       const childLink = normalizeItemLinkData(childData);
-      if (childLink.parentItemId !== parentId) continue;
+      if (childLink.parentItemId && childLink.parentItemId !== parentId) continue;
       children.push(child);
     }
     return children;

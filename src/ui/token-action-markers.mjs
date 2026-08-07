@@ -513,6 +513,8 @@ export function createTokenActionMarkerController({
       return false;
     }
 
+    // Re-entering a previously played turn must allow a fresh automatic advance.
+    lastAutoAdvanceTurnKey = "";
     const nextState = normalizeTokenActionMarkerState({
       simpleAvailable: true,
       complexAvailable: true,

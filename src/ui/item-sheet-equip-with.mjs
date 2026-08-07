@@ -15,6 +15,8 @@ export function createItemSheetEquipWithController({
   resolveDroppedItemFromDropData = async () => null,
   getDragEventData = () => null,
   fromUuid = async () => null,
+  linkActorChildItem = async () => false,
+  unlinkActorChildItem = async () => false,
   warn = () => {},
   translateWithFallback = defaultTranslateWithFallback,
   getHTMLElementClass = () => globalThis.HTMLElement
@@ -95,6 +97,13 @@ export function createItemSheetEquipWithController({
     return value;
   }
 
+  function getItemSheetLinkedChildIdFromEvent(eventLike) {
+    const nativeEvent = eventLike?.originalEvent || eventLike;
+    const trigger = eventLike?.currentTarget || nativeEvent?.target || null;
+    const row = trigger?.closest?.("[data-linked-child-item-id]") || null;
+    return String(row?.dataset?.linkedChildItemId || "").trim();
+  }
+
   async function resolveDroppedItemDocument(data) {
     return resolveDroppedItemFromDropData(data);
   }
@@ -162,6 +171,12 @@ export function createItemSheetEquipWithController({
     if (isSameItem(sheet, itemDocument, templateEntry)) {
       warn(translateWithFallback("BLOODMAN.Notifications.ItemLinkSelfForbidden", "Un objet ne peut pas s'equiper avec lui-meme."));
       return false;
+    }
+
+    if (sheet?.item?.actor) {
+      const linked = await linkActorChildItem(sheet, itemDocument, acceptedTypes);
+      if (linked) sheet?.render?.(false);
+      return linked;
     }
 
     const nextTemplates = getItemSheetEquiperAvecTemplateEntries(sheet);
@@ -244,6 +259,11 @@ export function createItemSheetEquipWithController({
     html.find(".bm-item-equiper-avec-remove").click(async ev => {
       ev.preventDefault?.();
       ev.stopPropagation?.();
+      const linkedChildItemId = getItemSheetLinkedChildIdFromEvent(ev);
+      if (linkedChildItemId) {
+        await unlinkActorChildItem(sheet, linkedChildItemId);
+        return;
+      }
       const index = getItemSheetEquiperAvecTemplateIndexFromEvent(ev);
       if (index < 0) return;
       await removeItemSheetEquiperAvecTemplateByIndex(sheet, index);
@@ -267,6 +287,7 @@ export function createItemSheetEquipWithController({
     getItemSheetEquiperAvecAcceptedTypes,
     getItemSheetEquiperAvecTemplateEntries,
     getItemSheetEquiperAvecTemplateIndexFromEvent,
+    getItemSheetLinkedChildIdFromEvent,
     resolveDroppedItemDocument,
     isItemSheetEquiperAvecTypeAccepted,
     updateItemSheetEquiperAvecTemplates,

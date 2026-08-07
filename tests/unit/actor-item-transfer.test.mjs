@@ -277,7 +277,9 @@ async function run() {
     createEmbeddedDocuments: async (_type, docs) => {
       linkedCreates.push(docs);
       if (linkedCreates.length === 1) return [{ id: "parent-created" }];
-      if (linkedCreates.length === 2) return [{ id: "child-created-1" }, { id: "child-created-2" }];
+      if (linkedCreates.length === 2) {
+        return [{ id: "child-created-1" }, { id: "child-created-2" }, { id: "child-created-3" }];
+      }
       return [];
     },
     updateEmbeddedDocuments: async (_type, updates) => {
@@ -302,6 +304,14 @@ async function run() {
         name: "Frappe lourde",
         system: { link: { parentItemId: "parent-a" }, damageDie: "1d6" }
       })
+    ],
+    [
+      "child-c",
+      createLinkedItem("child-c", {
+        type: "objet",
+        name: "Viseur ancien",
+        system: { link: { parentItemId: "" }, price: 2 }
+      })
     ]
   ]);
   const linkedParent = createLinkedItem("parent-a", {
@@ -310,7 +320,7 @@ async function run() {
     system: {
       link: {
         equiperAvecEnabled: true,
-        equiperAvec: ["child-a", "child-b"]
+        equiperAvec: ["child-a", "child-b", "child-c"]
       }
     }
   });
@@ -331,18 +341,19 @@ async function run() {
     isGM: false
   });
   assert.equal(Array.isArray(linkedResult), true);
-  assert.equal(linkedResult.length, 3);
+  assert.equal(linkedResult.length, 4);
   assert.equal(linkedCreates.length, 2);
   assert.equal(linkedCreates[0][0].system.link.equiperAvec.length, 0);
   assert.equal(linkedCreates[0][0].system.link.parentItemId, "");
   assert.equal(linkedCreates[1][0].system.link.parentItemId, "parent-created");
   assert.equal(linkedCreates[1][1].system.link.parentItemId, "parent-created");
+  assert.equal(linkedCreates[1][2].system.link.parentItemId, "parent-created");
   assert.deepEqual(linkedUpdates, [[{
     _id: "parent-created",
     "system.link.equiperAvecEnabled": true,
-    "system.link.equiperAvec": ["child-created-1", "child-created-2"]
+    "system.link.equiperAvec": ["child-created-1", "child-created-2", "child-created-3"]
   }]]);
-  assert.deepEqual(linkedDeletes, [["parent-a", "child-a", "child-b"]]);
+  assert.deepEqual(linkedDeletes, [["parent-a", "child-a", "child-b", "child-c"]]);
 
   const isolationPayloads = [];
   const isolationRules = buildRules();
