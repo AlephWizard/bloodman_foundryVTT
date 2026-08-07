@@ -290,6 +290,7 @@ export function createTokenActionMarkerController({
   socketEmit = () => false,
   hasSocket = () => false,
   isCurrentUserPrimaryPrivilegedOperator = () => Boolean(getGame()?.user?.isGM),
+  hasActivePrivilegedOperator = () => Boolean(isCurrentUserPrimaryPrivilegedOperator()),
   advanceCombatTurn = async combat => {
     if (typeof combat?.nextTurn === "function") {
       await combat.nextTurn();
@@ -396,7 +397,7 @@ export function createTokenActionMarkerController({
       combatantId: getCombatantId(combatant),
       action: normalizedAction
     };
-    if (hasSocket() && socketEmit(systemSocket, payload)) return true;
+    if (hasSocket() && hasActivePrivilegedOperator() && socketEmit(systemSocket, payload)) return true;
 
     try {
       await setCombatantState(combatant, nextState);
@@ -418,10 +419,10 @@ export function createTokenActionMarkerController({
 
     const advanceKey = getCombatantTurnKey(combat, combatant);
     if (!advanceKey || advanceKey === lastAutoAdvanceTurnKey) return false;
-    lastAutoAdvanceTurnKey = advanceKey;
 
     try {
       const advanced = await advanceCombatTurn(combat);
+      if (advanced) lastAutoAdvanceTurnKey = advanceKey;
       return Boolean(advanced);
     } catch (error) {
       logger?.warn?.("[bloodman] action marker auto turn advance failed", error);

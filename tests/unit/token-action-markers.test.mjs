@@ -198,6 +198,7 @@ async function run() {
         socketPayloads.push({ channel, payload });
         return true;
       },
+      hasActivePrivilegedOperator: () => true,
       isCurrentUserPrimaryPrivilegedOperator: () => currentUser?.isGM === true,
       safeWarn: message => warnings.push(message),
       translate: key => key
@@ -286,6 +287,50 @@ async function run() {
       action: TOKEN_ACTION_COMPLEX
     });
     assert.equal(nextTurnCalls.length, 1);
+
+    let fallbackSocketCalls = 0;
+    const fallbackController = createTokenActionMarkerController({
+      systemId: "bloodman",
+      systemSocket: "system.bloodman",
+      getGame: () => gameValue,
+      getCanvas: () => ({ tokens: { placeables: [] }, scene: { tokens: { get: () => null } } }),
+      getPixi: () => null,
+      hasSocket: () => true,
+      socketEmit: () => {
+        fallbackSocketCalls += 1;
+        return true;
+      },
+      hasActivePrivilegedOperator: () => false,
+      isCurrentUserPrimaryPrivilegedOperator: () => false,
+      safeWarn: message => warnings.push(message),
+      translate: key => key
+    });
+    await combatantA.setFlag("bloodman", TOKEN_ACTION_MARKER_FLAG, {
+      simpleAvailable: true,
+      complexAvailable: true
+    });
+    currentUser = player;
+    const fallbackResult = await fallbackController.consumeCombatantActionMarker(combatantA, TOKEN_ACTION_SIMPLE);
+    assert.equal(fallbackResult, true);
+    assert.equal(fallbackSocketCalls, 0);
+    assert.equal(combatantA.flags.bloodman[TOKEN_ACTION_MARKER_FLAG].simpleAvailable, false);
+
+    let retryAdvanceCalls = 0;
+    const retryController = createTokenActionMarkerController({
+      getGame: () => gameValue,
+      getCanvas: () => ({ tokens: { placeables: [] }, scene: { tokens: { get: () => null } } }),
+      getPixi: () => null,
+      isCurrentUserPrimaryPrivilegedOperator: () => true,
+      advanceCombatTurn: async () => {
+        retryAdvanceCalls += 1;
+        return retryAdvanceCalls > 1;
+      }
+    });
+    currentUser = gm;
+    const spentState = { simpleAvailable: false, complexAvailable: false };
+    assert.equal(await retryController.advanceCombatAfterActionMarkerUpdate(combatantA, combat, spentState), false);
+    assert.equal(await retryController.advanceCombatAfterActionMarkerUpdate(combatantA, combat, spentState), true);
+    assert.equal(retryAdvanceCalls, 2);
 
     currentUser = gm;
     const PIXI = createFakePixi();

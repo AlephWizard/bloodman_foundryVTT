@@ -2487,6 +2487,7 @@ const tokenActionMarkerController = createTokenActionMarkerController({
   getPixi: () => globalThis.PIXI,
   hasSocket,
   socketEmit,
+  hasActivePrivilegedOperator: () => getActivePrivilegedOperatorIds().length > 0,
   isCurrentUserPrimaryPrivilegedOperator,
   safeWarn,
   translate: t,
