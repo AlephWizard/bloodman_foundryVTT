@@ -4,9 +4,9 @@
   <defs>
     <style>
       .st0 {
-        fill: #00ff48;
+        fill: #fff;
       }
     </style>
   </defs>
-  <circle class="st0" cx="256" cy="255.13" r="200.5"/>
+  <circle class="st0" cx="256" cy="256" r="150"/>
 </svg>

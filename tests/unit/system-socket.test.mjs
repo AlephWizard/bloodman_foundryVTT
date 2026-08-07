@@ -34,6 +34,7 @@ async function run() {
     handleDeleteItemRequest: async () => calls.push("msg:delete-item"),
     handleReorderActorItemsRequest: async () => calls.push("msg:reorder-item"),
     handleActorItemTransferRequest: async () => calls.push("msg:transfer-item"),
+    handleConsumeCombatActionMarkerRequest: async () => calls.push("msg:consume-action-marker"),
     wasChaosRequestProcessed: id => remembered.has(id),
     rememberChaosRequest: id => {
       remembered.add(id);
@@ -62,6 +63,7 @@ async function run() {
   await registeredHandler({ type: "deleteActorItem" });
   await registeredHandler({ type: "reorderActorItems" });
   await registeredHandler({ type: "transferActorItem" });
+  await registeredHandler({ type: "consumeCombatActionMarker" });
   await registeredHandler({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
   await registeredHandler({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
   await registeredHandler({ type: "applyDamage" });
@@ -70,6 +72,7 @@ async function run() {
   privileged = false;
   await registeredHandler({ type: "rerollDamage" });
   await registeredHandler({ type: "updateVitalResources" });
+  await registeredHandler({ type: "consumeCombatActionMarker" });
   await registeredHandler({ type: "applyDamage" });
   await registeredHandler({ type: "adjustChaosDice", delta: 2, requestId: "r2" });
   assert.equal(currentChaos, 13);
@@ -87,6 +90,7 @@ async function run() {
     "msg:delete-item",
     "msg:reorder-item",
     "msg:transfer-item",
+    "msg:consume-action-marker",
     "chaos:remember:r1",
     "chaos:set:13",
     "msg:apply-damage"

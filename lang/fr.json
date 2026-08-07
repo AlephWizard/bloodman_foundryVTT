@@ -318,6 +318,8 @@
       "ItemLinkSelfForbidden": "Un objet ne peut pas s'equiper avec lui-meme.",
       "ItemLinkParentDisabled": "Activez d'abord Equiper avec sur l'objet parent.",
       "ItemLinkUpdateFailed": "Mise a jour impossible des objets equipes.",
+      "ActionMarkerPermissionDenied": "Vous ne pouvez pas modifier les actions de ce token.",
+      "ActionMarkerUpdateFailed": "Mise a jour impossible des actions du token.",
       "ActorUpdateRequiresGM": "Mise a jour impossible: aucun MJ ou assistant actif.",
       "DamageApplyFailed": "Impossible d'appliquer les degats a la cible.",
       "DamageRequestFailed": "Le message de degats n'a pas pu etre transmis au MJ.",

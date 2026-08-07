@@ -147,6 +147,7 @@ import {
   applyTransparentTokenEffectBackground,
   installTokenEffectBackgroundPatch
 } from "./src/ui/token-effect-background.mjs";
+import { createTokenActionMarkerController } from "./src/ui/token-action-markers.mjs";
 import {
   normalizeCharacteristicKey as ruleNormalizeCharacteristicKey,
   normalizeArchetypeBonusValue as ruleNormalizeArchetypeBonusValue,
@@ -2476,6 +2477,32 @@ async function applyActorItemTransferFromSocket(payload = {}) {
   });
 }
 
+const tokenActionMarkerController = createTokenActionMarkerController({
+  systemId: SYSTEM_ID,
+  systemSocket: SYSTEM_SOCKET,
+  simpleIconPath: `systems/${SYSTEM_ID}/images/AS.svg`,
+  complexIconPath: `systems/${SYSTEM_ID}/images/AC.svg`,
+  getGame: () => game,
+  getCanvas: () => canvas,
+  getPixi: () => globalThis.PIXI,
+  hasSocket,
+  socketEmit,
+  isCurrentUserPrimaryPrivilegedOperator,
+  safeWarn,
+  translate: t,
+  logger: bmLog
+});
+const {
+  refreshTokenActionMarkers,
+  refreshAllTokenActionMarkers,
+  removeTokenActionMarkers,
+  ensureActiveCombatantActionMarkers,
+  initializeCombatantActionMarkers,
+  refreshCombatantActionMarkers,
+  clearAllTokenActionMarkers,
+  handleConsumeCombatActionMarkerRequest
+} = tokenActionMarkerController;
+
 const systemSocketHooks = buildSystemSocketHooks({
   systemSocket: SYSTEM_SOCKET,
   hasSocket,
@@ -2492,6 +2519,7 @@ const systemSocketHooks = buildSystemSocketHooks({
   handleDeleteItemRequest,
   handleReorderActorItemsRequest,
   handleActorItemTransferRequest,
+  handleConsumeCombatActionMarkerRequest,
   wasChaosRequestProcessed,
   rememberChaosRequest,
   setChaosValue,
@@ -3557,7 +3585,14 @@ const tokenCombatHooks = buildTokenCombatHooks({
   getTokenPvFromUpdate,
   getTokenCurrentPv,
   syncZeroPvStatusForToken,
-  syncNpcDeadStatusToZeroPvForToken
+  syncNpcDeadStatusToZeroPvForToken,
+  refreshTokenActionMarkers,
+  refreshAllTokenActionMarkers,
+  removeTokenActionMarkers,
+  ensureActiveCombatantActionMarkers,
+  initializeCombatantActionMarkers,
+  refreshCombatantActionMarkers,
+  clearAllTokenActionMarkers
 });
 
 registerTokenCombatHooks({

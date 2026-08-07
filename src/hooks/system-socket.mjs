@@ -14,6 +14,7 @@ export function buildSystemSocketHooks({
   handleDeleteItemRequest,
   handleReorderActorItemsRequest,
   handleActorItemTransferRequest,
+  handleConsumeCombatActionMarkerRequest,
   wasChaosRequestProcessed,
   rememberChaosRequest,
   setChaosValue,
@@ -49,6 +50,9 @@ export function buildSystemSocketHooks({
     : async () => {};
   const onActorItemTransfer = typeof handleActorItemTransferRequest === "function"
     ? handleActorItemTransferRequest
+    : async () => {};
+  const onConsumeCombatActionMarker = typeof handleConsumeCombatActionMarkerRequest === "function"
+    ? handleConsumeCombatActionMarkerRequest
     : async () => {};
   const onIncomingDamage = typeof handleIncomingDamageRequest === "function"
     ? handleIncomingDamageRequest
@@ -100,6 +104,10 @@ export function buildSystemSocketHooks({
       }
       if (data.type === "transferActorItem") {
         if (canHandlePrivilegedRequests) await onActorItemTransfer(data);
+        return;
+      }
+      if (data.type === "consumeCombatActionMarker") {
+        if (canHandlePrivilegedRequests) await onConsumeCombatActionMarker(data);
         return;
       }
       if (data.type === "adjustChaosDice") {

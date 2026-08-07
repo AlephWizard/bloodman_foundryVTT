@@ -46,7 +46,14 @@ export function buildTokenCombatHooks({
   getTokenPvFromUpdate,
   getTokenCurrentPv,
   syncZeroPvStatusForToken,
-  syncNpcDeadStatusToZeroPvForToken
+  syncNpcDeadStatusToZeroPvForToken,
+  refreshTokenActionMarkers,
+  refreshAllTokenActionMarkers,
+  removeTokenActionMarkers,
+  ensureActiveCombatantActionMarkers,
+  initializeCombatantActionMarkers,
+  refreshCombatantActionMarkers,
+  clearAllTokenActionMarkers
 } = {}) {
   const syncNpcDeadStatusToZeroPv = typeof syncNpcDeadStatusToZeroPvForToken === "function"
     ? syncNpcDeadStatusToZeroPvForToken
@@ -54,6 +61,9 @@ export function buildTokenCombatHooks({
 
   function runCombatLifecycleRefresh(combat) {
     focusActiveCombatantToken(combat);
+    Promise.resolve(ensureActiveCombatantActionMarkers?.(combat)).catch(error => {
+      bmLog.warn("[bloodman] action marker turn reset failed", error);
+    });
     resetActiveCombatantMoveGauge(combat).catch(error => {
       bmLog.warn("[bloodman] move:gauge reset failed", error);
     });
@@ -98,11 +108,13 @@ export function buildTokenCombatHooks({
   function onDrawToken(token) {
     void repairTokenTextureSource(token);
     applyTransparentTokenEffectBackground(token);
+    refreshTokenActionMarkers?.(token);
   }
 
   function onRefreshToken(token) {
     void repairTokenTextureSource(token);
     applyTransparentTokenEffectBackground(token);
+    refreshTokenActionMarkers?.(token);
   }
 
   async function onCreateToken(tokenDoc) {
@@ -113,6 +125,7 @@ export function buildTokenCombatHooks({
   }
 
   async function onDeleteToken(tokenDoc) {
+    removeTokenActionMarkers?.(tokenDoc?.object);
     if (!game.user.isGM) return;
     if (getTokenActorType(tokenDoc) !== "personnage") return;
     await refreshBossSoloNpcPvMax();
@@ -125,10 +138,27 @@ export function buildTokenCombatHooks({
     }
   }
 
+  function onCreateCombatant(combatant) {
+    Promise.resolve(initializeCombatantActionMarkers?.(combatant)).catch(error => {
+      bmLog.warn("[bloodman] action marker combatant init failed", error);
+    });
+  }
+
+  function onUpdateCombatant(combatant) {
+    refreshCombatantActionMarkers?.(combatant);
+  }
+
+  function onDeleteCombatant(combatant) {
+    const token = combatant?.token?.object || null;
+    if (token) removeTokenActionMarkers?.(token);
+    else refreshAllTokenActionMarkers?.();
+  }
+
   function onUpdateCombat(combat, changes) {
     if (!changes) return;
     if (changes.active === false) {
       resetCombatRuntimeKeys();
+      clearAllTokenActionMarkers?.();
     }
     if (changes.round != null || changes.turn != null || changes.active != null) {
       runCombatLifecycleRefresh(combat);
@@ -141,10 +171,16 @@ export function buildTokenCombatHooks({
 
   function onCombatStart(combat) {
     runCombatLifecycleRefresh(combat);
+    refreshAllTokenActionMarkers?.();
   }
 
   function onDeleteCombat() {
     resetCombatRuntimeKeys();
+    clearAllTokenActionMarkers?.();
+  }
+
+  function onCanvasReady() {
+    refreshAllTokenActionMarkers?.();
   }
 
   function requestConfirmedGmMoveLimitOverride(tokenDoc, changes, options, context = {}) {
@@ -293,10 +329,14 @@ export function buildTokenCombatHooks({
     onCreateToken,
     onDeleteToken,
     onPreCreateCombatant,
+    onCreateCombatant,
+    onUpdateCombatant,
+    onDeleteCombatant,
     onUpdateCombat,
     onCombatTurnChange,
     onCombatStart,
     onDeleteCombat,
+    onCanvasReady,
     onPreUpdateToken,
     onUpdateToken
   };
