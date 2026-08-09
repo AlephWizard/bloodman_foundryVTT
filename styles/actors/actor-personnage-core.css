@@ -908,6 +908,11 @@
   gap: 3px;
 }
 
+.item.item--stacked > .equiper-avec-block {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 .item--stacked .item-name {
   display: block;
   margin: 0;
@@ -1926,4 +1931,3 @@
     column-gap: 0;
   }
 }
-
