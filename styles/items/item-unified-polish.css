@@ -36,9 +36,9 @@
 .bloodman-item.bm-item-sheet.bm-item-unified select:focus-visible,
 .bloodman-item.bm-item-sheet.bm-item-unified button:focus-visible,
 .bloodman-item.bm-item-sheet.bm-item-unified .weapon-type-option input:focus-visible {
-  outline: 2px solid var(--bm-item-accent) !important;
+  outline: 2px solid var(--bm-control-accent) !important;
   outline-offset: 2px !important;
-  box-shadow: 0 0 0 3px var(--bm-item-accent-glow) !important;
+  box-shadow: 0 0 0 3px var(--bm-control-accent-glow) !important;
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-section-title {
@@ -84,6 +84,9 @@
   --bm-item-type-badge-text: #f4eee6;
   --bm-item-accent: #d0473f;
   --bm-item-accent-glow: rgba(208, 71, 63, 0.24);
+  --bm-control-accent: #27a9e1;
+  --bm-control-accent-rgb: 39, 169, 225;
+  --bm-control-accent-glow: rgba(39, 169, 225, 0.24);
   --bm-item-text: #f4eee6;
   --bm-item-muted: #b9ab98;
   position: relative;
@@ -99,29 +102,35 @@
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified::before {
-  content: var(--bm-item-type-label);
+  display: none;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-type-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   width: max-content;
   max-width: 100%;
-  min-height: 22px;
-  padding: 3px 10px;
+  min-height: 20px;
+  padding: 2px 8px;
   border: 1px solid rgba(var(--bm-item-type-accent-rgb), 0.72);
   border-radius: 999px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 42%),
     var(--bm-item-type-accent);
   color: var(--bm-item-type-badge-text);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.7px;
+  letter-spacing: 0.55px;
   line-height: 1;
   text-transform: uppercase;
   text-shadow: none;
-  box-shadow:
-    0 0 0 2px rgba(var(--bm-item-type-accent-rgb), 0.16),
-    0 8px 16px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 0 0 2px rgba(var(--bm-item-type-accent-rgb), 0.12);
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-type-badge::before {
+  content: var(--bm-item-type-label);
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified.item-aptitude {
@@ -217,20 +226,29 @@
     0 8px 16px rgba(0, 0, 0, 0.42);
 }
 
-.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-fields,
-.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-note-panel,
-.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-section {
-  border: 1px solid rgba(128, 105, 98, 0.62);
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-fields {
+  border: 0;
   border-radius: 6px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent),
-    linear-gradient(180deg, var(--bm-item-metal-raised) 0%, var(--bm-item-metal-soft) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    linear-gradient(90deg, rgba(var(--bm-item-type-accent-rgb), 0.055), transparent 58%),
+    rgba(255, 255, 255, 0.018);
+  box-shadow: none;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-note-panel,
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-section {
+  border: 0;
+  border-top: 1px solid rgba(var(--bm-item-type-accent-rgb), 0.3);
+  border-radius: 5px;
+  background:
+    linear-gradient(180deg, rgba(var(--bm-item-type-accent-rgb), 0.045), transparent 54%),
+    rgba(255, 255, 255, 0.018);
+  box-shadow: none;
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-section::after,
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-item-note-panel::after {
-  width: 3px;
+  width: 2px;
   background: linear-gradient(180deg, transparent, var(--bm-item-accent), transparent);
   opacity: 0.72;
 }
@@ -244,11 +262,13 @@
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-item-tag {
-  border-color: rgba(128, 105, 98, 0.68);
-  border-radius: 4px;
-  background:
-    linear-gradient(90deg, rgba(208, 71, 63, 0.22), transparent 56%),
-    linear-gradient(180deg, #181412, #0b0a09);
+  justify-content: flex-start;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--bm-item-muted);
+  text-shadow: none;
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified .inline-label,
@@ -273,7 +293,7 @@
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-item-textarea:hover,
 .bloodman-item.bm-item-sheet.bm-item-unified input[type="number"]:hover,
 .bloodman-item.bm-item-sheet.bm-item-unified select:hover {
-  border-color: rgba(208, 71, 63, 0.78);
+  border-color: var(--bm-control-accent);
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-switch-track {
@@ -282,11 +302,11 @@
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-switch-input:checked + .bm-switch-track {
-  border-color: rgba(255, 122, 110, 0.86);
-  background: linear-gradient(180deg, #c7443d 0%, #7f1d19 100%);
+  border-color: rgba(var(--bm-control-accent-rgb), 0.88);
+  background: linear-gradient(180deg, #35b7ee 0%, #147cae 100%);
   box-shadow:
     inset 0 1px 2px rgba(0, 0, 0, 0.28),
-    0 0 0 2px rgba(208, 71, 63, 0.18);
+    0 0 0 2px var(--bm-control-accent-glow);
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified .weapon-type-option {
@@ -299,8 +319,8 @@
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified .weapon-type-option input:checked {
-  border-color: #ffd0bd;
-  background: var(--bm-item-accent);
+  border-color: #bcecff;
+  background: var(--bm-control-accent);
 }
 
 .bloodman-item.bm-item-sheet.bm-item-unified .bonus-grid label,
@@ -344,10 +364,10 @@
 
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-item-audio-preview,
 .bloodman-item.bm-item-sheet.bm-item-unified .file-picker {
-  border-color: rgba(208, 71, 63, 0.58);
+  border-color: rgba(var(--bm-control-accent-rgb), 0.58);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 40%),
-    linear-gradient(180deg, #2b1110 0%, #100707 100%);
+    linear-gradient(180deg, #123246 0%, #09151d 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 1px 2px rgba(0, 0, 0, 0.34);
@@ -363,11 +383,11 @@
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-item-audio-preview:focus-visible,
 .bloodman-item.bm-item-sheet.bm-item-unified .file-picker:hover,
 .bloodman-item.bm-item-sheet.bm-item-unified .file-picker:focus-visible {
-  border-color: #f24d46;
+  border-color: #5ec9f5;
   filter: brightness(1.14);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 0 0 2px rgba(242, 77, 70, 0.18),
+    0 0 0 2px var(--bm-control-accent-glow),
     0 4px 8px rgba(0, 0, 0, 0.38);
   transform: translateY(-1px);
 }
@@ -410,10 +430,10 @@
 .bloodman-item.bm-item-sheet.bm-item-unified .toggle-option:hover,
 .bloodman-item.bm-item-sheet.bm-item-unified .weapon-type-option:hover,
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-switch:hover .bm-switch-track {
-  border-color: var(--bm-item-accent);
+  border-color: var(--bm-control-accent);
   filter: brightness(1.12);
   box-shadow:
-    0 0 0 1px var(--bm-item-accent-glow),
+    0 0 0 1px var(--bm-control-accent-glow),
     0 3px 8px rgba(0, 0, 0, 0.28);
   transform: translateY(-1px);
 }
@@ -480,18 +500,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  min-width: 20px;
-  height: 20px;
-  border: 1px solid rgba(var(--bm-item-type-accent-rgb), 0.58);
-  border-radius: 50%;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 45%),
-    rgba(var(--bm-item-type-accent-rgb), 0.16);
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--bm-item-accent);
-  font-size: 10px;
+  font-size: 11px;
   text-shadow: none;
-  box-shadow: 0 0 0 2px rgba(var(--bm-item-type-accent-rgb), 0.08);
+  box-shadow: none;
   transition:
     background-color var(--bm-motion-fast) ease,
     border-color var(--bm-motion-fast) ease,
@@ -501,8 +519,6 @@
 
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-section:hover .bm-item-unified-section-title i,
 .bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-section:focus-within .bm-item-unified-section-title i {
-  border-color: rgba(var(--bm-item-type-accent-rgb), 0.88);
-  background: var(--bm-item-accent);
-  color: var(--bm-item-type-badge-text);
-  transform: scale(1.06);
+  color: color-mix(in srgb, var(--bm-item-accent) 72%, #ffffff 28%);
+  transform: translateY(-1px);
 }

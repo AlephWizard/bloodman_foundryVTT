@@ -5,9 +5,12 @@
     </div>
 
     <div class="bm-item-fields bm-item-unified-header-fields">
-      <div class="bm-item-row">
+      <div class="bm-item-row bm-item-row-name">
         <div class="bm-item-tag">{{localize "BLOODMAN.Common.Name"}}</div>
-        <input class="bm-item-input" name="name" value="{{item.name}}" />
+        <div class="bm-item-name-field">
+          <input class="bm-item-input" name="name" value="{{item.name}}" />
+          <span class="bm-item-type-badge" aria-hidden="true"></span>
+        </div>
       </div>
 
       <div class="bm-item-row bm-item-row-audio">
@@ -30,9 +33,9 @@
     <textarea
       class="bm-item-textarea bm-item-note-textarea"
       name="{{itemNoteFieldPath}}"
-      rows="4"
+      rows="3"
       data-autogrow="true"
-      data-autogrow-min-rows="4"
+      data-autogrow-min-rows="3"
       data-autogrow-max-rows="200"
     >{{itemNoteValue}}</textarea>
   </section>
@@ -117,18 +120,22 @@
       </div>
 
       <div class="bm-item-unified-field bm-item-unified-row-costs">
-        <label class="inline-label">{{localize "BLOODMAN.Items.VoyageXPCostLabel"}}</label>
-        <input class="bm-item-input bm-item-input-narrow" type="number" min="0" step="1" name="system.xpVoyageCost" value="{{item.system.xpVoyageCost}}" data-dtype="Number" />
-
-        <label class="inline-label">{{localize "BLOODMAN.Powers.PowerCostLabel"}}</label>
-        <div class="toggle-group bm-switch-group">
-          <label class="bm-switch" title="{{localize 'BLOODMAN.Powers.PowerCostLabel'}}">
-            <input class="bm-switch-input" type="checkbox" name="system.powerCostEnabled" data-dtype="Boolean" {{checked item.system.powerCostEnabled}} aria-label="{{localize 'BLOODMAN.Powers.PowerCostLabel'}}" />
-            <span class="bm-switch-track" aria-hidden="true"></span>
-          </label>
+        <div class="bm-item-cost-field bm-item-cost-field-xp">
+          <label class="inline-label">{{localize "BLOODMAN.Items.VoyageXPCostLabel"}}</label>
+          <input class="bm-item-input bm-item-input-narrow" type="number" min="0" step="1" name="system.xpVoyageCost" value="{{item.system.xpVoyageCost}}" data-dtype="Number" />
         </div>
-        <input class="bm-item-input bm-item-input-narrow" type="number" min="0" step="1" name="system.powerCost" value="{{item.system.powerCost}}" data-dtype="Number" {{#if powerCostInputDisabled}}disabled{{/if}} />
-        <span class="bm-item-inline-unit">PP</span>
+
+        <div class="bm-item-cost-field bm-item-cost-field-power">
+          <label class="inline-label">{{localize "BLOODMAN.Powers.PowerCostLabel"}}</label>
+          <div class="toggle-group bm-switch-group">
+            <label class="bm-switch" title="{{localize 'BLOODMAN.Powers.PowerCostLabel'}}">
+              <input class="bm-switch-input" type="checkbox" name="system.powerCostEnabled" data-dtype="Boolean" {{checked item.system.powerCostEnabled}} aria-label="{{localize 'BLOODMAN.Powers.PowerCostLabel'}}" />
+              <span class="bm-switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <input class="bm-item-input bm-item-input-narrow" type="number" min="0" step="1" name="system.powerCost" value="{{item.system.powerCost}}" data-dtype="Number" {{#if powerCostInputDisabled}}disabled{{/if}} />
+          <span class="bm-item-inline-unit">PP</span>
+        </div>
       </div>
     </section>
 

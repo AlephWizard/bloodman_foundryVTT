@@ -1055,3 +1055,116 @@
   grid-template-columns: 1fr;
 }
 
+/* Professional information hierarchy pass: shared by every unified item type. */
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-name-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--bm-sheet-space-3);
+  min-width: 0;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-row-name .bm-item-input {
+  min-width: 0;
+  font-size: var(--bm-sheet-font-lg);
+  font-weight: 800;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-row-usage {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-content: stretch;
+  align-items: stretch;
+  width: 100%;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-row-usage > .bm-item-usage-toggle-field,
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-row-usage > .bm-item-usage-value-field {
+  grid-template-rows: minmax(calc(24px * var(--bm-sheet-scale)), auto) auto;
+  align-content: start;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-row-usage .bm-item-usage-value-field > input {
+  width: 100%;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-row-usage .inline-label,
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-cost-field .inline-label {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-unified-row-costs {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
+  align-items: stretch;
+  gap: var(--bm-sheet-space-3);
+  width: 100%;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-cost-field {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  gap: var(--bm-sheet-space-2);
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-cost-field-xp {
+  grid-template-columns: minmax(0, 1fr) var(--bm-sheet-control-md);
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-cost-field-power {
+  grid-template-columns: minmax(0, 1fr) auto var(--bm-sheet-control-xs) auto;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-cost-field > input {
+  width: 100%;
+  min-width: 0;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .damage-die-input,
+.bloodman-item.bm-item-sheet.bm-item-unified .heal-die-input,
+.bloodman-item.bm-item-sheet.bm-item-unified input[name="system.pa"],
+.bloodman-item.bm-item-sheet.bm-item-unified input[name="system.singleUseCount"],
+.bloodman-item.bm-item-sheet.bm-item-unified input[name="system.inventorySlots"] {
+  font-weight: 800;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-note-textarea {
+  min-height: calc(42px * var(--bm-sheet-scale));
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-equiper-avec-list {
+  max-height: none;
+  overflow: visible;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-equiper-avec-builder,
+.bloodman-item.bm-item-sheet.bm-item-unified .bm-item-equiper-avec-empty {
+  width: 100%;
+  min-width: 0;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified[data-bm-layout="compact"] .bm-item-unified-row-costs {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified[data-bm-layout="narrow"] .bm-item-unified-row-usage {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified[data-bm-layout="narrow"] .bm-item-unified-row-costs,
+.bloodman-item.bm-item-sheet.bm-item-unified[data-bm-layout="stacked"] .bm-item-unified-row-costs {
+  grid-template-columns: 1fr;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified[data-bm-layout="stacked"] .bm-item-name-field,
+.bloodman-item.bm-item-sheet.bm-item-unified[data-bm-layout="stacked"] .bm-item-unified-row-usage {
+  grid-template-columns: 1fr;
+}
+
+.bloodman-item.bm-item-sheet.bm-item-unified[data-bm-layout="stacked"] .bm-item-type-badge {
+  justify-self: start;
+}
