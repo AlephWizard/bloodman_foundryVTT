@@ -116,6 +116,17 @@ async function run() {
     const template = readFileSync(new URL(`../../templates/${templateName}`, import.meta.url), "utf8");
     assert.equal(template.includes("{{#if this.equiperAvecEnabled}}"), false);
     assert.equal(template.includes("{{#if this.equiperAvecVisible}}"), true);
+    assert.equal(template.includes('class="equip-title equip-title-row equip-title-weapons"'), true);
+    assert.equal(template.includes('{{localize "BLOODMAN.Common.Attack"}}'), true);
+    assert.equal(template.includes('{{localize "BLOODMAN.Common.SimpleAttack"}}'), false);
+    assert.equal(template.indexOf('class="weapon-simple-attack"') < template.indexOf('name="system.equipment.armes"'), true);
+    assert.equal(template.includes('class="equip-title equip-title-row equip-title-ammo"'), true);
+    assert.equal(template.includes('class="ammo-controls-row"'), false);
+    assert.equal(template.indexOf('class="ammo-line-toolbar"') < template.indexOf('class="ammo-lines"'), true);
+    assert.equal((template.match(/class="weapon-simple-attack"/g) || []).length, 1);
+    assert.equal((template.match(/ammo-line-add/g) || []).length, 1);
+    assert.equal((template.match(/ammo-line-remove/g) || []).length, 1);
+    assert.equal((template.match(/ammo-line-select/g) || []).length, 1);
   }
 }
 

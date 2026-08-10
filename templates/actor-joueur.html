@@ -268,18 +268,12 @@
         <div class="equipment-layout">
           <div class="equipment-column equipment-column-primary">
             <div class="equip-block" data-item-list-drop-target="true">
-              <div class="equip-title"><i class="fa-solid fa-gun"></i> {{localize "BLOODMAN.Equipment.Weapons"}}</div>
-              <div class="weapon-header-row">
-                <textarea
-                  class="bm-autogrow-field equip-autogrow-field"
-                  name="system.equipment.armes"
-                  rows="1"
-                  data-autogrow="true"
-                  data-autogrow-min-rows="1"
-                  data-autogrow-max-rows="6"
-                >{{equipment.armes}}</textarea>
+              <div class="equip-title equip-title-row equip-title-weapons">
+                <span class="equip-title-label">
+                  <i class="fa-solid fa-gun"></i> {{localize "BLOODMAN.Equipment.Weapons"}}
+                </span>
                 <div class="weapon-header-actions">
-                  <button type="button" class="weapon-simple-attack">{{localize "BLOODMAN.Common.SimpleAttack"}}</button>
+                  <button type="button" class="weapon-simple-attack">{{localize "BLOODMAN.Common.Attack"}}</button>
                   {{#if showSimpleAttackReroll}}
                     <button type="button" class="item-reroll" data-item-id="{{simpleAttackRerollId}}">
                       <i class="fa-solid fa-rotate-right"></i> {{localize "BLOODMAN.Common.Reroll"}}
@@ -294,6 +288,14 @@
                   {{/if}}
                 </div>
               </div>
+              <textarea
+                class="bm-autogrow-field equip-autogrow-field"
+                name="system.equipment.armes"
+                rows="1"
+                data-autogrow="true"
+                data-autogrow-min-rows="1"
+                data-autogrow-max-rows="6"
+              >{{equipment.armes}}</textarea>
               <ol class="item-list weapon-list" data-carry-column="equipment" data-reorder-scope="carry-column" data-accepted-types="arme">
                 {{#each weapons}}
                   <li class="item item--stacked weapon-item" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}" data-item-type="{{this.type}}">
@@ -354,7 +356,7 @@
             </div>
 
             <div class="equip-block equip-block-ammo">
-              <div class="equip-title equip-title-row">
+              <div class="equip-title equip-title-row equip-title-ammo">
                 <span class="equip-title-label">
                   <i class="fa-solid fa-bullseye"></i> {{localize "BLOODMAN.Equipment.Ammunition"}}
                 </span>

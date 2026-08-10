@@ -676,7 +676,7 @@
 }
 
 .equipment-card .equip-block-ammo {
-  gap: 3px;
+  gap: 5px;
 }
 
 .equipment-card .weapon-header-row,
@@ -742,6 +742,11 @@
   gap: 4px;
 }
 
+.equip-title-weapons .weapon-header-actions {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
 .equipment-card textarea.equip-autogrow-field[data-autogrow="true"] {
   width: 100%;
   min-height: 26px;
@@ -773,6 +778,14 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.equip-title-weapons button.weapon-simple-attack {
+  min-height: 18px;
+  min-width: 88px;
+  padding: 2px 8px;
+  border-color: rgba(255, 255, 255, 0.3);
+  font-size: 9px;
 }
 
 .bloodman-sheet button.weapon-simple-attack:hover,
@@ -1415,12 +1428,12 @@
 .ammo-row {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr) auto 52px;
-  column-gap: 4px;
-  row-gap: 2px;
+  column-gap: 6px;
+  row-gap: 3px;
   margin-top: 0;
   align-items: center;
   min-width: 0;
-  width: min(100%, 330px);
+  width: 100%;
   max-width: 100%;
 }
 
@@ -1441,7 +1454,6 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
 }
 
 .equip-title .ammo-line-toolbar {
@@ -1449,24 +1461,25 @@
 }
 
 .equip-block-ammo .equip-title {
-  height: 20px;
-  min-height: 20px;
-  max-height: 20px;
-  padding-top: 3px;
-  padding-bottom: 3px;
-  line-height: 14px;
+  height: 26px;
+  min-height: 26px;
+  max-height: 26px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  line-height: 16px;
   overflow: hidden;
   flex-wrap: nowrap;
 }
 
 .equip-block-ammo .equip-title-label {
   min-width: 0;
-  line-height: 14px;
+  line-height: 16px;
 }
 
 .equip-block-ammo .ammo-line-toolbar {
   flex: 0 0 auto;
-  height: 12px;
+  height: 18px;
+  min-height: 18px;
 }
 
 .ammo-line-toolbar-button {
@@ -1481,7 +1494,8 @@
   line-height: 1;
 }
 
-.equip-title .ammo-line-toolbar-button {
+.equip-title .ammo-line-toolbar-button,
+.equip-block-ammo .ammo-line-toolbar-button {
   min-width: 12px;
   width: 12px;
   height: 12px;
@@ -1537,8 +1551,8 @@
 
 .equipment-card .ammo-row textarea.equip-autogrow-field[data-autogrow="true"],
 .equipment-card .ammo-row input {
-  min-height: 20px;
-  height: 20px;
+  min-height: 22px;
+  height: 22px;
   padding-top: 2px;
   padding-bottom: 2px;
   line-height: 1.1;
