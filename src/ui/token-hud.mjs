@@ -825,7 +825,14 @@ export function bindTokenHudTurnControlEvents(root, hud, turnField) {
       if (!tokenDocs.length) return;
       rememberTokenHudStatusSelection(tokenDocs, statusId, turns);
 
-      void applyTokenHudStatusTurnSelectionToDocuments(hud, tokenDocs, statusId, { active: true, turns, overlay: false });
+      void applyTokenHudStatusTurnSelectionToDocuments(
+        hud,
+        tokenDocs,
+        statusId,
+        { active: true, turns, overlay: false }
+      ).catch(error => {
+        bmLog.warn("[bloodman] token HUD turn update failed", error);
+      });
     };
 
     const toggle = turnField.querySelector(".bm-token-hud-turn-toggle");
@@ -886,7 +893,14 @@ export function bindTokenHudTurnControlEvents(root, hud, turnField) {
         ? !tokenDocs.every(tokenDoc => tokenHasStatusInFamily(tokenDoc, [statusId]))
         : !target.classList.contains("active");
       const overlay = event.type === "contextmenu";
-      void applyTokenHudStatusTurnSelectionToDocuments(hud, tokenDocs, statusId, { active: nextActive, turns, overlay });
+      void applyTokenHudStatusTurnSelectionToDocuments(
+        hud,
+        tokenDocs,
+        statusId,
+        { active: nextActive, turns, overlay }
+      ).catch(error => {
+        bmLog.warn("[bloodman] token HUD status update failed", error);
+      });
     };
 
     effectsPalette.addEventListener("click", handleEffectSelection, true);
@@ -908,7 +922,9 @@ export function configureTokenHudEnhancements(hud, htmlLike) {
   const root = getTokenHudRootElement(htmlLike, hud?.element);
   if (!root) return;
 
-  void ensureTokenHudLocalSvgIcons({ copyMissing: false });
+  void ensureTokenHudLocalSvgIcons({ copyMissing: false }).catch(error => {
+    bmLog.warn("[bloodman] token HUD icon refresh failed", error);
+  });
   refreshTokenHudStatusEffectIconPaths({ bumpCache: false });
 
   root.classList.add("bm-token-hud");
@@ -921,7 +937,11 @@ export function configureTokenHudEnhancements(hud, htmlLike) {
   syncTokenHudTurnControlUi(root);
 
   const actor = hud?.actor || hud?.document?.actor || null;
-  if (actor) void cleanupTokenHudOrphanCounterEffects(actor);
+  if (actor) {
+    void cleanupTokenHudOrphanCounterEffects(actor).catch(error => {
+      bmLog.warn("[bloodman] token HUD orphan cleanup failed", error);
+    });
+  }
 }
 
 export function installTokenHudRenderPatch() {

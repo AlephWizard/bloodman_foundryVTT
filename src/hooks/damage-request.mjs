@@ -75,6 +75,8 @@ export function buildDamageRequestHooks({
         await tokenDoc.update({ "delta.system.resources.pv.current": nextValue });
       } catch (error) {
         bmLog.error("damage:update tokenDoc failed", { error });
+        safeWarn(t("BLOODMAN.Notifications.DamageApplyFailed"));
+        return;
       }
       const result = {
         finalDamage,

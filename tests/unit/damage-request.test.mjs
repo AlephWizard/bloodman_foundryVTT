@@ -101,6 +101,37 @@ async function run() {
   await withGameContext({ user: { isGM: true } }, async () => {
     const calls = [];
     const hooks = buildDamageRequestHooks({
+      toFiniteNumber: value => Number(value),
+      wasDamageRequestProcessed: () => false,
+      rememberDamageRequest: () => {},
+      resolveDamageTokenDocument: async () => ({
+        id: "token-update-failure",
+        actorLink: false,
+        update: async () => {
+          throw new Error("write failed");
+        }
+      }),
+      resolveDamageActors: async () => ({ tokenActor: null, uuidActor: null, worldActor: null }),
+      resolveDamageCurrent: () => 10,
+      resolveCombatTargetName: (_tokenName, _actorName, fallback) => fallback,
+      postDamageTakenChatMessage: async () => calls.push("chat"),
+      emitDamageAppliedMessage: () => calls.push("emit"),
+      applyDamageToActor: async () => null,
+      safeWarn: message => calls.push(`warn:${message}`),
+      t: key => key,
+      bmLog: { debug: () => {}, error: () => calls.push("error") }
+    });
+
+    await hooks.handleIncomingDamageRequest({ damage: 4, targetPvCurrent: 10 });
+    assert.deepEqual(calls, [
+      "error",
+      "warn:BLOODMAN.Notifications.DamageApplyFailed"
+    ]);
+  });
+
+  await withGameContext({ user: { isGM: true } }, async () => {
+    const calls = [];
+    const hooks = buildDamageRequestHooks({
       toFiniteNumber: (value, fallback = 0) => {
         const numeric = Number(value);
         return Number.isFinite(numeric) ? numeric : Number(fallback) || 0;

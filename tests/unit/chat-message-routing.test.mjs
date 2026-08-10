@@ -63,6 +63,16 @@ async function run() {
   assert.equal(calls.includes("damage-request"), true);
   assert.equal(calls.includes("reroll-request"), true);
 
+  const rejectedHooks = buildChatMessageRoutingHooks({
+    getProperty: (object, path) => String(path).split(".").reduce((acc, key) => (acc == null ? undefined : acc[key]), object),
+    handleDamageConfigPopupMessage: async () => {
+      throw new Error("popup failed");
+    },
+    logWarn: (message, context) => calls.push(`warn:${message}:${context.error.message}`)
+  });
+  await rejectedHooks.onCreateChatMessage({ flags: { bloodman: { damageConfigPopup: { ok: true } } } });
+  assert.equal(calls.includes("warn:chat:create async routing failed:popup failed"), true);
+
   hooks.onRenderChatMessage({ relay: true }, {});
   assert.equal(calls.includes("hide-relay"), true);
 

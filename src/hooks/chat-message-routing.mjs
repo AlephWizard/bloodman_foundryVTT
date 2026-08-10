@@ -74,7 +74,7 @@ export function buildChatMessageRoutingHooks({
     : () => {};
   const warn = typeof logWarn === "function" ? logWarn : () => {};
 
-  async function onCreateChatMessage(message) {
+  async function onCreateChatMessageCore(message) {
     const damageConfigPopupPayload = readProperty(message, "flags.bloodman.damageConfigPopup");
     if (damageConfigPopupPayload) {
       await onDamageConfigPopup(damageConfigPopupPayload, "chat");
@@ -125,6 +125,14 @@ export function buildChatMessageRoutingHooks({
     if (!rerollPayload) return;
     await applyRerollDamage(rerollPayload);
     scheduleDeletion(message, 250);
+  }
+
+  async function onCreateChatMessage(message) {
+    try {
+      await onCreateChatMessageCore(message);
+    } catch (error) {
+      warn("chat:create async routing failed", { error });
+    }
   }
 
   function handleChatMessageRenderHook(message, htmlLike, sourceHook = "renderChatMessage") {

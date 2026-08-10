@@ -2685,7 +2685,8 @@ const systemSocketHooks = buildSystemSocketHooks({
   rememberChaosRequest,
   setChaosValue,
   getChaosValue,
-  handleIncomingDamageRequest
+  handleIncomingDamageRequest,
+  logError: (...args) => bmLog.error(...args)
 });
 const { registerDamageSocketHandlers } = systemSocketHooks;
 if (globalThis.game?.ready) registerDamageSocketHandlers();
@@ -3495,7 +3496,8 @@ const itemLifecycleHooks = createItemLifecycleHooks({
   applyVoyageXPCostOnCreate,
   handleItemDerivedSyncHook: (...args) => itemDerivedSyncHooks.handleItemDerivedSyncHook(...args),
   cleanupItemLinksAfterDeletion,
-  renderOpenActorSheetsForActor
+  renderOpenActorSheetsForActor,
+  logWarn: (...args) => bmLog.warn(...args)
 });
 
 Hooks.on("createItem", itemLifecycleHooks.onCreateItem);
@@ -3760,7 +3762,8 @@ const tokenCombatHooks = buildTokenCombatHooks({
 registerTokenCombatHooks({
   tokenCombatHooks,
   clearResolvedActorDocumentCaches,
-  syncNpcDeadStatusToZeroPvFromActiveEffect
+  syncNpcDeadStatusToZeroPvFromActiveEffect,
+  logWarn: (...args) => bmLog.warn(...args)
 });
 
 const actorPreUpdateHooks = buildActorPreUpdateHooks({
@@ -3809,7 +3812,8 @@ const actorUpdateHooks = buildActorUpdateHooks({
 
 const actorLifecycleHooks = createActorLifecycleHooks({
   clearResolvedActorDocumentCaches,
-  onUpdateActorCore: (...args) => actorUpdateHooks.onUpdateActor(...args)
+  onUpdateActorCore: (...args) => actorUpdateHooks.onUpdateActor(...args),
+  logWarn: (...args) => bmLog.warn(...args)
 });
 
 Hooks.on("updateActor", actorLifecycleHooks.onUpdateActor);

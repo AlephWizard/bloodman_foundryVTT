@@ -1,10 +1,15 @@
 export function createActorLifecycleHooks({
   clearResolvedActorDocumentCaches = () => {},
-  onUpdateActorCore = async () => {}
+  onUpdateActorCore = async () => {},
+  logWarn = () => {}
 } = {}) {
   async function onUpdateActor(actor, changes = {}, options = {}, userId = "") {
     clearResolvedActorDocumentCaches();
-    await onUpdateActorCore(actor, changes, options, userId);
+    try {
+      await onUpdateActorCore(actor, changes, options, userId);
+    } catch (error) {
+      logWarn("actor:update async hook failed", { actorId: actor?.id || "", error });
+    }
   }
 
   function onActorDocumentCacheInvalidated() {

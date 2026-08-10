@@ -473,13 +473,17 @@ export function createTokenActionMarkerController({
         x,
         action: entry.action,
         onClick: clickedAction => {
-          void consumeCombatantActionMarker(combatant, clickedAction);
+          void consumeCombatantActionMarker(combatant, clickedAction).catch(error => {
+            logger?.warn?.("[bloodman] action marker click failed", error);
+          });
         }
       });
       if (sprite) container.addChild(sprite);
     });
     attachMarkerGroupPointerHandler(container, markerHitTargets, clickedAction => {
-      void consumeCombatantActionMarker(combatant, clickedAction);
+      void consumeCombatantActionMarker(combatant, clickedAction).catch(error => {
+        logger?.warn?.("[bloodman] action marker click failed", error);
+      });
     });
 
     if (!container.children?.length) {

@@ -106,13 +106,17 @@ export function buildTokenCombatHooks({
   }
 
   function onDrawToken(token) {
-    void repairTokenTextureSource(token);
+    void Promise.resolve(repairTokenTextureSource(token)).catch(error => {
+      bmLog.warn("[bloodman] draw token texture repair failed", error);
+    });
     applyTransparentTokenEffectBackground(token);
     refreshTokenActionMarkers?.(token);
   }
 
   function onRefreshToken(token) {
-    void repairTokenTextureSource(token);
+    void Promise.resolve(repairTokenTextureSource(token)).catch(error => {
+      bmLog.warn("[bloodman] refresh token texture repair failed", error);
+    });
     applyTransparentTokenEffectBackground(token);
     refreshTokenActionMarkers?.(token);
   }

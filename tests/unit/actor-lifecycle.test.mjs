@@ -30,6 +30,20 @@ async function run() {
 
   hooks.onActorDocumentCacheInvalidated();
   assert.deepEqual(calls, [["clear-cache"]]);
+
+  const rejectedHooks = createActorLifecycleHooks({
+    clearResolvedActorDocumentCaches: () => calls.push(["clear-cache"]),
+    onUpdateActorCore: async () => {
+      throw new Error("update failed");
+    },
+    logWarn: (message, context) => calls.push(["warn", message, context.actorId])
+  });
+  calls.length = 0;
+  await rejectedHooks.onUpdateActor(actor, {}, {}, "u1");
+  assert.deepEqual(calls, [
+    ["clear-cache"],
+    ["warn", "actor:update async hook failed", "a1"]
+  ]);
 }
 
 run()

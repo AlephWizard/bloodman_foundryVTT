@@ -24,8 +24,9 @@ function createTokenCombatHooks() {
   };
 }
 
-function run() {
+async function run() {
   const calls = [];
+  const warnings = [];
   const hooks = {
     on: (hookName, handler) => calls.push({ hookName, handler })
   };
@@ -34,7 +35,8 @@ function run() {
     hooks,
     tokenCombatHooks: createTokenCombatHooks(),
     clearResolvedActorDocumentCaches: cacheHandler,
-    syncNpcDeadStatusToZeroPvFromActiveEffect: async () => {}
+    syncNpcDeadStatusToZeroPvFromActiveEffect: async () => {},
+    logWarn: (message, context) => warnings.push([message, context.error.message])
   });
 
   assert.deepEqual(registered, [
@@ -65,9 +67,28 @@ function run() {
   assert.equal(calls[6].handler, cacheHandler);
   assert.equal(calls[7].handler, cacheHandler);
 
+  const rejectedHooks = createTokenCombatHooks();
+  rejectedHooks.onCreateToken = async () => {
+    throw new Error("create failed");
+  };
+  const rejectedCalls = [];
+  registerTokenCombatHooks({
+    hooks: { on: (hookName, handler) => rejectedCalls.push({ hookName, handler }) },
+    tokenCombatHooks: rejectedHooks,
+    logWarn: (message, context) => warnings.push([message, context.error.message])
+  });
+  await rejectedCalls.find(entry => entry.hookName === "createToken").handler({});
+  assert.deepEqual(warnings, [["hook:createToken async task failed", "create failed"]]);
+
   assert.deepEqual(registerTokenCombatHooks({ hooks: null, tokenCombatHooks: createTokenCombatHooks() }), []);
   assert.deepEqual(registerTokenCombatHooks({ hooks, tokenCombatHooks: null }), []);
 }
 
-run();
-console.log("register-token-combat-hooks.test.mjs: OK");
+run()
+  .then(() => {
+    console.log("register-token-combat-hooks.test.mjs: OK");
+  })
+  .catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });

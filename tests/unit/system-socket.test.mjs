@@ -11,6 +11,7 @@ async function run() {
   let currentChaos = 10;
   const remembered = new Set();
   let registeredHandler = null;
+  const errors = [];
 
   const hooks = buildSystemSocketHooks({
     systemSocket: "system.bloodman",
@@ -45,7 +46,11 @@ async function run() {
       calls.push(`chaos:set:${value}`);
     },
     getChaosValue: () => currentChaos,
-    handleIncomingDamageRequest: async () => calls.push("msg:apply-damage")
+    handleIncomingDamageRequest: async data => {
+      if (data?.fail) throw new Error("damage failed");
+      calls.push("msg:apply-damage");
+    },
+    logError: (message, context) => errors.push([message, context.type, context.error.message])
   });
 
   hooks.registerDamageSocketHandlers();
@@ -67,6 +72,8 @@ async function run() {
   await registeredHandler({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
   await registeredHandler({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
   await registeredHandler({ type: "applyDamage" });
+  await registeredHandler({ type: "applyDamage", fail: true });
+  assert.deepEqual(errors, [["socket message handling failed", "applyDamage", "damage failed"]]);
   assert.equal(currentChaos, 13);
 
   privileged = false;

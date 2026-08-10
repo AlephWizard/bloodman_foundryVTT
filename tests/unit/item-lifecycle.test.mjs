@@ -44,7 +44,8 @@ async function run() {
       calls.push(["cleanup", itemArg.id]);
       return true;
     },
-    renderOpenActorSheetsForActor: actorArg => calls.push(["render", actorArg.id])
+    renderOpenActorSheetsForActor: actorArg => calls.push(["render", actorArg.id]),
+    logWarn: (message, context) => calls.push(["warn", message, context.itemId])
   });
 
   assert.equal(
@@ -97,8 +98,7 @@ async function run() {
   await hooks.onCreateItem(item, { flag: "ignored" }, "u2");
   assert.deepEqual(calls, []);
 
-  hooks.onUpdateItem(item, {}, { userId: "u1" }, "u1");
-  await Promise.resolve();
+  await hooks.onUpdateItem(item, {}, { userId: "u1" }, "u1");
   assert.deepEqual(calls, [["derived", "item-1", "updateItem", "u1"]]);
   calls.length = 0;
 
@@ -106,14 +106,39 @@ async function run() {
   assert.deepEqual(calls, [["render", "actor-1"]]);
   calls.length = 0;
 
-  hooks.onDeleteItem(item, { userId: "u1" }, "u1");
-  await Promise.resolve();
-  await Promise.resolve();
+  await hooks.onDeleteItem(item, { userId: "u1" }, "u1");
   assert.deepEqual(calls, [
     ["cleanup", "item-1"],
     ["derived", "item-1", "deleteItem", "u1"],
     ["render", "actor-1"]
   ]);
+
+  const rejectedHooks = createItemLifecycleHooks({
+    getCurrentUserId: () => "u1",
+    applyVoyageXPCostOnCreate: async () => {
+      throw new Error("create failed");
+    },
+    handleItemDerivedSyncHook: async (_itemArg, hookName) => {
+      throw new Error(`${hookName} failed`);
+    },
+    cleanupItemLinksAfterDeletion: async () => {
+      throw new Error("cleanup failed");
+    },
+    logWarn: (message, context) => calls.push(["warn", message, context.itemId])
+  });
+
+  calls.length = 0;
+  await rejectedHooks.onCreateItem(item, {}, "u1");
+  await rejectedHooks.onUpdateItem(item, {}, {}, "u1");
+  await rejectedHooks.onDeleteItem(item, {}, "u1");
+  assert.deepEqual(calls.slice(0, 2), [
+    ["warn", "item:create async hook failed", "item-1"],
+    ["warn", "item:update derived sync failed", "item-1"]
+  ]);
+  assert.deepEqual(
+    calls.slice(2).map(entry => entry[1]).sort(),
+    ["item:delete derived sync failed", "item:delete link cleanup failed"]
+  );
 }
 
 run()

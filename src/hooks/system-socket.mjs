@@ -19,7 +19,8 @@ export function buildSystemSocketHooks({
   rememberChaosRequest,
   setChaosValue,
   getChaosValue,
-  handleIncomingDamageRequest
+  handleIncomingDamageRequest,
+  logError = () => {}
 } = {}) {
   const onDamageConfigPopup = typeof handleDamageConfigPopupMessage === "function"
     ? handleDamageConfigPopupMessage
@@ -63,7 +64,7 @@ export function buildSystemSocketHooks({
     const previousHandler = globalThis.__bmDamageSocketHandler;
     if (previousHandler) socketOff(systemSocket, previousHandler);
 
-    const handler = async data => {
+    const dispatch = async data => {
       if (!data) return;
       const canHandlePrivilegedRequests = isCurrentUserPrimaryPrivilegedOperator();
       if (data.type === "damageConfigPopup") {
@@ -124,6 +125,9 @@ export function buildSystemSocketHooks({
       if (!canHandlePrivilegedRequests) return;
       await onIncomingDamage(data, "socket");
     };
+    const handler = data => Promise.resolve(dispatch(data)).catch(error => {
+      logError("socket message handling failed", { type: String(data?.type || ""), error });
+    });
 
     if (!socketOn(systemSocket, handler)) return;
     globalThis.__bmDamageSocketHandler = handler;

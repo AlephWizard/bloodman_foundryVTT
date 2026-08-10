@@ -15,7 +15,8 @@ export function createItemLifecycleHooks({
   applyVoyageXPCostOnCreate = async () => {},
   handleItemDerivedSyncHook = async () => {},
   cleanupItemLinksAfterDeletion = async () => false,
-  renderOpenActorSheetsForActor = () => {}
+  renderOpenActorSheetsForActor = () => {},
+  logWarn = () => {}
 } = {}) {
   function getSourceUserId(options = {}, userId = "") {
     return String(userId || options?.userId || "");
@@ -53,8 +54,12 @@ export function createItemLifecycleHooks({
     if (!item?.actor) return;
     if (isMutationFromDifferentUser(options, userId)) return;
 
-    await applyVoyageXPCostOnCreate(item.actor, item, options);
-    await handleItemDerivedSyncHook(item, "createItem", { options, userId });
+    try {
+      await applyVoyageXPCostOnCreate(item.actor, item, options);
+      await handleItemDerivedSyncHook(item, "createItem", { options, userId });
+    } catch (error) {
+      logWarn("item:create async hook failed", { itemId: item?.id || "", error });
+    }
   }
 
   function onPreCreateItem(item, createData = {}, options = {}) {
@@ -85,7 +90,10 @@ export function createItemLifecycleHooks({
   }
 
   function onUpdateItem(item, _changes = {}, options = {}, userId = "") {
-    void handleItemDerivedSyncHook(item, "updateItem", { options, userId });
+    return Promise.resolve(handleItemDerivedSyncHook(item, "updateItem", { options, userId }))
+      .catch(error => {
+        logWarn("item:update derived sync failed", { itemId: item?.id || "", error });
+      });
   }
 
   function onDeleteItem(item, options = {}, userId = "") {
@@ -94,10 +102,18 @@ export function createItemLifecycleHooks({
       renderOpenActorSheetsForActor(actor);
       return;
     }
-    void cleanupItemLinksAfterDeletion(item).then(changed => {
-      if (changed) renderOpenActorSheetsForActor(actor);
-    });
-    void handleItemDerivedSyncHook(item, "deleteItem", { options, userId });
+    const cleanupTask = Promise.resolve(cleanupItemLinksAfterDeletion(item))
+      .then(changed => {
+        if (changed) renderOpenActorSheetsForActor(actor);
+      })
+      .catch(error => {
+        logWarn("item:delete link cleanup failed", { itemId: item?.id || "", error });
+      });
+    const derivedSyncTask = Promise.resolve(handleItemDerivedSyncHook(item, "deleteItem", { options, userId }))
+      .catch(error => {
+        logWarn("item:delete derived sync failed", { itemId: item?.id || "", error });
+      });
+    return Promise.all([cleanupTask, derivedSyncTask]);
   }
 
   return {
