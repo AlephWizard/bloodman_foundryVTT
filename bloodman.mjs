@@ -3737,6 +3737,7 @@ const tokenCombatHooks = buildTokenCombatHooks({
   tokenImageUpdatePaths: TOKEN_IMAGE_UPDATE_PATHS,
   getStartedActiveCombat,
   getCombatantForToken,
+  getActiveCombatant,
   normalizeActorMoveGauge,
   getTokenMoveDistanceInCells,
   tokenMoveLimitEpsilon: TOKEN_MOVE_LIMIT_EPSILON,

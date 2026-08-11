@@ -278,6 +278,7 @@
       "NoActiveGMApplyDamage": "Aucun MJ actif pour appliquer les degats.",
       "NoTargetSelected": "Aucune cible selectionnee.",
       "MoveLimitExceeded": "Deplacement restant insuffisant : {max} case(s) disponible(s) (tentative: {attempted}).",
+      "MoveRestrictedToActiveTurn": "Deplacement refuse : un joueur ne peut deplacer que le token du combattant dont c'est le tour.",
       "DamageTargetResolveFailed": "Le MJ n'a pas pu resoudre la cible pour appliquer les degats.",
       "AbilityNoActor": "Cette aptitude/pouvoir n'est pas lié à un acteur.",
       "DamageSplitTotal": "La répartition doit totaliser {total}.",

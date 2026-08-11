@@ -40,6 +40,7 @@ function createHooks(overrides = {}) {
     tokenImageUpdatePaths: [],
     getStartedActiveCombat: () => null,
     getCombatantForToken: () => null,
+    getActiveCombatant: combat => combat?.combatant || null,
     normalizeActorMoveGauge: () => ({ value: 0, max: 0 }),
     getTokenMoveDistanceInCells: () => Number.NaN,
     tokenMoveLimitEpsilon: 0.000001,
@@ -61,22 +62,27 @@ function createCombatMoveHooks({
   remaining = 0,
   moveCost = 2,
   actorType = "personnage",
+  combat = null,
   confirmGmMoveLimitOverride = async () => false,
   safeWarn = () => {},
   setActorMoveGauge = async () => {}
 } = {}) {
+  const defaultCombatant = { id: "combatant-1", tokenId: "token-1" };
+  const startedCombat = combat || {
+    active: true,
+    round: 1,
+    turn: 0,
+    id: "combat-1",
+    combatant: defaultCombatant,
+    combatants: [defaultCombatant]
+  };
   return createHooks({
     getTokenActorType: () => actorType,
     isAssistantOrHigherRole: currentRole => Number(currentRole) >= 3,
-    getStartedActiveCombat: () => ({
-      active: true,
-      round: 1,
-      id: "combat-1",
-      combatants: [{ tokenId: "token-1" }]
-    }),
-    getCombatantForToken: (_combat, tokenDoc) => String(tokenDoc?.id || "") === "token-1"
-      ? { tokenId: "token-1" }
-      : null,
+    getStartedActiveCombat: () => startedCombat,
+    getCombatantForToken: (currentCombat, tokenDoc) => currentCombat.combatants.find(
+      entry => String(entry?.tokenId || "") === String(tokenDoc?.id || "")
+    ) || null,
     normalizeActorMoveGauge: () => ({ value: remaining, max: 3 }),
     getTokenMoveDistanceInCells: () => moveCost,
     safeWarn,
@@ -203,7 +209,8 @@ async function run() {
     let confirmCalls = 0;
     const tokenDoc = {
       id: "token-1",
-      actor: { type: "personnage" },
+      actor: { type: "personnage", isOwner: true },
+      isOwner: true,
       update: async () => {
         throw new Error("player movement should not be replayed");
       }
@@ -221,6 +228,112 @@ async function run() {
     assert.equal(result, false);
     assert.equal(confirmCalls, 0);
     assert.deepEqual(warnings, ["BLOODMAN.Notifications.MoveLimitExceeded"]);
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: false, id: "player-1", role: 1 },
+      users: new Map([["player-1", { isGM: false, id: "player-1", role: 1 }]]),
+      actors: { get: () => null }
+    },
+    foundryValue: {
+      utils: {
+        getProperty,
+        flattenObject: object => object || {},
+        deepClone: value => JSON.parse(JSON.stringify(value ?? {}))
+      }
+    }
+  }, async () => {
+    const warnings = [];
+    const activeCombatant = { id: "combatant-active", tokenId: "token-active" };
+    const inactiveCombatant = { id: "combatant-inactive", tokenId: "token-inactive" };
+    const combat = {
+      active: true,
+      round: 1,
+      turn: 0,
+      id: "combat-1",
+      combatant: activeCombatant,
+      combatants: [activeCombatant, inactiveCombatant]
+    };
+    const hooks = createCombatMoveHooks({ combat, remaining: 3, safeWarn: message => warnings.push(message) });
+    const ownedActor = { type: "personnage", isOwner: true };
+
+    const activeOptions = {};
+    assert.equal(hooks.onPreUpdateToken(
+      { id: "token-active", actor: ownedActor, isOwner: true },
+      { x: 100 },
+      activeOptions,
+      "player-1"
+    ), undefined);
+    assert.equal(activeOptions.bloodmanMoveCost, 2);
+
+    assert.equal(hooks.onPreUpdateToken(
+      { id: "token-inactive", actor: ownedActor, isOwner: true },
+      { y: 100 },
+      {},
+      "player-1"
+    ), false);
+
+    assert.equal(hooks.onPreUpdateToken(
+      { id: "token-outside-combat", actor: ownedActor, isOwner: true },
+      { x: 100 },
+      {},
+      "player-1"
+    ), false);
+
+    assert.equal(hooks.onPreUpdateToken(
+      { id: "token-active", actor: { type: "personnage", isOwner: false }, isOwner: false },
+      { x: 100 },
+      {},
+      "player-1"
+    ), false);
+
+    combat.combatant = inactiveCombatant;
+    combat.turn = 1;
+    const nextTurnOptions = {};
+    assert.equal(hooks.onPreUpdateToken(
+      { id: "token-inactive", actor: ownedActor, isOwner: true },
+      { x: 100 },
+      nextTurnOptions,
+      "player-1"
+    ), undefined);
+    assert.equal(nextTurnOptions.bloodmanMoveCost, 2);
+    assert.equal(hooks.onPreUpdateToken(
+      { id: "token-active", actor: ownedActor, isOwner: true },
+      { x: 100 },
+      {},
+      "player-1"
+    ), false);
+
+    assert.deepEqual(warnings, [
+      "BLOODMAN.Notifications.MoveRestrictedToActiveTurn",
+      "BLOODMAN.Notifications.MoveRestrictedToActiveTurn",
+      "BLOODMAN.Notifications.MoveRestrictedToActiveTurn",
+      "BLOODMAN.Notifications.MoveRestrictedToActiveTurn"
+    ]);
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: false, id: "player-1", role: 1 },
+      users: new Map([["player-1", { isGM: false, id: "player-1", role: 1 }]]),
+      actors: { get: () => null }
+    },
+    foundryValue: {
+      utils: {
+        getProperty,
+        flattenObject: object => object || {},
+        deepClone: value => JSON.parse(JSON.stringify(value ?? {}))
+      }
+    }
+  }, async () => {
+    const hooks = createHooks({ getStartedActiveCombat: () => null });
+    assert.equal(hooks.onPreUpdateToken(
+      { id: "token-1", actor: { type: "personnage", isOwner: true }, isOwner: true },
+      { x: 100 },
+      {},
+      "player-1"
+    ), undefined);
   });
 
   await withGlobals({
@@ -363,6 +476,32 @@ async function run() {
     assert.equal(options.bloodmanMoveCombatId, "combat-1");
     await hooks.onUpdateToken(tokenDoc, { x: 100 }, options, "gm-1");
     assert.deepEqual(moveGaugeUpdates, [{ value: 0, max: 3 }]);
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: true, id: "gm-1", role: 4 },
+      users: new Map([["gm-1", { isGM: true, id: "gm-1", role: 4 }]]),
+      actors: { get: () => null }
+    },
+    foundryValue: {
+      utils: {
+        getProperty,
+        flattenObject: object => object || {},
+        deepClone: value => JSON.parse(JSON.stringify(value ?? {}))
+      }
+    }
+  }, async () => {
+    const warnings = [];
+    const hooks = createCombatMoveHooks({ remaining: 0, safeWarn: message => warnings.push(message) });
+
+    assert.equal(hooks.onPreUpdateToken(
+      { id: "token-outside-combat", actor: { type: "personnage-non-joueur" } },
+      { x: 100 },
+      {},
+      "gm-1"
+    ), undefined);
+    assert.deepEqual(warnings, []);
   });
 }
 

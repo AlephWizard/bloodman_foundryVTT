@@ -2,6 +2,30 @@ function isCharacterLikeActorType(actorType) {
   return actorType === "personnage" || actorType === "personnage-non-joueur";
 }
 
+function getCombatantTokenId(combatant) {
+  return String(combatant?.tokenId || combatant?.token?.id || combatant?.token?._id || "");
+}
+
+function userOwnsToken(tokenDoc, user) {
+  if (!tokenDoc || !user) return false;
+  const actor = tokenDoc.actor
+    || (tokenDoc.actorId ? globalThis.game?.actors?.get?.(tokenDoc.actorId) : null)
+    || null;
+  for (const document of [tokenDoc, actor]) {
+    if (typeof document?.testUserPermission !== "function") continue;
+    try {
+      if (document.testUserPermission(user, "OWNER")) return true;
+    } catch (_error) {
+      // Fall back to the current-client ownership getters below.
+    }
+  }
+
+  const userId = String(user.id || "");
+  const currentUserId = String(globalThis.game?.user?.id || "");
+  if (!userId || userId !== currentUserId) return false;
+  return Boolean(tokenDoc.isOwner || actor?.isOwner);
+}
+
 function clonePlainUpdateData(value) {
   const foundryUtils = globalThis.foundry?.utils;
   if (typeof foundryUtils?.deepClone === "function") return foundryUtils.deepClone(value);
@@ -34,6 +58,7 @@ export function buildTokenCombatHooks({
   tokenImageUpdatePaths,
   getStartedActiveCombat,
   getCombatantForToken,
+  getActiveCombatant = combat => combat?.combatant || null,
   normalizeActorMoveGauge,
   getTokenMoveDistanceInCells,
   tokenMoveLimitEpsilon,
@@ -240,9 +265,24 @@ export function buildTokenCombatHooks({
     const combat = getStartedActiveCombat();
     if (!combat) return;
     const combatant = getCombatantForToken(combat, tokenDoc);
-    if (!combatant) return;
 
     if (sourceUserId && currentUserId && sourceUserId !== currentUserId) return;
+
+    if (!updaterIsGM) {
+      const activeCombatant = getActiveCombatant(combat);
+      const tokenId = String(tokenDoc?.id || tokenDoc?._id || "");
+      const isActiveToken = Boolean(
+        combatant
+        && tokenId
+        && getCombatantTokenId(activeCombatant) === tokenId
+      );
+      if (!isActiveToken || !userOwnsToken(tokenDoc, updaterUser)) {
+        safeWarn(t("BLOODMAN.Notifications.MoveRestrictedToActiveTurn"));
+        return false;
+      }
+    }
+
+    if (!combatant) return;
 
     const actorType = getTokenActorType(tokenDoc);
     if (!isCharacterLikeActorType(actorType)) return;
