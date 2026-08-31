@@ -207,6 +207,7 @@ import {
   TOKEN_TEXTURE_VALIDITY_CACHE,
   createTokenImageController
 } from "./src/rules/token-images.mjs";
+import { createTokenNameController } from "./src/rules/token-names.mjs";
 import { createItemBucketRules } from "./src/rules/item-buckets.mjs";
 import { createItemBonusRules } from "./src/rules/item-bonuses.mjs";
 import { createItemAudioPlaybackRules } from "./src/rules/item-audio-playback.mjs";
@@ -277,6 +278,7 @@ const ItemsCollection = getDocumentCollectionClass("Items");
 const SIMPLE_ATTACK_REROLL_ID = "__bloodman-simple-attack__";
 let zeroPvStatusController = null;
 let tokenImageController = null;
+let tokenNameController = null;
 let openActorSheetController = null;
 let dropDocumentResolutionController = null;
 
@@ -310,6 +312,18 @@ function getTokenImageController() {
     });
   }
   return tokenImageController;
+}
+
+function getTokenNameController() {
+  if (!tokenNameController) {
+    tokenNameController = createTokenNameController({
+      getProperty: (source, path) => foundry.utils.getProperty(source, path),
+      getGame: () => game,
+      getTokenDocumentsForActor,
+      isCharacterLikeActorType
+    });
+  }
+  return tokenNameController;
 }
 
 function getOpenActorSheetController() {
@@ -820,7 +834,7 @@ const INTERNAL_CANVAS_PATCHES_SETTING = "enableInternalCanvasPatches";
 const INTERNAL_COMBATANT_PATCHES_SETTING = "enableInternalCombatantPatches";
 const STARTUP_NORMALIZATION_SETTING = "startupNormalizationVersion";
 const SHEET_PERFORMANCE_DEBUG_SETTING = "debugSheetPerformance";
-const STARTUP_NORMALIZATION_TARGET_VERSION = 1;
+const STARTUP_NORMALIZATION_TARGET_VERSION = 2;
 const CURRENCY_CURRENT_MAX = 1_000_000;
 const VITAL_RESOURCE_PATHS = new Set([
   "system.resources.pv.current",
@@ -1620,6 +1634,10 @@ async function syncActorAndPrototypeImageFromTokenImage(tokenDoc) {
 
 async function getPrototypeTokenImageNormalizationUpdates(actor) {
   return getTokenImageController().getPrototypeTokenImageNormalizationUpdates(actor);
+}
+
+async function syncSceneTokenNamesFromActorName(actor, options = {}) {
+  return getTokenNameController().syncSceneTokenNamesFromActorName(actor, options);
 }
 
 function getActiveNonGMCount() {
@@ -2961,6 +2979,8 @@ async function applyStartupActorNormalization(actor) {
   if (!isCharacter && !isNpc) return;
 
   const updates = {};
+  const npcNameConsistency = getTokenNameController().getNpcActorNameConsistencyUpdates(actor);
+  if (npcNameConsistency.kind === "repair") Object.assign(updates, npcNameConsistency.updates);
 
   Object.assign(updates, buildMissingCharacteristicUpdates(actor.system.characteristics));
 
@@ -3093,6 +3113,14 @@ async function applyStartupActorNormalization(actor) {
       bloodmanAllowCharacteristicBase: true,
       bloodmanAllowVitalResourceUpdate: true,
       bloodmanAllowAmmoUpdate: true
+    });
+  }
+  if (isNpc) {
+    await syncSceneTokenNamesFromActorName(actor, {
+      previousActorName: npcNameConsistency.previousPrototypeName,
+      nextActorName: actor.name,
+      propagateInheritedName: true,
+      forceMatch: true
     });
   }
   await applyItemResourceBonuses(actor);
@@ -3807,6 +3835,7 @@ const actorUpdateHooks = buildActorUpdateHooks({
   resolveWorldActorFromTokenDocument,
   syncSceneTokenImagesFromActorImage,
   syncPrototypeTokenImageFromActorImage,
+  syncSceneTokenNamesFromActorName,
   renderOpenActorSheetsForActor,
   bmLog
 });
@@ -3818,6 +3847,13 @@ const actorLifecycleHooks = createActorLifecycleHooks({
 });
 
 Hooks.on("updateActor", actorLifecycleHooks.onUpdateActor);
+Hooks.on("preCreateActor", (actor, _data, options = {}) => {
+  const npcNameConsistency = getTokenNameController().getNpcActorNameConsistencyUpdates(actor);
+  const updates = npcNameConsistency.kind === "repair"
+    ? npcNameConsistency.updates
+    : getTokenNameController().getDuplicatedActorPrototypeNameUpdates(actor, options);
+  if (Object.keys(updates).length) actor.updateSource(updates);
+});
 Hooks.on("createActor", async actor => {
   actorLifecycleHooks.onActorDocumentCacheInvalidated();
   try {

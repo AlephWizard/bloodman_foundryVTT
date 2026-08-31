@@ -105,7 +105,7 @@ async function run() {
   });
   await normalizeSceneTokens();
   assert.deepEqual(tokenCharacter.updateCalls, [{ actorLink: true, "texture.src": "actor-a.webp" }]);
-  assert.deepEqual(tokenNpc.updateCalls, [{ actorLink: false }]);
+  assert.deepEqual(tokenNpc.updateCalls, []);
   assert.deepEqual(syncedPvCalls, [{ token: tokenCharacter, actorType: "personnage", pvCurrent: 5 }]);
 }
 

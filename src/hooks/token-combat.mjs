@@ -2,6 +2,13 @@ function isCharacterLikeActorType(actorType) {
   return actorType === "personnage" || actorType === "personnage-non-joueur";
 }
 
+function getWorldActorForToken(tokenDoc) {
+  return (tokenDoc?.actorId ? globalThis.game?.actors?.get?.(tokenDoc.actorId) : null)
+    || tokenDoc?.baseActor
+    || tokenDoc?.actor
+    || null;
+}
+
 function getCombatantTokenId(combatant) {
   return String(combatant?.tokenId || combatant?.token?.id || combatant?.token?._id || "");
 }
@@ -103,8 +110,15 @@ export function buildTokenCombatHooks({
   function onPreCreateToken(doc) {
     const sourceUpdates = {};
     const actorType = getTokenActorType(doc);
+    const worldActor = getWorldActorForToken(doc);
     if (actorType === "personnage") sourceUpdates.actorLink = true;
-    if (actorType === "personnage-non-joueur") sourceUpdates.actorLink = false;
+    if (actorType === "personnage-non-joueur") {
+      const actorName = String(worldActor?.name || "").trim();
+      if (actorName) {
+        sourceUpdates.name = actorName;
+        if (doc?.actorLink !== true) sourceUpdates["delta.name"] = actorName;
+      }
+    }
     const tokenSrc = String(
       foundry.utils.getProperty(doc, "texture.src")
       || foundry.utils.getProperty(doc, "img")
@@ -244,6 +258,16 @@ export function buildTokenCombatHooks({
 
   function onPreUpdateToken(tokenDoc, changes, options, userId) {
     if (!options || typeof options !== "object") options = {};
+    const tokenActorType = getTokenActorType(tokenDoc);
+    if (tokenActorType === "personnage-non-joueur") {
+      const actorName = String(getWorldActorForToken(tokenDoc)?.name || "").trim();
+      const hasNameChange = foundry.utils.getProperty(changes, "name") != null;
+      const hasDeltaNameChange = foundry.utils.getProperty(changes, "delta.name") != null;
+      if (actorName && (hasNameChange || hasDeltaNameChange)) {
+        foundry.utils.setProperty(changes, "name", actorName);
+        if (tokenDoc?.actorLink !== true) foundry.utils.setProperty(changes, "delta.name", actorName);
+      }
+    }
     const sourceUserId = String(userId || "");
     const currentUserId = String(game.user?.id || "");
     const sourceUser = sourceUserId ? game.users?.get?.(sourceUserId) : null;

@@ -65,6 +65,7 @@ export function buildActorUpdateHooks({
   resolveWorldActorFromTokenDocument,
   syncSceneTokenImagesFromActorImage,
   syncPrototypeTokenImageFromActorImage,
+  syncSceneTokenNamesFromActorName,
   renderOpenActorSheetsForActor = () => {},
   bmLog
 } = {}) {
@@ -211,6 +212,20 @@ export function buildActorUpdateHooks({
     await syncSceneTokenImagesFromActorImage(actor, { previousActorImage, previousPrototypeImage });
   }
 
+  async function handleUpdateActorNameSync(actor, changes, options) {
+    if (!isCharacterLikeActor(actor) || actor.isToken) return;
+    if (!game.user.isGM) return;
+    if (!hasChangePath(changes, "name")) return;
+    if (typeof syncSceneTokenNamesFromActorName !== "function") return;
+    await syncSceneTokenNamesFromActorName(actor, {
+      previousActorName: options?.bloodmanPreviousActorName,
+      previousPrototypeName: options?.bloodmanPreviousPrototypeName,
+      nextActorName: actor.name,
+      propagateInheritedName: options?.bloodmanPropagateInheritedActorName === true,
+      forceMatch: actor.type === "personnage-non-joueur"
+    });
+  }
+
   async function runUpdateActorSubhandler(name, handler, actor, changes, options, userId) {
     try {
       await handler(actor, changes, options, userId);
@@ -225,6 +240,7 @@ export function buildActorUpdateHooks({
 
   async function onUpdateActor(actor, changes, options, userId) {
     await runUpdateActorSubhandler("identity-sheet-render", handleUpdateActorIdentitySheetRender, actor, changes, options, userId);
+    await runUpdateActorSubhandler("name-sync", handleUpdateActorNameSync, actor, changes, options, userId);
     await runUpdateActorSubhandler("derived-resources", handleUpdateActorDerivedResources, actor, changes, options, userId);
     await runUpdateActorSubhandler("zero-pv-sync", handleUpdateActorZeroPvSync, actor, changes, options, userId);
     await runUpdateActorSubhandler("injured-state-status", handleUpdateActorInjuredStateStatus, actor, changes, options, userId);
@@ -233,6 +249,7 @@ export function buildActorUpdateHooks({
 
   return {
     handleUpdateActorIdentitySheetRender,
+    handleUpdateActorNameSync,
     handleUpdateActorDerivedResources,
     handleUpdateActorZeroPvSync,
     handleUpdateActorInjuredStateStatus,

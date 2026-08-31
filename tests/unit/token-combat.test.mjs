@@ -7,6 +7,15 @@ function getProperty(object, path) {
     .reduce((current, key) => (current == null ? undefined : current[key]), object);
 }
 
+function setProperty(object, path, value) {
+  const segments = String(path || "").split(".");
+  const last = segments.pop();
+  let cursor = object;
+  for (const segment of segments) cursor = cursor[segment] ??= {};
+  cursor[last] = value;
+  return true;
+}
+
 async function withGlobals({ gameValue, foundryValue }, callback) {
   const previousGame = globalThis.game;
   const previousFoundry = globalThis.foundry;
@@ -110,6 +119,75 @@ async function run() {
       updateSource: data => { updateSourceData = data; }
     });
     assert.deepEqual(updateSourceData, { "texture.src": "actor-token.webp", actorLink: true });
+  });
+
+  await withGlobals({
+    gameValue: { user: { isGM: true, id: "u1" }, actors: { get: () => null } },
+    foundryValue: { utils: { getProperty } }
+  }, async () => {
+    let updateSourceData = null;
+    const hooks = createHooks({ getTokenActorType: () => "personnage-non-joueur" });
+    hooks.onPreCreateToken({
+      actorLink: true,
+      actor: { img: "npc.webp" },
+      texture: { src: "npc.webp" },
+      updateSource: data => { updateSourceData = data; }
+    });
+    assert.equal(updateSourceData, null, "an explicitly linked NPC token must remain linked");
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: true, id: "u1" },
+      actors: { get: actorId => actorId === "mei-id" ? { name: "MEI TOGOSHI", img: "mei.webp" } : null }
+    },
+    foundryValue: { utils: { getProperty } }
+  }, async () => {
+    let updateSourceData = null;
+    const hooks = createHooks({ getTokenActorType: () => "personnage-non-joueur" });
+    hooks.onPreCreateToken({
+      actorId: "mei-id",
+      actorLink: false,
+      actor: { name: "CORPO MILITAIRE", img: "mei.webp" },
+      name: "CORPO MILITAIRE",
+      delta: { name: "CORPO MILITAIRE" },
+      texture: { src: "mei.webp" },
+      updateSource: data => { updateSourceData = data; }
+    });
+    assert.deepEqual(updateSourceData, {
+      name: "MEI TOGOSHI",
+      "delta.name": "MEI TOGOSHI"
+    });
+  });
+
+  await withGlobals({
+    gameValue: {
+      user: { isGM: true, id: "u1", role: 4 },
+      users: new Map([["u1", { isGM: true, id: "u1", role: 4 }]]),
+      actors: { get: actorId => actorId === "mei-id" ? { name: "MEI TOGOSHI" } : null }
+    },
+    foundryValue: {
+      utils: {
+        getProperty,
+        setProperty,
+        flattenObject: object => object || {}
+      }
+    }
+  }, async () => {
+    const hooks = createHooks({
+      getTokenActorType: () => "personnage-non-joueur",
+      getStartedActiveCombat: () => null
+    });
+    const changes = { name: "CORPO MILITAIRE" };
+    hooks.onPreUpdateToken({
+      actorId: "mei-id",
+      actorLink: false,
+      actor: { name: "CORPO MILITAIRE" }
+    }, changes, {}, "u1");
+    assert.deepEqual(changes, {
+      name: "MEI TOGOSHI",
+      delta: { name: "MEI TOGOSHI" }
+    });
   });
 
   await withGlobals({

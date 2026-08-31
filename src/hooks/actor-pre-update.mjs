@@ -8,9 +8,20 @@ import {
   VOYAGE_RESOURCE_PATHS,
   planPreUpdateVoyageResourcePatch as defaultPlanPreUpdateVoyageResourcePatch
 } from "../rules/actor-updates.mjs";
+import { planPreUpdateActorNamePropagation } from "../rules/token-names.mjs";
 
 function isCharacterLikeActor(actor) {
   return actor?.type === "personnage" || actor?.type === "personnage-non-joueur";
+}
+
+function hasRawUpdatePath(updateData, path) {
+  return Object.prototype.hasOwnProperty.call(updateData || {}, path)
+    || foundry.utils.getProperty(updateData, path) != null;
+}
+
+function setRawUpdatePath(updateData, path, value) {
+  if (Object.prototype.hasOwnProperty.call(updateData || {}, path)) updateData[path] = value;
+  else foundry.utils.setProperty(updateData, path, value);
 }
 
 export function buildActorPreUpdateHooks({
@@ -42,6 +53,28 @@ export function buildActorPreUpdateHooks({
   function onPreUpdateActor(actor, updateData, options, userId) {
     if (!isCharacterLikeActor(actor)) return;
     const trackingOptions = options && typeof options === "object" ? options : null;
+
+    if (!actor.isToken) {
+      const nameUpdatePlan = planPreUpdateActorNamePropagation({
+        actorName: actor.name,
+        prototypeTokenName: actor.prototypeToken?.name,
+        changes: updateData,
+        forcePrototypeMatch: actor.type === "personnage-non-joueur"
+      });
+      if (nameUpdatePlan.kind === "rename" && trackingOptions) {
+        trackingOptions.bloodmanPreviousActorName = nameUpdatePlan.previousActorName;
+        trackingOptions.bloodmanPreviousPrototypeName = nameUpdatePlan.previousPrototypeName;
+        trackingOptions.bloodmanPropagateInheritedActorName = nameUpdatePlan.propagateInheritedName;
+      }
+      if (nameUpdatePlan.prototypeTokenNameUpdate) {
+        setRawUpdatePath(updateData, "prototypeToken.name", nameUpdatePlan.prototypeTokenNameUpdate);
+      } else if (
+        actor.type === "personnage-non-joueur"
+        && hasRawUpdatePath(updateData, "prototypeToken.name")
+      ) {
+        setRawUpdatePath(updateData, "prototypeToken.name", String(actor.name || "").trim());
+      }
+    }
 
     normalizeCharacteristicXpUpdates(updateData, actor);
     const updater = game.users?.get(userId) || null;

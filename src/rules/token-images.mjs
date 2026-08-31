@@ -319,12 +319,8 @@ export function createTokenImageController({
     const actorType = String(actor.type || "").trim();
     if (!isCharacterLikeActorType(actorType)) return updates;
     const isCharacter = actorType === "personnage";
-    const isNpc = actorType === "personnage-non-joueur";
     if (isCharacter && actor.prototypeToken.actorLink === false) {
       updates["prototypeToken.actorLink"] = true;
-    }
-    if (isNpc && actor.prototypeToken.actorLink !== false) {
-      updates["prototypeToken.actorLink"] = false;
     }
     const protoScaleX = getProperty(actor.prototypeToken, "texture.scaleX");
     const protoScaleY = getProperty(actor.prototypeToken, "texture.scaleY");

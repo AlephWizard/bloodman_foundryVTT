@@ -89,6 +89,7 @@ function buildHooks(overrides = {}) {
 
 function buildActor(type = "personnage") {
   return {
+    name: "Ancien nom",
     type,
     img: "actor.webp",
     system: {
@@ -101,7 +102,7 @@ function buildActor(type = "personnage") {
         voyage: { current: 2, total: 5, max: 5 }
       }
     },
-    prototypeToken: { texture: { src: "token.webp" } }
+    prototypeToken: { name: "Ancien nom", texture: { src: "token.webp" } }
   };
 }
 
@@ -240,9 +241,35 @@ function run() {
       }
     });
     const updateData = { name: "Nouveau nom" };
-    hooks.onPreUpdateActor(buildActor("personnage"), updateData, {}, "u2");
+    const trackingOptions = {};
+    hooks.onPreUpdateActor(buildActor("personnage"), updateData, trackingOptions, "u2");
     assert.equal(itemBonusCallCount, 0);
     assert.equal(updateData.name, "Nouveau nom");
+    assert.equal(getProperty(updateData, "prototypeToken.name"), "Nouveau nom");
+    assert.equal(trackingOptions.bloodmanPreviousActorName, "Ancien nom");
+    assert.equal(trackingOptions.bloodmanPreviousPrototypeName, "Ancien nom");
+    assert.equal(trackingOptions.bloodmanPropagateInheritedActorName, true);
+    assert.deepEqual(notificationErrors, []);
+  });
+
+  withGlobals(({ notificationErrors }) => {
+    const hooks = buildHooks();
+    const actor = buildActor("personnage-non-joueur");
+    actor.prototypeToken.name = "Alias personnalisé";
+    const updateData = { name: "Nouveau nom" };
+    const trackingOptions = {};
+    hooks.onPreUpdateActor(actor, updateData, trackingOptions, "u2");
+    assert.equal(getProperty(updateData, "prototypeToken.name"), "Nouveau nom");
+    assert.equal(trackingOptions.bloodmanPropagateInheritedActorName, true);
+    assert.deepEqual(notificationErrors, []);
+  });
+
+  withGlobals(({ notificationErrors }) => {
+    const hooks = buildHooks();
+    const actor = buildActor("personnage-non-joueur");
+    const updateData = { "prototypeToken.name": "Alias refusé" };
+    hooks.onPreUpdateActor(actor, updateData, {}, "u2");
+    assert.equal(updateData["prototypeToken.name"], "Ancien nom");
     assert.deepEqual(notificationErrors, []);
   });
 

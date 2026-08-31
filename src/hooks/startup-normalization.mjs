@@ -90,7 +90,6 @@ export function buildStartupSceneTokenNormalization({
         const actorType = resolveTokenActorType(token);
         const tokenUpdates = {};
         if (actorType === playerActorType && !token?.actorLink) tokenUpdates.actorLink = true;
-        if (actorType === npcActorType && token?.actorLink) tokenUpdates.actorLink = false;
 
         if (isCharacterLike(actorType)) {
           const tokenActor = token?.actor || resolveActorById(token?.actorId) || null;

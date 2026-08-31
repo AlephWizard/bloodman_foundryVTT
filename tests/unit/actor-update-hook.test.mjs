@@ -74,6 +74,7 @@ function buildHooks(overrides = {}) {
       resolveWorldActorFromTokenDocument: () => null,
       syncSceneTokenImagesFromActorImage: async () => {},
       syncPrototypeTokenImageFromActorImage: async () => {},
+      syncSceneTokenNamesFromActorName: async () => {},
       bmLog: { warn: () => {} },
       ...overrides
     })
@@ -236,6 +237,28 @@ async function run() {
     await hooks.onUpdateActor(actor, { name: "Nouveau nom" }, {}, "u2");
 
     assert.deepEqual(renderCalls, ["actor-1"]);
+  });
+
+  await withGlobals(async () => {
+    const actor = buildActor({ name: "Nouveau nom", type: "personnage-non-joueur" });
+    const syncCalls = [];
+    const { hooks } = buildHooks({
+      syncSceneTokenNamesFromActorName: async (actorArg, options) => syncCalls.push({ actorArg, options })
+    });
+    await hooks.handleUpdateActorNameSync(actor, { name: "Nouveau nom" }, {
+      bloodmanPreviousActorName: "Ancien nom",
+      bloodmanPreviousPrototypeName: "Ancien nom",
+      bloodmanPropagateInheritedActorName: true
+    });
+    assert.equal(syncCalls.length, 1);
+    assert.equal(syncCalls[0].actorArg, actor);
+    assert.deepEqual(syncCalls[0].options, {
+      previousActorName: "Ancien nom",
+      previousPrototypeName: "Ancien nom",
+      nextActorName: "Nouveau nom",
+      propagateInheritedName: true,
+      forceMatch: true
+    });
   });
 }
 

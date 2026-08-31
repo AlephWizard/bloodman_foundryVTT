@@ -140,7 +140,6 @@ async function run() {
     }
   };
   assert.deepEqual(await sceneController.getPrototypeTokenImageNormalizationUpdates(npcActor), {
-    "prototypeToken.actorLink": false,
     "prototypeToken.texture.scaleX": 1,
     "prototypeToken.texture.scaleY": 1,
     "prototypeToken.texture.offsetX": 0,
