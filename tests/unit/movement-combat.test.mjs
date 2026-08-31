@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { buildMovementCombatRules } from "../../src/rules/movement-combat.mjs";
+import { createActorModifierRules } from "../../src/rules/actor-modifiers.mjs";
 
 function getProperty(object, path) {
   return String(path || "")
@@ -8,6 +9,9 @@ function getProperty(object, path) {
 }
 
 async function run() {
+  const { getEffectiveModifierTotals } = createActorModifierRules({
+    characteristics: [{ key: "MOU" }]
+  });
   const warnings = [];
   const sheetRequests = [];
   const updatedActors = [];
@@ -31,6 +35,7 @@ async function run() {
     },
     getItemBonusTotals: () => ({ MOU: 2 }),
     getActorArchetypeBonus: () => 1,
+    getEffectiveModifierTotals,
     computeNormalizedMoveGauge: ({ max, hasStoredMax, storedValue, initializeWhenMissing }) => {
       return {
         max,
@@ -54,13 +59,13 @@ async function run() {
     isOwner: false,
     system: {
       characteristics: { MOU: { base: 12 } },
-      modifiers: { all: 1, MOU: -1 },
+      modifiers: { all: 1, MOU: -1, state: { all: -2, MOU: 3 } },
       resources: { move: { value: 2, max: 3 } }
     },
     update: async data => updatedActors.push(data)
   };
 
-  assert.equal(rules.getActorEffectiveMovementScore(actor), 15);
+  assert.equal(rules.getActorEffectiveMovementScore(actor), 16);
   assert.equal(rules.getActorMoveSlots(actor), 3);
   assert.deepEqual(
     rules.normalizeActorMoveGauge(actor, { initializeWhenMissing: true }),

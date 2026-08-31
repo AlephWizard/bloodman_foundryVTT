@@ -114,6 +114,9 @@ async function run() {
 
   for (const templateName of ["actor-joueur.html", "actor-non-joueur.html"]) {
     const template = readFileSync(new URL(`../../templates/${templateName}`, import.meta.url), "utf8");
+    assert.equal((template.match(/state-modifiers-reset/g) || []).length, 1);
+    assert.equal(template.includes("BLOODMAN.StateBar.ResetManualModifiers"), true);
+    assert.equal(template.includes('type="button" class="state-ankh state-modifiers-reset"'), true);
     assert.equal(template.includes("{{#if this.equiperAvecEnabled}}"), false);
     assert.equal(template.includes("{{#if this.equiperAvecVisible}}"), true);
     assert.equal(template.includes('class="equip-title equip-title-row equip-title-weapons"'), true);

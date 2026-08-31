@@ -34,7 +34,14 @@ async function run() {
   const modifiers = builders.buildDefaultModifiers();
   assert.deepEqual(modifiers, {
     label: "",
+    sourceVersion: 1,
     all: 0,
+    state: {
+      all: 0,
+      PHY: 0,
+      ESP: 0,
+      MOU: 0
+    },
     PHY: 0,
     ESP: 0,
     MOU: 0

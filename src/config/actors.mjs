@@ -17,7 +17,12 @@ export const CHARACTERISTIC_KEYS = new Set(CHARACTERISTICS.map(characteristic =>
 export const STATE_MODIFIER_PATHS = [
   "system.modifiers.all",
   "system.modifiers.label",
-  ...CHARACTERISTICS.map(characteristic => `system.modifiers.${characteristic.key}`)
+  "system.modifiers.sourceVersion",
+  "system.modifiers.state.all",
+  ...CHARACTERISTICS.flatMap(characteristic => [
+    `system.modifiers.${characteristic.key}`,
+    `system.modifiers.state.${characteristic.key}`
+  ])
 ];
 
 export const STATE_PRESETS = [

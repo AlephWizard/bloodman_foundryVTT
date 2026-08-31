@@ -180,10 +180,10 @@ export function createStatePresetRules({
   function applyStateModifierUpdateToData(updateData, label, totals) {
     if (!updateData || typeof updateData !== "object") return;
     writeProperty(updateData, "system.modifiers.label", String(label || "").trim());
-    writeProperty(updateData, "system.modifiers.all", toFinite(totals?.all, 0));
+    writeProperty(updateData, "system.modifiers.state.all", toFinite(totals?.all, 0));
     for (const characteristic of characteristicList) {
       const key = characteristic.key;
-      writeProperty(updateData, `system.modifiers.${key}`, toFinite(totals?.[key], 0));
+      writeProperty(updateData, `system.modifiers.state.${key}`, toFinite(totals?.[key], 0));
     }
   }
 

@@ -1,6 +1,8 @@
 import { bmLog } from "../core/logger.mjs";
 import { SYSTEM_ID, SYSTEM_SOCKET } from "../core/constants.mjs";
 import { toCheckboxBoolean } from "../core/value-normalization.mjs";
+import { createActorModifierRules } from "../rules/actor-modifiers.mjs";
+import { CHARACTERISTICS } from "../config/actors.mjs";
 import {
   canUserProcessPrivilegedRequests,
   getActiveGMUserIds,
@@ -249,10 +251,13 @@ function getArchetypeBonus(actor, key) {
   return normalizeArchetypeBonusValue(profile.archetypeBonusValue, 0);
 }
 
+const { getEffectiveModifierTotals } = createActorModifierRules({ characteristics: CHARACTERISTICS });
+
 function getEffectiveCharacteristic(actor, key) {
   const base = Number(actor.system.characteristics?.[key]?.base || 0);
-  const globalMod = Number(actor.system.modifiers?.all || 0);
-  const keyMod = Number(actor.system.modifiers?.[key] || 0);
+  const modifierTotals = getEffectiveModifierTotals(actor.system.modifiers || {});
+  const globalMod = Number(modifierTotals.all || 0);
+  const keyMod = Number(modifierTotals[key] || 0);
   const itemBonus = getItemBonus(actor, key);
   const archetypeBonus = getArchetypeBonus(actor, key);
   return base + globalMod + keyMod + itemBonus + archetypeBonus;

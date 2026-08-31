@@ -40,11 +40,12 @@ export function createDefaultDataBuilders({ characteristics = [] } = {}) {
   }
 
   function buildDefaultModifiers() {
-    const result = { label: "", all: 0 };
+    const result = { label: "", sourceVersion: 1, all: 0, state: { all: 0 } };
     for (const characteristic of characteristicList) {
       const key = String(characteristic?.key || "").trim();
       if (!key) continue;
       result[key] = 0;
+      result.state[key] = 0;
     }
     return result;
   }

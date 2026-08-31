@@ -108,9 +108,10 @@ async function run() {
   const updateData = {};
   rules.applyStateModifierUpdateToData(updateData, "NIV 1 - STRESS", { all: -1, PHY: -2, ESP: -3 });
   assert.equal(updateData.system.modifiers.label, "NIV 1 - STRESS");
-  assert.equal(updateData.system.modifiers.all, -1);
-  assert.equal(updateData.system.modifiers.PHY, -2);
-  assert.equal(updateData.system.modifiers.ESP, -3);
+  assert.equal(updateData.system.modifiers.state.all, -1);
+  assert.equal(updateData.system.modifiers.state.PHY, -2);
+  assert.equal(updateData.system.modifiers.state.ESP, -3);
+  assert.equal(updateData.system.modifiers.all, undefined);
 
   assert.equal(
     rules.buildStatePresetModifierLabel(PRESETS[1]),

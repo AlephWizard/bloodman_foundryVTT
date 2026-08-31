@@ -8,6 +8,7 @@ export function buildMovementCombatRules({
   toFiniteNumber,
   getItemBonusTotals,
   getActorArchetypeBonus,
+  getEffectiveModifierTotals,
   computeNormalizedMoveGauge,
   normalizeNonNegativeInteger,
   validateNumericEquality,
@@ -31,8 +32,11 @@ export function buildMovementCombatRules({
     if (!actor) return 0;
     const bonuses = itemBonuses || (typeof getItemBonusTotals === "function" ? getItemBonusTotals(actor) : {});
     const base = normalizeNumber(actor.system?.characteristics?.MOU?.base, 0);
-    const globalMod = normalizeNumber(actor.system?.modifiers?.all, 0);
-    const keyMod = normalizeNumber(actor.system?.modifiers?.MOU, 0);
+    const modifierTotals = typeof getEffectiveModifierTotals === "function"
+      ? getEffectiveModifierTotals(actor.system?.modifiers || {})
+      : actor.system?.modifiers || {};
+    const globalMod = normalizeNumber(modifierTotals.all, 0);
+    const keyMod = normalizeNumber(modifierTotals.MOU, 0);
     const archetypeBonus = typeof getActorArchetypeBonus === "function"
       ? getActorArchetypeBonus(actor, "MOU")
       : 0;

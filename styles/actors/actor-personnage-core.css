@@ -126,6 +126,35 @@
   border: none;
 }
 
+.state-ankh.state-modifiers-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.state-ankh.state-modifiers-reset:hover,
+.state-ankh.state-modifiers-reset:focus-visible {
+  background: transparent;
+  box-shadow: 0 0 0 2px currentColor;
+}
+
+.state-ankh.state-modifiers-reset:disabled {
+  cursor: default;
+  opacity: 0.55;
+  box-shadow: none;
+}
+
 .state-name {
   min-width: 150px;
   flex: 1;

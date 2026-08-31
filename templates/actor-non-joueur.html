@@ -8,7 +8,9 @@
     <section class="tab" data-group="primary" data-tab="carac">
       <div class="state-bar">
         <span class="state-label">{{localize "BLOODMAN.StateBar.States"}}</span>
-        <i class="fa-solid fa-ankh state-ankh" aria-hidden="true"></i>
+        <button type="button" class="state-ankh state-modifiers-reset" aria-label="{{localize 'BLOODMAN.StateBar.ResetManualModifiers'}}" title="{{localize 'BLOODMAN.StateBar.ResetManualModifiers'}}" {{#unless canEditRestrictedFields}}disabled{{/unless}}>
+          <i class="fa-solid fa-ankh" aria-hidden="true"></i>
+        </button>
         <div class="state-inputs">
           <div class="state-field{{#if (lt modifiers.all 0)}} is-negative{{else}}{{#if (gt modifiers.all 0)}} is-positive{{/if}}{{/if}}">
             <span>{{localize "BLOODMAN.StateBar.All"}}</span>

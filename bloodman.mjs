@@ -187,6 +187,7 @@ import { createItemModifierRules } from "./src/rules/item-modifiers.mjs";
 import { createEquipmentCurrencyRules } from "./src/rules/equipment-currency.mjs";
 import { createAmmoStateRules } from "./src/rules/ammo-state.mjs";
 import { createDefaultDataBuilders } from "./src/rules/default-data.mjs";
+import { createActorModifierRules } from "./src/rules/actor-modifiers.mjs";
 import { createUpdatePathHelpers } from "./src/rules/update-paths.mjs";
 import {
   createItemLinkDeletionRules,
@@ -834,7 +835,7 @@ const INTERNAL_CANVAS_PATCHES_SETTING = "enableInternalCanvasPatches";
 const INTERNAL_COMBATANT_PATCHES_SETTING = "enableInternalCombatantPatches";
 const STARTUP_NORMALIZATION_SETTING = "startupNormalizationVersion";
 const SHEET_PERFORMANCE_DEBUG_SETTING = "debugSheetPerformance";
-const STARTUP_NORMALIZATION_TARGET_VERSION = 2;
+const STARTUP_NORMALIZATION_TARGET_VERSION = 3;
 const CURRENCY_CURRENT_MAX = 1_000_000;
 const VITAL_RESOURCE_PATHS = new Set([
   "system.resources.pv.current",
@@ -1161,6 +1162,16 @@ const {
   buildDefaultProfile,
   buildDefaultEquipment
 } = defaultDataBuilders;
+const actorModifierRules = createActorModifierRules({
+  characteristics: CHARACTERISTICS,
+  toFiniteNumber
+});
+const {
+  getEffectiveModifierTotals,
+  getManualValueFromDisplayed,
+  buildManualModifierResetUpdateData,
+  buildModifierSourceNormalizationUpdates
+} = actorModifierRules;
 
 const itemLinkRules = createItemLinkRules({
   hasUpdatePath,
@@ -2717,6 +2728,7 @@ const movementCombatRules = buildMovementCombatRules({
   toFiniteNumber,
   getItemBonusTotals,
   getActorArchetypeBonus,
+  getEffectiveModifierTotals,
   computeNormalizedMoveGauge,
   normalizeNonNegativeInteger,
   validateNumericEquality,
@@ -2984,7 +2996,15 @@ async function applyStartupActorNormalization(actor) {
 
   Object.assign(updates, buildMissingCharacteristicUpdates(actor.system.characteristics));
 
-  if (!actor.system.modifiers) updates["system.modifiers"] = buildDefaultModifiers();
+  if (!actor.system.modifiers) {
+    updates["system.modifiers"] = buildDefaultModifiers();
+  } else {
+    const stateModifierPlan = buildStateModifierUpdateFromLabel(actor.system.modifiers.label || "");
+    Object.assign(
+      updates,
+      buildModifierSourceNormalizationUpdates(actor.system.modifiers, stateModifierPlan.totals)
+    );
+  }
 
   const currentEquipment = foundry.utils.mergeObject(buildDefaultEquipment(), actor.system.equipment || {}, {
     inplace: false
@@ -4394,13 +4414,31 @@ class BloodmanActorSheet extends BaseActorSheet {
   async updateStateModifierInput(input) {
     const path = String(input?.name || "");
     if (!path.startsWith("system.modifiers.")) return false;
-    const nextValue = path === "system.modifiers.label"
+    const isLabel = path === "system.modifiers.label";
+    const displayedValue = isLabel
       ? String(input?.value || "").trim()
       : Math.trunc(toFiniteNumber(input?.value, 0));
-    input.value = String(nextValue);
-    const updated = await this.applyActorUpdate({ [path]: nextValue });
+    const modifierKey = isLabel ? "" : path.slice("system.modifiers.".length);
+    const storedValue = isLabel
+      ? displayedValue
+      : getManualValueFromDisplayed(this.actor?.system?.modifiers || {}, modifierKey, displayedValue);
+    input.value = String(displayedValue);
+    const updated = await this.applyActorUpdate({ [path]: storedValue });
     if (updated) {
-      foundry.utils.setProperty(this.actor, path, nextValue);
+      foundry.utils.setProperty(this.actor, path, storedValue);
+      this.render(false);
+    }
+    return updated;
+  }
+
+  async resetManualCharacteristicModifiers() {
+    if (!canCurrentUserEditCharacteristics()) return false;
+    const updateData = buildManualModifierResetUpdateData();
+    const updated = await this.applyActorUpdate(updateData);
+    if (updated) {
+      for (const [path, value] of Object.entries(updateData)) {
+        foundry.utils.setProperty(this.actor, path, value);
+      }
       this.render(false);
     }
     return updated;
@@ -5835,9 +5873,10 @@ class BloodmanActorSheet extends BaseActorSheet {
     const moveResetLabel = tl("BLOODMAN.Resources.MoveResetAction", "Recharger PM");
     if (!canToggleCharacteristicsEdit) this._characteristicsEditEnabled = false;
     const characteristicsEditEnabled = canToggleCharacteristicsEdit && Boolean(this._characteristicsEditEnabled);
-    const modifiers = foundry.utils.mergeObject(buildDefaultModifiers(), data.actor.system.modifiers || {}, {
+    const storedModifiers = foundry.utils.mergeObject(buildDefaultModifiers(), data.actor.system.modifiers || {}, {
       inplace: false
     });
+    const modifiers = getEffectiveModifierTotals(storedModifiers);
     const statePresetData = buildStatePresetDisplayData(modifiers.label);
     const isPlayerActor = data.actor.type === "personnage";
     const isNpcActor = data.actor.type === "personnage-non-joueur";
@@ -6437,6 +6476,20 @@ class BloodmanActorSheet extends BaseActorSheet {
       const stateId = String(ev.currentTarget?.dataset?.stateId || "").trim();
       if (!stateId) return;
       await this.toggleStatePreset(stateId);
+    });
+
+    html.on("click", ".state-modifiers-reset", async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!canCurrentUserEditCharacteristics()) return;
+      const button = ev.currentTarget;
+      if (button?.disabled) return;
+      button.disabled = true;
+      try {
+        await this.resetManualCharacteristicModifiers();
+      } finally {
+        if (button?.isConnected) button.disabled = false;
+      }
     });
 
     html.on("click", "img.portrait[data-edit='img']", ev => {
