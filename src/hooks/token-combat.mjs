@@ -116,7 +116,9 @@ export function buildTokenCombatHooks({
       const actorName = String(worldActor?.name || "").trim();
       if (actorName) {
         sourceUpdates.name = actorName;
-        if (doc?.actorLink !== true) sourceUpdates["delta.name"] = actorName;
+        // Match TokenDocument._preCreate: a nested delta initializes its model
+        // defaults, while a dotted path can leave required fields undefined.
+        if (doc?.actorLink !== true) sourceUpdates.delta = { name: actorName };
       }
     }
     const tokenSrc = String(

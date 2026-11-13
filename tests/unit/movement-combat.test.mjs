@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { buildMovementCombatRules } from "../../src/rules/movement-combat.mjs";
 import { createActorModifierRules } from "../../src/rules/actor-modifiers.mjs";
 
@@ -94,6 +96,16 @@ async function run() {
     scene: { id: "scene-a", grid: { size: 100, distance: 1 } }
   };
   assert.equal(rules.getTokenMoveDistanceInCells(tokenDoc, { x: 200, y: 0 }), 3);
+  for (const gridDistance of [5, 1.5]) {
+    tokenDoc.parent.grid.distance = gridDistance;
+    canvasRef.grid.measurePath = () => ({ cost: 2 * gridDistance, distance: 2 * gridDistance });
+    assert.equal(rules.getTokenMoveDistanceInCells(tokenDoc, { x: 200, y: 0 }), 2);
+    // Preserve a weighted movement cost rather than replacing it with the geometric distance.
+    canvasRef.grid.measurePath = () => ({ cost: 3 * gridDistance, distance: 2 * gridDistance });
+    assert.equal(rules.getTokenMoveDistanceInCells(tokenDoc, { x: 200, y: 0 }), 3);
+    canvasRef.grid.measurePath = () => ({ distance: 2 * gridDistance });
+    assert.equal(rules.getTokenMoveDistanceInCells(tokenDoc, { x: 200, y: 0 }), 2);
+  }
   canvasRef.grid.measurePath = () => {
     throw new Error("no measure");
   };
@@ -105,6 +117,24 @@ async function run() {
   assert.equal(rules.getStartedActiveCombat()?.id, "c1");
   assert.equal(rules.getCombatantForToken(gameRef.combat, { id: "t1" })?.tokenId, "t1");
   assert.equal(rules.getCombatantForToken(gameRef.combat, { id: "missing" }), null);
+
+  // Optional integration against an existing Foundry installation; the unit suite remains portable.
+  const foundryAppPath = process.env.BLOODMAN_FOUNDRY_APP;
+  if (foundryAppPath) {
+    const coreModule = relativePath => pathToFileURL(path.join(foundryAppPath, relativePath)).href;
+    await import(coreModule("common/primitives/number.mjs"));
+    const { default: SquareGrid } = await import(coreModule("common/grid/square.mjs"));
+    for (const gridDistance of [1, 5, 1.5]) {
+      const grid = new SquareGrid({ size: 100, distance: gridDistance });
+      const scene = { id: "core-grid", grid: { size: grid.size, distance: grid.distance } };
+      const coreRules = buildMovementCombatRules({ getCanvas: () => ({ scene, grid }) });
+      const token = { x: 0, y: 0, width: 1, height: 1, parent: scene };
+      const measurement = grid.measurePath([{ x: 50, y: 50 }, { x: 250, y: 50 }]);
+      assert.equal(measurement.cost, 2 * gridDistance);
+      assert.equal(coreRules.getTokenMoveDistanceInCells(token, { x: 200, y: 0 }), 2);
+    }
+    console.log("movement-combat.test.mjs: Foundry SquareGrid integration OK");
+  }
 }
 
 run()

@@ -68,6 +68,19 @@ async function run() {
 
   assert.equal(utils.isDamageRerollContextReady({ targets: [{ hpBefore: 3 }, { hpBefore: "4" }] }), true);
   assert.equal(utils.isDamageRerollContextReady({ targets: [{ hpBefore: "x" }] }), false);
+  for (const hpBefore of [null, undefined, "", "   "]) {
+    assert.equal(utils.isDamageRerollContextReady({ targets: [{ hpBefore }] }), false, "Missing HP is not an initial damage confirmation");
+  }
+  assert.equal(utils.isDamageRerollContextReady({ targets: [{ hpBefore: 14, pending: true }] }), false);
+  const acknowledgementContext = { targets: [{ hpBefore: null, pending: true, revision: 0 }] };
+  assert.equal(utils.isDamageRerollContextReady(acknowledgementContext), false);
+  Object.assign(acknowledgementContext.targets[0], { hpBefore: 20, hpAfter: 14, pending: false });
+  assert.equal(utils.isDamageRerollContextReady(acknowledgementContext), true);
+  acknowledgementContext.targets = utils.buildRerollAllocations(acknowledgementContext, 8);
+  acknowledgementContext.targets[0].pending = true;
+  assert.equal(utils.isDamageRerollContextReady(acknowledgementContext), false, "A reroll awaiting the GM acknowledgement cannot be rerolled again");
+  Object.assign(acknowledgementContext.targets[0], { hpBefore: 14, hpAfter: 12, pending: false });
+  assert.equal(utils.isDamageRerollContextReady(acknowledgementContext), true);
 
   const allocations = utils.buildRerollAllocations({
     totalDamage: 10,
@@ -180,6 +193,7 @@ async function run() {
       attackerUserId: "u1",
       attackerId: "a1",
       context: {
+        attackerUuid: "Scene.scene.Token.attacker.Actor.a1",
         rollId: "roll-1",
         itemId: "ctx-item",
         itemType: "arme",
@@ -204,6 +218,7 @@ async function run() {
       rerollUsed: true,
       attackerUserId: "u1",
       attackerId: "a1",
+      attackerUuid: "Scene.scene.Token.attacker.Actor.a1",
       rollId: "roll-1",
       itemId: "ctx-item",
       itemType: "arme",

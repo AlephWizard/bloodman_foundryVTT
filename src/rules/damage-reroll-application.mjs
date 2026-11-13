@@ -1,0 +1,100 @@
+// Keep the confirmed contribution of each roll on the document whose HP changes.
+// A revision and the HP adjustment are saved together, so a replay cannot credit HP twice.
+const queues = new Map();
+const LEDGER_PATH = "flags.bloodman.damageRolls";
+
+export async function withDamageDocumentLock(document, operation) {
+  const key = (document?.isToken ? document.token?.uuid : null) || document?.uuid || document;
+  const previous = queues.get(key) || Promise.resolve();
+  const pending = previous.catch(() => {}).then(operation);
+  queues.set(key, pending);
+  try {
+    return await pending;
+  } finally {
+    if (queues.get(key) === pending) queues.delete(key);
+  }
+}
+
+function rollKey(data, target = {}) {
+  const rollId = String(data?.rollId || "");
+  if (!rollId) return "";
+  return encodeURIComponent(JSON.stringify([
+    String(data?.attackerId || data?.attaquant_id || ""), rollId,
+    String(target.tokenUuid || target.tokenId || target.actorId || "")
+  ])).replaceAll(".", "%2E");
+}
+
+function ledger(document) {
+  return document?.flags?.bloodman?.damageRolls || {};
+}
+
+function nonNegative(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? Math.max(0, numeric) : 0;
+}
+
+export async function rememberAppliedDamage(document, data, target, result, share) {
+  const key = rollKey(data, target);
+  if (!document?.update || !key || !Number.isFinite(Number(result?.finalDamage))) return;
+  await withDamageDocumentLock(document, async () => {
+    const entries = ledger(document);
+    if (Object.hasOwn(entries, key)) return;
+    await document.update({
+      [`${LEDGER_PATH}.${key}`]: {
+        revision: 0,
+        share: nonNegative(share),
+        finalDamage: nonNegative(result.finalDamage),
+        appliedDamage: result.hpBefore != null && result.hpAfter != null
+          && Number.isFinite(Number(result.hpBefore)) && Number.isFinite(Number(result.hpAfter))
+          ? Math.max(0, Number(result.hpBefore) - Number(result.hpAfter))
+          : nonNegative(result.finalDamage),
+        penetration: nonNegative(result.penetration),
+        requestId: String(data?.requestId || "")
+      }
+    }, { render: false });
+  });
+}
+
+export async function applyDamageReroll({
+  document, data, target, currentHp, maxHp, hpPath,
+  paInitial = 0, penetration = 0, share = 0
+}) {
+  if (!document?.update) return null;
+  return withDamageDocumentLock(document, async () => {
+    const key = rollKey(data, target);
+    const previous = key && ledger(document)[key];
+    // Only a confirmed initial application can be replaced. Never trust hpBefore
+    // or a claimed previous damage amount coming from a player's message.
+    if (!previous) return null;
+    const revision = Number(target?.revision);
+    const requestId = String(data?.requestId || "");
+    if (!Number.isInteger(revision) || revision < 1) return null;
+    if (revision <= previous.revision) {
+      return { duplicate: true, revision: previous.revision, share: previous.share,
+        finalDamage: previous.finalDamage, hpBefore: Number(currentHp()), hpAfter: Number(currentHp()) };
+    }
+    if (revision !== previous.revision + 1) return null;
+    const hpBefore = Number(currentHp());
+    if (!Number.isFinite(hpBefore)) return null;
+    const rawMax = Number(maxHp());
+    const maximum = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : Infinity;
+    const paEffective = Math.max(0, nonNegative(paInitial) - nonNegative(penetration));
+    const finalDamage = Math.max(0, nonNegative(share) - paEffective);
+    // Track the part actually committed to HP when a previous result hit a bound.
+    // Otherwise an overkill followed by a smaller roll would resurrect damage
+    // from other attacks, or create HP that the replaced roll never removed.
+    const previousAppliedDamage = nonNegative(previous.appliedDamage ?? previous.finalDamage);
+    const damageDelta = finalDamage - previousAppliedDamage;
+    const hpAfter = Math.min(maximum, Math.max(0, hpBefore - damageDelta));
+    const appliedDamage = Math.max(0, previousAppliedDamage + hpBefore - hpAfter);
+    const result = { hpBefore, hpAfter, finalDamage, damageDelta,
+      previousFinalDamage: previous.finalDamage, previousAppliedDamage, appliedDamage, penetration: nonNegative(penetration),
+      paInitial: nonNegative(paInitial), paEffective, pa: paEffective, revision, share: nonNegative(share) };
+    await document.update({
+      [hpPath]: hpAfter,
+      [`${LEDGER_PATH}.${key}`]: { revision, share: nonNegative(share), finalDamage, appliedDamage,
+        penetration: result.penetration, requestId }
+    }, { bloodmanAllowVitalResourceUpdate: true });
+    return result;
+  });
+}

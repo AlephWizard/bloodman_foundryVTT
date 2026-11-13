@@ -54,13 +54,16 @@ function run() {
       socketEmit: (socketName, payload) => emitted.push({ socketName, payload })
     });
 
-    await playerController.requestChaosDelta(2);
+    await playerController.requestChaosDelta(1, { actor: { id: "a", uuid: "Actor.a" } });
     assert.deepEqual(emitted, [{
       socketName: "system.bloodman",
       payload: {
         type: "adjustChaosDice",
-        delta: 2,
-        requestId: "request-id"
+        delta: 1,
+        requestId: "request-id",
+        operation: "playerReroll",
+        actorId: "a",
+        actorUuid: "Actor.a"
       }
     }]);
     assert.equal(playerGame.readSetting("bloodman.chaosDice"), 2);

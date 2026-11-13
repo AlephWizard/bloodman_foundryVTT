@@ -41,6 +41,7 @@ export function buildDamageAppliedMessageHelpers({
       rerollUsed: Boolean(data?.rerollUsed),
       attackerUserId,
       attackerId: String(data?.attackerId || data?.attaquant_id || ""),
+      attackerUuid: String(data?.attackerUuid || ""),
       rollId: String(data?.rollId || ""),
       itemId: String(data?.itemId || ""),
       itemName: String(data?.itemName || ""),
@@ -61,7 +62,9 @@ export function buildDamageAppliedMessageHelpers({
         share: Math.max(0, Math.floor(Number(share) || 0)),
         hpBefore: Number(result?.hpBefore),
         hpAfter: Number(result?.hpAfter),
-        finalDamage: Number(result?.finalDamage)
+        finalDamage: Number(result?.finalDamage),
+        revision: Number(result?.revision || 0),
+        pending: false
       }
     });
     if (!emitted) bmLog?.warn?.("damage:socket emit skipped (damageApplied)");

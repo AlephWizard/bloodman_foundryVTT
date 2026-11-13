@@ -1,3 +1,62 @@
+import {
+  getRequestUser, isPrivilegedRequester, isHealingRequestItem, getHealingRequestMaximum,
+  resolveRequestActor, userOwnsDocument
+} from "./request-security.mjs";
+import { createRequestRetentionTracker } from "../rules/request-dedupe.mjs";
+import { withDamageDocumentLock } from "../rules/damage-reroll-application.mjs";
+
+function flattenRequestUpdate(source, prefix = "", target = {}) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) return target;
+  for (const [key, value] of Object.entries(source)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (path.split(".").some(part => ["__proto__", "prototype", "constructor"].includes(part))) continue;
+    if (value && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype) {
+      flattenRequestUpdate(value, path, target);
+    } else target[path] = value;
+  }
+  return target;
+}
+
+function readActorPath(actor, path) {
+  return path.split(".").reduce((value, key) => value?.[key], actor);
+}
+
+// Relay permissions come from the authenticated owner and the requested fields,
+// not client-supplied allow* flags which execute under the receiving GM account.
+function prepareSheetRelayUpdate(source, actor, requester) {
+  const privileged = isPrivilegedRequester(requester);
+  const basicPlayer = Number(requester.role ?? 0) <= Number(globalThis.CONST?.USER_ROLES?.PLAYER ?? 1);
+  const update = flattenRequestUpdate(source);
+  if (!privileged) {
+    for (const path of Object.keys(update)) {
+      if (path !== "name" && !path.startsWith("system.")) delete update[path];
+      if (basicPlayer && /^system\.resources\.(pv|pp)\.max$/.test(path)) delete update[path];
+      if (/^system\.resources\.(pv|pp)\.current$/.test(path)) {
+        const value = Number(update[path]);
+        const max = Number(readActorPath(actor, path.replace(/current$/, "max")));
+        if (!Number.isFinite(value) || !Number.isFinite(max)) delete update[path];
+        else update[path] = Math.max(0, Math.min(Math.floor(value), Math.max(0, max)));
+      }
+      if (basicPlayer && /^system\.characteristics\.[^.]+\.base$/.test(path)) {
+        const root = path.slice(0, -5);
+        const oldBase = Number(readActorPath(actor, path));
+        const oldXp = readActorPath(actor, `${root}.xp`);
+        const nextXp = update[`${root}.xp`];
+        const growth = Number(update[path]) === oldBase + 1 || Number(update[path]) === oldBase;
+        const xpReady = Array.isArray(oldXp) && oldXp.length === 3 && oldXp.every(value => value === true);
+        const xpReset = Array.isArray(nextXp) && nextXp.length === 3 && nextXp.every(value => value === false);
+        if (!growth || !xpReady || !xpReset) delete update[path];
+      }
+    }
+  }
+  return {
+    update,
+    allowCharacteristicBase: Object.keys(update).some(path => /^system\.characteristics\.[^.]+\.base$/.test(path)),
+    allowVitalResourceUpdate: Object.keys(update).some(path => /^system\.resources\.(pv|pp)\.(current|max)$/.test(path)),
+    allowAmmoUpdate: Object.keys(update).some(path => /^system\.(ammo(?:\.|$)|ammoPool(?:\.|$)|ammoActiveIndex$)/.test(path))
+  };
+}
+
 function isCharacterLikeActor(actor) {
   return actor?.type === "personnage" || actor?.type === "personnage-non-joueur";
 }
@@ -14,13 +73,15 @@ export function buildActorSocketRequestHandlers({
   toFiniteNumber,
   applyActorItemTransfer,
   getActorById,
-  fromUuid
+  fromUuid,
+  getHealingRollMaximum = getHealingRequestMaximum
 } = {}) {
-  async function handleVitalResourceUpdateRequest(data) {
+  const healRequests = createRequestRetentionTracker({ retentionMs: 120_000 });
+
+  async function handleVitalResourceUpdateRequest(data, context) {
     const currentGame = globalThis.game;
     if (!data || !currentGame?.user?.isGM) return;
-    const requesterId = String(data.requesterId || "");
-    const requester = currentGame.users?.get(requesterId);
+    const requester = getRequestUser(context, currentGame);
     if (!requester) return;
     const requesterRole = requester?.role ?? 0;
     if (typeof canUserRoleEditCharacteristics === "function") {
@@ -33,7 +94,7 @@ export function buildActorSocketRequestHandlers({
     if (!vitalResourcePaths?.has(path)) return;
 
     const actor = await resolveActorForVitalResourceUpdate(data);
-    if (!isCharacterLikeActor(actor)) return;
+    if (!isCharacterLikeActor(actor) || !userOwnsDocument(actor, requester)) return;
 
     const normalizedValue = typeof normalizeVitalResourceValue === "function"
       ? normalizeVitalResourceValue({
@@ -46,28 +107,25 @@ export function buildActorSocketRequestHandlers({
     await actor.update({ [path]: normalizedValue });
   }
 
-  async function handleActorSheetUpdateRequest(data) {
+  async function handleActorSheetUpdateRequest(data, context) {
     const currentGame = globalThis.game;
     if (!data || !currentGame?.user?.isGM) return;
-    const requesterId = String(data.requesterId || "");
-    const requester = currentGame.users?.get(requesterId);
+    const requester = getRequestUser(context, currentGame);
     if (!requester) return;
     const requesterRole = requester?.role ?? 0;
     const actor = await resolveActorForSheetRequest(data);
-    if (!isCharacterLikeActor(actor)) return;
+    if (!isCharacterLikeActor(actor) || !userOwnsDocument(actor, requester)) return;
 
-    const allowCharacteristicBase = Boolean(data?.options?.allowCharacteristicBase);
-    const allowVitalResourceUpdate = Boolean(data?.options?.allowVitalResourceUpdate);
-    const allowAmmoUpdate = Boolean(data?.options?.allowAmmoUpdate);
+    const { update, allowCharacteristicBase, allowVitalResourceUpdate, allowAmmoUpdate } = prepareSheetRelayUpdate(data.updateData || {}, actor, requester);
     const sanitized = typeof sanitizeActorUpdateForRole === "function"
-      ? sanitizeActorUpdateForRole(data.updateData || {}, requesterRole, {
+      ? sanitizeActorUpdateForRole(update, requesterRole, {
         actor,
         allowCharacteristicBase,
         allowVitalResourceUpdate,
         allowAmmoUpdate,
         enforceCharacteristicBaseRange: actor.type === "personnage"
       })
-      : (data.updateData || {});
+      : update;
 
     const hasPayload = typeof hasActorUpdatePayload === "function"
       ? hasActorUpdatePayload(sanitized, flattenObject)
@@ -81,11 +139,10 @@ export function buildActorSocketRequestHandlers({
     });
   }
 
-  async function handleDeleteItemRequest(data) {
+  async function handleDeleteItemRequest(data, context) {
     const currentGame = globalThis.game;
     if (!data || !currentGame?.user?.isGM) return;
-    const requesterId = String(data.requesterId || "");
-    const requester = currentGame.users?.get(requesterId);
+    const requester = getRequestUser(context, currentGame);
     if (!requester) return;
     const initialActor = await resolveActorForSheetRequest(data);
     if (!initialActor) return;
@@ -118,6 +175,7 @@ export function buildActorSocketRequestHandlers({
 
     const deleteFromActorById = async (actor, itemId) => {
       if (!actor || !itemId) return false;
+      if (!userOwnsDocument(actor, requester)) return false;
       if (!actor.items?.has(itemId)) return false;
       try {
         await actor.deleteEmbeddedDocuments("Item", [itemId], { render: false });
@@ -155,11 +213,10 @@ export function buildActorSocketRequestHandlers({
     }
   }
 
-  async function handleReorderActorItemsRequest(data) {
+  async function handleReorderActorItemsRequest(data, context) {
     const currentGame = globalThis.game;
     if (!data || !currentGame?.user?.isGM) return;
-    const requesterId = String(data.requesterId || "");
-    const requester = currentGame.users?.get(requesterId);
+    const requester = getRequestUser(context, currentGame);
     if (!requester) return;
     const actor = await resolveActorForSheetRequest(data);
     if (!isCharacterLikeActor(actor)) return;
@@ -209,11 +266,10 @@ export function buildActorSocketRequestHandlers({
     return worldActor;
   }
 
-  async function handleActorItemTransferRequest(data) {
+  async function handleActorItemTransferRequest(data, context) {
     const currentGame = globalThis.game;
     if (!data || !currentGame?.user?.isGM) return;
-    const requesterId = String(data.requesterId || "");
-    const requester = currentGame.users?.get(requesterId);
+    const requester = getRequestUser(context, currentGame);
     if (!requester) return;
 
     const targetActor = await resolveActorReference({
@@ -224,7 +280,6 @@ export function buildActorSocketRequestHandlers({
     if (!isCharacterLikeActor(targetActor)) return;
 
     const ownerLevel = Number(globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3);
-    const limitedLevel = Number(globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.LIMITED ?? 1);
     const canManageTarget = typeof targetActor.testUserPermission === "function"
       ? targetActor.testUserPermission(requester, ownerLevel, { exact: false })
       : Boolean(targetActor.isOwner);
@@ -239,10 +294,7 @@ export function buildActorSocketRequestHandlers({
       });
       if (!sourceActor || sourceActor.id === targetActor.id) continue;
 
-      const sourceVisible = typeof sourceActor.testUserPermission === "function"
-        ? sourceActor.testUserPermission(requester, limitedLevel, { exact: false })
-        : true;
-      if (!sourceVisible) continue;
+      if (!userOwnsDocument(sourceActor, requester)) continue;
 
       const itemId = String(entry?.itemId || "").trim();
       let droppedItem = itemId ? sourceActor.items?.get?.(itemId) || null : null;
@@ -273,11 +325,41 @@ export function buildActorSocketRequestHandlers({
     });
   }
 
+  async function handleHealActorRequest(data, context) {
+    const currentGame = globalThis.game;
+    const requester = getRequestUser(context, currentGame);
+    if (!data || !requester || !currentGame?.user?.isGM) return;
+    const requestId = String(data.requestId || "").trim();
+    if (!requestId) return;
+    const key = `${context.senderId}:${requestId}`;
+    if (healRequests.wasRequestProcessed(key)) return;
+    const sourceActor = await resolveRequestActor({ uuid: data.sourceActorUuid, id: data.sourceActorId }, currentGame);
+    if (!userOwnsDocument(sourceActor, requester)) return;
+    const item = sourceActor.items?.get?.(String(data.itemId || ""));
+    if (!isHealingRequestItem(item)) return;
+    const amount = Number(data.amount);
+    const maximum = Number(getHealingRollMaximum(String(item.system?.healDie || "d4")));
+    if (!Number.isFinite(amount) || amount <= 0 || Number.isNaN(maximum) || amount > maximum) return;
+    const target = await resolveRequestActor({ uuid: data.targetActorUuid, id: data.targetActorId }, currentGame);
+    if (!isCharacterLikeActor(target)) return;
+    if (healRequests.wasRequestProcessed(key)) return;
+    healRequests.rememberRequest(key);
+    const targetDocument = target.isToken && target.token?.actorLink !== true ? target.token : target;
+    await withDamageDocumentLock(targetDocument || target, async () => {
+      const current = Number(target.system?.resources?.pv?.current);
+      const max = Number(target.system?.resources?.pv?.max);
+      if (!Number.isFinite(current) || !Number.isFinite(max)) return;
+      const next = max > 0 ? Math.min(current + amount, max) : current + amount;
+      await target.update({ "system.resources.pv.current": Math.max(0, next) }, { bloodmanAllowVitalResourceUpdate: true });
+    });
+  }
+
   return {
     handleVitalResourceUpdateRequest,
     handleActorSheetUpdateRequest,
     handleDeleteItemRequest,
     handleReorderActorItemsRequest,
-    handleActorItemTransferRequest
+    handleActorItemTransferRequest,
+    handleHealActorRequest
   };
 }

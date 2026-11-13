@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { buildSystemSocketHooks } from "../../src/hooks/system-socket.mjs";
 
 async function run() {
+  const gm = { id: "gm", role: 4, isGM: true };
+  const actor = { id: "attacker", name: "Attacker", items: new Map([["power", { type: "pouvoir" }]]) };
+  globalThis.game = { users: new Map([[gm.id, gm]]), actors: new Map([[actor.id, actor]]) };
   const previousHandler = () => {};
   globalThis.__bmDamageSocketHandler = previousHandler;
   globalThis.__bmDamageSocketReady = false;
@@ -58,30 +61,31 @@ async function run() {
   assert.equal(typeof registeredHandler, "function");
   assert.equal(globalThis.__bmDamageSocketReady, true);
 
-  await registeredHandler({ type: "damageConfigPopup" });
-  await registeredHandler({ type: "damageSplitPopup" });
-  await registeredHandler({ type: "powerUsePopup" });
-  await registeredHandler({ type: "damageApplied" });
-  await registeredHandler({ type: "rerollDamage" });
-  await registeredHandler({ type: "updateVitalResources" });
-  await registeredHandler({ type: "updateActorSheetData" });
-  await registeredHandler({ type: "deleteActorItem" });
-  await registeredHandler({ type: "reorderActorItems" });
-  await registeredHandler({ type: "transferActorItem" });
-  await registeredHandler({ type: "consumeCombatActionMarker" });
-  await registeredHandler({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
-  await registeredHandler({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
-  await registeredHandler({ type: "applyDamage" });
-  await registeredHandler({ type: "applyDamage", fail: true });
+  const deliver = data => registeredHandler({ actorId: "attacker", attackerId: "attacker", itemId: "power", ...data }, "gm");
+  await deliver({ type: "damageConfigPopup" });
+  await deliver({ type: "damageSplitPopup" });
+  await deliver({ type: "powerUsePopup" });
+  await deliver({ type: "damageApplied" });
+  await deliver({ type: "rerollDamage" });
+  await deliver({ type: "updateVitalResources" });
+  await deliver({ type: "updateActorSheetData" });
+  await deliver({ type: "deleteActorItem" });
+  await deliver({ type: "reorderActorItems" });
+  await deliver({ type: "transferActorItem" });
+  await deliver({ type: "consumeCombatActionMarker" });
+  await deliver({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
+  await deliver({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
+  await deliver({ type: "applyDamage" });
+  await deliver({ type: "applyDamage", fail: true });
   assert.deepEqual(errors, [["socket message handling failed", "applyDamage", "damage failed"]]);
   assert.equal(currentChaos, 13);
 
   privileged = false;
-  await registeredHandler({ type: "rerollDamage" });
-  await registeredHandler({ type: "updateVitalResources" });
-  await registeredHandler({ type: "consumeCombatActionMarker" });
-  await registeredHandler({ type: "applyDamage" });
-  await registeredHandler({ type: "adjustChaosDice", delta: 2, requestId: "r2" });
+  await deliver({ type: "rerollDamage" });
+  await deliver({ type: "updateVitalResources" });
+  await deliver({ type: "consumeCombatActionMarker" });
+  await deliver({ type: "applyDamage" });
+  await deliver({ type: "adjustChaosDice", delta: 2, requestId: "r2" });
   assert.equal(currentChaos, 13);
 
   assert.deepEqual(calls, [

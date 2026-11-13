@@ -33,26 +33,39 @@ function createDialogV2Shim(config = {}, options = {}) {
   });
 
   const v2Options = {
-    classes: Array.isArray(normalizedOptions.classes) ? [...normalizedOptions.classes] : undefined,
     content: String(normalizedConfig.content || ""),
     rejectClose: false,
     window: {
       title: String(normalizedConfig.title || "")
     },
-    buttons,
-    position: Number.isFinite(Number(normalizedOptions.width))
-      ? { width: Number(normalizedOptions.width) }
-      : undefined,
-    submit: result => {
-      if (result == null && typeof normalizedConfig.close === "function") normalizedConfig.close();
-    }
+    buttons
   };
+  // ApplicationV2 merges arrays and objects before initialization; undefined overrides break that merge.
+  if (Array.isArray(normalizedOptions.classes)) v2Options.classes = [...normalizedOptions.classes];
+  if (Number.isFinite(Number(normalizedOptions.width))) v2Options.position = { width: Number(normalizedOptions.width) };
 
   const dialogInstance = new DialogV2Class(v2Options);
-  if (typeof normalizedConfig.render === "function" && typeof dialogInstance.addEventListener === "function") {
+  let renderedHtml = null;
+  if (typeof dialogInstance.addEventListener === "function") {
     dialogInstance.addEventListener("render", () => {
-      normalizedConfig.render(toDialogHtmlLike(dialogInstance), dialogInstance);
+      renderedHtml = toDialogHtmlLike(dialogInstance);
+      if (typeof normalizedConfig.render === "function") normalizedConfig.render(renderedHtml, dialogInstance);
     });
+    if (typeof normalizedConfig.close === "function") {
+      dialogInstance.addEventListener("close", () => {
+        // ApplicationV2 emits close after removing its element, including for Escape and the window close button.
+        try {
+          const closeResult = normalizedConfig.close(renderedHtml, dialogInstance);
+          if (closeResult && typeof closeResult.catch === "function") {
+            void closeResult.catch(error => {
+              bmLog.error("dialog-v2 close callback failed", { title: String(normalizedConfig.title || ""), error });
+            });
+          }
+        } catch (error) {
+          bmLog.error("dialog-v2 close callback failed", { title: String(normalizedConfig.title || ""), error });
+        }
+      }, { once: true });
+    }
   }
   return {
     get element() {

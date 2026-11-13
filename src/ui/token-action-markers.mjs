@@ -170,14 +170,10 @@ function attachPointerHandler(sprite, handler) {
     handler(event);
   };
   if (typeof sprite.on === "function") {
-    sprite.on("pointerdown", wrapped);
     sprite.on("pointertap", wrapped);
-    sprite.on("click", wrapped);
     return;
   }
-  sprite.pointerdown = wrapped;
   sprite.pointertap = wrapped;
-  sprite.click = wrapped;
 }
 
 function getPointerLocalPosition(event, displayObject) {
@@ -202,14 +198,10 @@ function attachMarkerGroupPointerHandler(container, targets, handler) {
     if (target?.action) handler(target.action);
   };
   if (typeof container.on === "function") {
-    container.on("pointerdown", wrapped);
     container.on("pointertap", wrapped);
-    container.on("click", wrapped);
     return;
   }
-  container.pointerdown = wrapped;
   container.pointertap = wrapped;
-  container.click = wrapped;
 }
 
 function createMarkerSprite({ PIXIClass, iconPath, size, x, action, onClick }) {
@@ -302,7 +294,20 @@ export function createTokenActionMarkerController({
   translate = key => key,
   logger = null
 } = {}) {
-  let lastAutoAdvanceTurnKey = "";
+  const combatOperationQueues = new WeakMap();
+  const autoAdvanceInFlight = new WeakMap();
+  const lastAutoAdvanceTurnKeys = new WeakMap();
+
+  function queueCombatOperation(combat, operation) {
+    if (!combat || typeof combat !== "object") return Promise.resolve(false);
+    const previous = combatOperationQueues.get(combat) || Promise.resolve();
+    const pending = previous.catch(() => {}).then(operation);
+    combatOperationQueues.set(combat, pending);
+    void pending.finally(() => {
+      if (combatOperationQueues.get(combat) === pending) combatOperationQueues.delete(combat);
+    }).catch(() => {});
+    return pending;
+  }
 
   function getCombatantState(combatant) {
     return normalizeTokenActionMarkerState(getDocumentFlag(combatant, systemId, actionFlag));
@@ -379,15 +384,11 @@ export function createTokenActionMarkerController({
       return false;
     }
 
-    const currentState = getCombatantState(combatant);
-    const nextState = buildTokenActionMarkerStateUpdate(currentState, normalizedAction, false);
-    if (!nextState) return false;
+    if (!combat?.active) return false;
+    const turnKey = getCombatantTurnKey(combat, combatant);
 
     if (user?.isGM || isCurrentUserPrimaryPrivilegedOperator()) {
-      await setCombatantState(combatant, nextState);
-      refreshCombatantActionMarkers(combatant, combat);
-      await advanceCombatAfterActionMarkerUpdate(combatant, combat, nextState);
-      return true;
+      return queueCombatOperation(combat, () => applyActionConsumption(combatant, combat, normalizedAction, turnKey));
     }
 
     const payload = {
@@ -395,20 +396,35 @@ export function createTokenActionMarkerController({
       requesterId: String(user?.id || ""),
       combatId: String(combat?.id || ""),
       combatantId: getCombatantId(combatant),
-      action: normalizedAction
+      action: normalizedAction,
+      turnKey
     };
     if (hasSocket() && hasActivePrivilegedOperator() && socketEmit(systemSocket, payload)) return true;
 
     try {
-      await setCombatantState(combatant, nextState);
-      refreshCombatantActionMarkers(combatant, combat);
-      await advanceCombatAfterActionMarkerUpdate(combatant, combat, nextState);
-      return true;
+      return await queueCombatOperation(combat, () => applyActionConsumption(combatant, combat, normalizedAction, turnKey));
     } catch (error) {
       logger?.warn?.("[bloodman] action marker update failed", error);
       safeWarn(translate("BLOODMAN.Notifications.ActionMarkerUpdateFailed"));
       return false;
     }
+  }
+
+  async function applyActionConsumption(combatant, combat, action, turnKey) {
+    if (!combat?.active || getCombatantTurnKey(combat, combatant) !== turnKey) return false;
+    const currentState = getCombatantState(combatant);
+    const available = action === TOKEN_ACTION_SIMPLE ? currentState.simpleAvailable : currentState.complexAvailable;
+    if (!available) {
+      // A failed automatic advance may be retried without writing the spent action again.
+      return advanceCombatAfterActionMarkerUpdate(combatant, combat, currentState);
+    }
+    const nextState = buildTokenActionMarkerStateUpdate(currentState, action, false);
+    if (!nextState || !await setCombatantState(combatant, nextState)) return false;
+    refreshCombatantActionMarkers(combatant, combat);
+    if (getCombatantTurnKey(combat, combatant) === turnKey) {
+      await advanceCombatAfterActionMarkerUpdate(combatant, combat, nextState);
+    }
+    return true;
   }
 
   async function advanceCombatAfterActionMarkerUpdate(combatant, combat, state) {
@@ -418,15 +434,19 @@ export function createTokenActionMarkerController({
     if (!isActiveCombatant(combat, combatant)) return false;
 
     const advanceKey = getCombatantTurnKey(combat, combatant);
-    if (!advanceKey || advanceKey === lastAutoAdvanceTurnKey) return false;
+    if (!advanceKey || advanceKey === lastAutoAdvanceTurnKeys.get(combat) || autoAdvanceInFlight.has(combat)) return false;
 
+    // Reserve before the asynchronous update so another event cannot advance the same turn.
+    autoAdvanceInFlight.set(combat, advanceKey);
     try {
       const advanced = await advanceCombatTurn(combat);
-      if (advanced) lastAutoAdvanceTurnKey = advanceKey;
+      if (advanced) lastAutoAdvanceTurnKeys.set(combat, advanceKey);
       return Boolean(advanced);
     } catch (error) {
       logger?.warn?.("[bloodman] action marker auto turn advance failed", error);
       return false;
+    } finally {
+      autoAdvanceInFlight.delete(combat);
     }
   }
 
@@ -511,30 +531,37 @@ export function createTokenActionMarkerController({
       return false;
     }
 
-    const activeState = getDocumentFlag(combat, systemId, activeTurnFlag) || {};
-    if (isSameActiveTurnState(activeState, combat, combatant)) {
-      refreshAllTokenActionMarkers();
-      return false;
-    }
+    const turnKey = getCombatantTurnKey(combat, combatant);
+    const round = Number(combat.round ?? 0);
+    const turn = Number(combat.turn ?? -1);
+    return queueCombatOperation(combat, async () => {
+      if (!combat.active || !isActiveCombatant(combat, combatant) || getCombatantTurnKey(combat, combatant) !== turnKey) return false;
+      const activeState = getDocumentFlag(combat, systemId, activeTurnFlag) || {};
+      if (isSameActiveTurnState(activeState, combat, combatant)) {
+        refreshAllTokenActionMarkers();
+        return false;
+      }
 
-    // Re-entering a previously played turn must allow a fresh automatic advance.
-    lastAutoAdvanceTurnKey = "";
-    const nextState = normalizeTokenActionMarkerState({
-      simpleAvailable: true,
-      complexAvailable: true,
-      turnKey: getCombatantTurnKey(combat, combatant),
-      updatedAt: Date.now()
+      // Re-entering a previously played turn must allow a fresh automatic advance.
+      lastAutoAdvanceTurnKeys.delete(combat);
+      const nextState = normalizeTokenActionMarkerState({
+        simpleAvailable: true,
+        complexAvailable: true,
+        turnKey,
+        updatedAt: Date.now()
+      });
+      await setCombatantState(combatant, nextState);
+      if (!combat.active || !isActiveCombatant(combat, combatant) || getCombatantTurnKey(combat, combatant) !== turnKey) return false;
+      await setDocumentFlag(combat, systemId, activeTurnFlag, {
+        combatantId: getCombatantId(combatant),
+        round,
+        turn,
+        turnKey: nextState.turnKey,
+        updatedAt: nextState.updatedAt
+      });
+      refreshAllTokenActionMarkers();
+      return true;
     });
-    await setCombatantState(combatant, nextState);
-    await setDocumentFlag(combat, systemId, activeTurnFlag, {
-      combatantId: getCombatantId(combatant),
-      round: Number(combat.round ?? 0),
-      turn: Number(combat.turn ?? -1),
-      turnKey: nextState.turnKey,
-      updatedAt: nextState.updatedAt
-    });
-    refreshAllTokenActionMarkers();
-    return true;
   }
 
   async function initializeCombatantActionMarkers(combatant) {
@@ -543,40 +570,39 @@ export function createTokenActionMarkerController({
       refreshCombatantActionMarkers(combatant);
       return false;
     }
-    const current = getDocumentFlag(combatant, systemId, actionFlag);
-    if (current) {
+    return queueCombatOperation(findCombatantCombat(combatant), async () => {
+      const current = getDocumentFlag(combatant, systemId, actionFlag);
+      if (current) {
+        refreshCombatantActionMarkers(combatant);
+        return false;
+      }
+      await setCombatantState(combatant, {
+        simpleAvailable: true,
+        complexAvailable: true,
+        turnKey: "",
+        updatedAt: Date.now()
+      });
       refreshCombatantActionMarkers(combatant);
-      return false;
-    }
-    await setCombatantState(combatant, {
-      simpleAvailable: true,
-      complexAvailable: true,
-      turnKey: "",
-      updatedAt: Date.now()
+      return true;
     });
-    refreshCombatantActionMarkers(combatant);
-    return true;
   }
 
-  async function handleConsumeCombatActionMarkerRequest(data) {
+  async function handleConsumeCombatActionMarkerRequest(data, { requester, senderId } = {}) {
     if (!data || !isCurrentUserPrimaryPrivilegedOperator()) return false;
     const game = getGame();
-    const requester = game?.users?.get?.(String(data.requesterId || ""));
-    if (!requester) return false;
-    const combat = getCollectionEntry(game?.combats, String(data.combatId || "")) || game?.combat || null;
+    if (!requester || !senderId || String(requester.id || "") !== String(senderId)) return false;
+    const combat = getCollectionEntry(game?.combats, String(data.combatId || ""));
     if (!combat?.active) return false;
     const combatant = getCollectionEntry(combat.combatants, String(data.combatantId || ""));
     if (!combatant) return false;
     const action = String(data.action || "").trim().toLowerCase();
     if (!isTokenActionMarkerAction(action)) return false;
     if (!canUserControlCombatantActionMarker(combatant, requester, { combat, canvas: getCanvas() })) return false;
-
-    const nextState = buildTokenActionMarkerStateUpdate(getCombatantState(combatant), action, false);
-    if (!nextState) return false;
-    await setCombatantState(combatant, nextState);
-    refreshCombatantActionMarkers(combatant, combat);
-    await advanceCombatAfterActionMarkerUpdate(combatant, combat, nextState);
-    return true;
+    if (typeof data.turnKey !== "string" || data.turnKey !== getCombatantTurnKey(combat, combatant)) return false;
+    return queueCombatOperation(combat, () => {
+      if (!canUserControlCombatantActionMarker(combatant, requester, { combat, canvas: getCanvas() })) return false;
+      return applyActionConsumption(combatant, combat, action, data.turnKey);
+    });
   }
 
   function removeTokenActionMarkers(token) {

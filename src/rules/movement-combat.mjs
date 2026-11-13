@@ -136,7 +136,7 @@ export function buildMovementCombatRules({
       try {
         const measurement = canvas.grid.measurePath([origin, destination]);
         const measuredCost = Number(measurement?.cost);
-        if (Number.isFinite(measuredCost)) return Math.max(0, measuredCost);
+        if (Number.isFinite(measuredCost)) return Math.max(0, measuredCost / gridDistance);
         const measuredDistance = Number(measurement?.distance);
         if (Number.isFinite(measuredDistance)) return Math.max(0, measuredDistance / gridDistance);
       } catch (_error) {

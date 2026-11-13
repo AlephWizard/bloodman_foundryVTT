@@ -1,3 +1,5 @@
+import { authorizeSystemRequest } from "./request-security.mjs";
+
 export function buildSystemSocketHooks({
   systemSocket,
   hasSocket,
@@ -15,6 +17,7 @@ export function buildSystemSocketHooks({
   handleReorderActorItemsRequest,
   handleActorItemTransferRequest,
   handleConsumeCombatActionMarkerRequest,
+  handleHealActorRequest,
   wasChaosRequestProcessed,
   rememberChaosRequest,
   setChaosValue,
@@ -55,6 +58,7 @@ export function buildSystemSocketHooks({
   const onConsumeCombatActionMarker = typeof handleConsumeCombatActionMarkerRequest === "function"
     ? handleConsumeCombatActionMarkerRequest
     : async () => {};
+  const onHealActor = typeof handleHealActorRequest === "function" ? handleHealActorRequest : async () => {};
   const onIncomingDamage = typeof handleIncomingDamageRequest === "function"
     ? handleIncomingDamageRequest
     : async () => {};
@@ -64,8 +68,10 @@ export function buildSystemSocketHooks({
     const previousHandler = globalThis.__bmDamageSocketHandler;
     if (previousHandler) socketOff(systemSocket, previousHandler);
 
-    const dispatch = async data => {
-      if (!data) return;
+    const dispatch = async (rawData, senderId) => {
+      const authorized = await authorizeSystemRequest(rawData, senderId);
+      if (!authorized) return;
+      const { data, context } = authorized;
       const canHandlePrivilegedRequests = isCurrentUserPrimaryPrivilegedOperator();
       if (data.type === "damageConfigPopup") {
         await onDamageConfigPopup(data, "socket");
@@ -84,31 +90,35 @@ export function buildSystemSocketHooks({
         return;
       }
       if (data.type === "rerollDamage") {
-        if (canHandlePrivilegedRequests) await onDamageReroll(data);
+        if (canHandlePrivilegedRequests) await onDamageReroll(data, context);
         return;
       }
       if (data.type === "updateVitalResources") {
-        if (canHandlePrivilegedRequests) await onVitalResourceUpdate(data);
+        if (canHandlePrivilegedRequests) await onVitalResourceUpdate(data, context);
         return;
       }
       if (data.type === "updateActorSheetData") {
-        if (canHandlePrivilegedRequests) await onActorSheetUpdate(data);
+        if (canHandlePrivilegedRequests) await onActorSheetUpdate(data, context);
         return;
       }
       if (data.type === "deleteActorItem") {
-        if (canHandlePrivilegedRequests) await onDeleteItem(data);
+        if (canHandlePrivilegedRequests) await onDeleteItem(data, context);
         return;
       }
       if (data.type === "reorderActorItems") {
-        if (canHandlePrivilegedRequests) await onReorderActorItems(data);
+        if (canHandlePrivilegedRequests) await onReorderActorItems(data, context);
         return;
       }
       if (data.type === "transferActorItem") {
-        if (canHandlePrivilegedRequests) await onActorItemTransfer(data);
+        if (canHandlePrivilegedRequests) await onActorItemTransfer(data, context);
         return;
       }
       if (data.type === "consumeCombatActionMarker") {
-        if (canHandlePrivilegedRequests) await onConsumeCombatActionMarker(data);
+        if (canHandlePrivilegedRequests) await onConsumeCombatActionMarker(data, context);
+        return;
+      }
+      if (data.type === "healActor") {
+        if (canHandlePrivilegedRequests) await onHealActor(data, context);
         return;
       }
       if (data.type === "adjustChaosDice") {
@@ -125,7 +135,7 @@ export function buildSystemSocketHooks({
       if (!canHandlePrivilegedRequests) return;
       await onIncomingDamage(data, "socket");
     };
-    const handler = data => Promise.resolve(dispatch(data)).catch(error => {
+    const handler = (data, senderId) => Promise.resolve(dispatch(data, senderId)).catch(error => {
       logError("socket message handling failed", { type: String(data?.type || ""), error });
     });
 

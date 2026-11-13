@@ -148,17 +148,22 @@ export function buildDamageRerollUtils({
 
   function isDamageRerollContextReady(context) {
     if (!context || !Array.isArray(context.targets) || context.targets.length === 0) return false;
-    return context.targets.every(target => Number.isFinite(Number(target.hpBefore)));
+    return context.targets.every(target => target?.pending !== true
+      && target?.hpBefore != null
+      && String(target.hpBefore).trim() !== ""
+      && Number.isFinite(Number(target.hpBefore)));
   }
 
   function buildRerollAllocations(context, totalDamage) {
     const targets = Array.isArray(context?.targets) ? context.targets : [];
     if (targets.length === 0) return [];
+    const confirmedShare = target => Math.max(0, Math.floor(Number(target?.confirmedShare ?? target?.share ?? 0)));
+    const confirmedRevision = target => Number(target?.confirmedRevision ?? target?.revision ?? 0);
     if (targets.length === 1) {
       const baseShare = Math.max(0, Math.floor(Number(targets[0]?.baseShare ?? targets[0]?.share ?? 0)));
-      return [{ ...targets[0], baseShare, share: Math.max(0, Math.floor(Number(totalDamage) || 0)) }];
+      return [{ ...targets[0], confirmedRevision: confirmedRevision(targets[0]), confirmedShare: confirmedShare(targets[0]), revision: confirmedRevision(targets[0]) + 1, baseShare, share: Math.max(0, Math.floor(Number(totalDamage) || 0)) }];
     }
-    const sharesTotal = targets.reduce((sum, target) => sum + Math.max(0, Math.floor(Number(target?.share || 0))), 0);
+    const sharesTotal = targets.reduce((sum, target) => sum + confirmedShare(target), 0);
     const originalTotal = sharesTotal > 0 ? sharesTotal : Number(context.totalDamage || 0);
     let remaining = Math.max(0, Math.floor(Number(totalDamage) || 0));
     const allocations = targets.map((target, index) => {
@@ -167,7 +172,7 @@ export function buildDamageRerollUtils({
         if (index === targets.length - 1) {
           share = remaining;
         } else {
-          const ratio = Number(target.share || 0) / originalTotal;
+          const ratio = confirmedShare(target) / originalTotal;
           share = Math.max(0, Math.floor((Number(totalDamage) || 0) * ratio));
           remaining = Math.max(0, remaining - share);
         }
@@ -176,7 +181,7 @@ export function buildDamageRerollUtils({
         remaining = Math.max(0, remaining - share);
       }
       const baseShare = Math.max(0, Math.floor(Number(target?.baseShare ?? target?.share ?? 0)));
-      return { ...target, baseShare, share };
+      return { ...target, confirmedRevision: confirmedRevision(target), confirmedShare: confirmedShare(target), revision: confirmedRevision(target) + 1, baseShare, share };
     });
     return allocations;
   }
@@ -291,6 +296,7 @@ export function buildDamageRerollUtils({
       rerollUsed: true,
       attackerUserId: String(attackerUserId || ""),
       attackerId: safeContext.attackerId || attackerId || "",
+      attackerUuid: String(safeContext.attackerUuid || ""),
       rollId: safeContext.rollId,
       itemId: safeContext.itemId || itemId || "",
       itemType: safeContext.itemType || itemType || "",

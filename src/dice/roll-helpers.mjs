@@ -1,3 +1,5 @@
+import { rememberAppliedDamage, withDamageDocumentLock } from "../rules/damage-reroll-application.mjs";
+
 import { bmLog } from "../core/logger.mjs";
 import { SYSTEM_ID, SYSTEM_SOCKET } from "../core/constants.mjs";
 import { toCheckboxBoolean } from "../core/value-normalization.mjs";
@@ -400,6 +402,7 @@ function emitDamageConfigPopup(actor, sourceName, config, options = {}) {
     requesterUserId,
     viewerIds,
     actorId: String(actor?.id || ""),
+    actorUuid: String(actor?.uuid || ""),
     actorName: String(actor?.name || "").trim(),
     sourceName: String(sourceName || "").trim(),
     dialogVariant,
@@ -454,6 +457,7 @@ function emitDamageSplitPopup(actor, sourceName, splitData, options = {}) {
     requesterUserId,
     viewerIds,
     actorId: String(actor?.id || ""),
+    actorUuid: String(actor?.uuid || ""),
     actorName: String(actor?.name || "").trim(),
     sourceName: String(sourceName || "").trim(),
     totalDamage: toNonNegativeInt(splitData?.totalDamage, 0),
@@ -649,6 +653,7 @@ function buildDamageApplyOptions(actor, config, outcome, options = {}) {
     ...config,
     rollResults: Array.isArray(outcome?.rollResults) ? outcome.rollResults : [],
     attackerId: actor?.id || "",
+    attackerUuid: actor?.uuid || "",
     attackerName: actor?.name || "",
     sourceName,
     inputPayload: options.inputPayload,
@@ -1558,6 +1563,7 @@ function buildDamageRequestPayload(token, damage, options = {}) {
     damageLabel,
     attackerUserId,
     attackerId,
+    attackerUuid: String(options.attackerUuid || ""),
     attackerName,
     rollResults,
     degats: damageLabel || damageFormula.toUpperCase(),
@@ -1593,6 +1599,7 @@ function buildDamageContext(actor, config, {
     itemType: String(itemType || ""),
     itemName: String(itemName || ""),
     attackerId: actor?.id || "",
+    attackerUuid: actor?.uuid || "",
     attackerUserId: game.user?.id || "",
     formula: config.formula,
     degats: config.degats,
@@ -1709,6 +1716,7 @@ async function requestDamageFromGM(token, damage, options = {}) {
 
 export async function applyDamageToActor(targetActor, damage, options = {}) {
   if (!targetActor) return null;
+  return withDamageDocumentLock(targetActor, async () => {
   const share = Number(damage);
   if (!Number.isFinite(share) || share <= 0) return null;
   const penetration = toNonNegativeInt(options.penetration, 0);
@@ -1754,6 +1762,7 @@ export async function applyDamageToActor(targetActor, damage, options = {}) {
     hpBefore: current,
     hpAfter: nextValue
   };
+  });
 }
 
 function buildDamageFlavor(actor, amount, config, sourceName = "", tag = "", options = {}) {
@@ -1787,7 +1796,8 @@ function buildDamageContextTargetEntry(token, targetActor, share, options = {}) 
     share: Number.isFinite(Number(share)) ? Number(share) : 0,
     hpBefore: options.hpBefore ?? null,
     hpAfter: options.hpAfter ?? null,
-    pending: options.pending === true
+    pending: options.pending === true,
+    revision: 0
   };
   if (options.finalDamage != null) entry.finalDamage = options.finalDamage;
   return entry;
@@ -2005,6 +2015,9 @@ async function applyDamageToTargets(sourceActor, total, options = {}) {
       continue;
     }
     const tokenDoc = getTokenDocument(token);
+    const confirmedTarget = { tokenUuid: tokenDoc?.uuid || "", tokenId: tokenDoc?.id || "", actorId: targetActor.id };
+    await rememberAppliedDamage(tokenDoc && !tokenDoc.actorLink ? tokenDoc : targetActor,
+      { ...options, attackerId: sourceActor?.id || options.attackerId, rollId }, confirmedTarget, result, share);
     contextTargets.push(buildDamageContextTargetEntry(token, targetActor, share, {
       targetName,
       hpBefore: result.hpBefore,
@@ -2175,15 +2188,35 @@ export async function doHealRoll(actor, item, options = {}) {
   const formula = normalizeDamageFormula(rawFormula) || "1d4";
   const roll = await createRoll(formula).evaluate();
 
-  const current = Number(resolvedTargetActor.system.resources?.pv?.current || 0);
-  const max = Number(resolvedTargetActor.system.resources?.pv?.max || 0);
-  const nextValue = max > 0 ? Math.min(current + roll.total, max) : current + roll.total;
-
-  await updateActorWithFallback(
-    resolvedTargetActor,
-    { "system.resources.pv.current": nextValue },
-    { allowVitalResourceUpdate: true }
-  );
+  if (resolvedTargetActor.isOwner || game.user?.isGM) {
+    await withDamageDocumentLock(resolvedTargetActor, async () => {
+      const current = Number(resolvedTargetActor.system.resources?.pv?.current || 0);
+      const max = Number(resolvedTargetActor.system.resources?.pv?.max || 0);
+      const nextValue = max > 0 ? Math.min(current + roll.total, max) : current + roll.total;
+      await updateActorWithFallback(
+        resolvedTargetActor,
+        { "system.resources.pv.current": nextValue },
+        { allowVitalResourceUpdate: true }
+      );
+    });
+  } else {
+    // Healing a different character is a bounded gameplay operation. It must not
+    // grant general sheet-update permission on the target to the healer.
+    const operators = getActivePrivilegedOperatorIds();
+    if (!operators.length || !hasSocket() || !socketEmit(SYSTEM_SOCKET, {
+      type: "healActor",
+      requestId: generateRandomId(),
+      sourceActorId: String(actor.id || ""),
+      sourceActorUuid: String(actor.uuid || ""),
+      itemId: String(item.id || ""),
+      targetActorId: String(resolvedTargetActor.id || ""),
+      targetActorUuid: String(resolvedTargetActor.uuid || ""),
+      amount: Number(roll.total)
+    })) {
+      safeWarn(tl("BLOODMAN.Notifications.ActorUpdateRequiresGM", "Mise a jour impossible: aucun MJ ou assistant actif."));
+      return null;
+    }
+  }
 
   roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor }),

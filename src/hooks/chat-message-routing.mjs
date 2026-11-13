@@ -1,3 +1,5 @@
+import { authorizeSystemRequest } from "./request-security.mjs";
+
 function defaultGetProperty(object, path) {
   if (!object || !path) return undefined;
   return String(path).split(".").reduce((acc, key) => (acc == null ? undefined : acc[key]), object);
@@ -74,24 +76,31 @@ export function buildChatMessageRoutingHooks({
     : () => {};
   const warn = typeof logWarn === "function" ? logWarn : () => {};
 
-  async function onCreateChatMessageCore(message) {
+  async function onCreateChatMessageCore(message, _options, senderId) {
+    const authorizeRelay = (payload, type) => authorizeSystemRequest({ ...payload, type }, senderId);
     const damageConfigPopupPayload = readProperty(message, "flags.bloodman.damageConfigPopup");
     if (damageConfigPopupPayload) {
-      await onDamageConfigPopup(damageConfigPopupPayload, "chat");
+      const authorized = await authorizeRelay(damageConfigPopupPayload, "damageConfigPopup");
+      if (!authorized) return;
+      await onDamageConfigPopup(authorized.data, "chat");
       scheduleDeletion(message, 250);
       return;
     }
 
     const damageSplitPopupPayload = readProperty(message, "flags.bloodman.damageSplitPopup");
     if (damageSplitPopupPayload) {
-      await onDamageSplitPopup(damageSplitPopupPayload, "chat");
+      const authorized = await authorizeRelay(damageSplitPopupPayload, "damageSplitPopup");
+      if (!authorized) return;
+      await onDamageSplitPopup(authorized.data, "chat");
       scheduleDeletion(message, 250);
       return;
     }
 
     const powerUsePopupPayload = readProperty(message, "flags.bloodman.powerUsePopup");
     if (powerUsePopupPayload) {
-      await onPowerUsePopup(powerUsePopupPayload, "chat");
+      const authorized = await authorizeRelay(powerUsePopupPayload, "powerUsePopup");
+      if (!authorized) return;
+      await onPowerUsePopup(authorized.data, "chat");
       scheduleDeletion(message, 250);
       return;
     }
@@ -103,8 +112,10 @@ export function buildChatMessageRoutingHooks({
     }
     const chaosPayload = readProperty(message, "flags.bloodman.chaosDeltaRequest");
     if (chaosPayload) {
-      const delta = Number(chaosPayload.delta);
-      const requestId = String(chaosPayload.requestId || "");
+      const authorized = await authorizeRelay(chaosPayload, "adjustChaosDice");
+      if (!authorized) return;
+      const delta = Number(authorized.data.delta);
+      const requestId = String(authorized.data.requestId || "");
       if (Number.isFinite(delta) && delta !== 0) {
         if (!requestId || !wasChaosProcessed(requestId)) {
           if (requestId) rememberChaos(requestId);
@@ -116,20 +127,24 @@ export function buildChatMessageRoutingHooks({
     }
     const damagePayload = readProperty(message, "flags.bloodman.damageRequest");
     if (damagePayload) {
-      await applyIncomingDamage(damagePayload, "chat");
+      const authorized = await authorizeRelay(damagePayload, "applyDamage");
+      if (!authorized) return;
+      await applyIncomingDamage(authorized.data, "chat");
       scheduleDeletion(message, 250);
       return;
     }
 
     const rerollPayload = readProperty(message, "flags.bloodman.rerollDamageRequest");
     if (!rerollPayload) return;
-    await applyRerollDamage(rerollPayload);
+    const authorized = await authorizeRelay(rerollPayload, "rerollDamage");
+    if (!authorized) return;
+    await applyRerollDamage(authorized.data, authorized.context);
     scheduleDeletion(message, 250);
   }
 
-  async function onCreateChatMessage(message) {
+  async function onCreateChatMessage(message, options, userId) {
     try {
-      await onCreateChatMessageCore(message);
+      await onCreateChatMessageCore(message, options, userId);
     } catch (error) {
       warn("chat:create async routing failed", { error });
     }

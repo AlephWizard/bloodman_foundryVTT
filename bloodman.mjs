@@ -702,8 +702,8 @@ async function syncZeroPvStatusForActor(actor) {
   return getZeroPvStatusController().syncZeroPvStatusForActor(actor);
 }
 
-async function syncInjuredStateStatusForActor(actor, active) {
-  return getZeroPvStatusController().syncInjuredStateStatusForActor(actor, active);
+async function syncInjuredStateStatusForActor(actor, active, options = {}) {
+  return getZeroPvStatusController().syncInjuredStateStatusForActor(actor, active, options);
 }
 
 function resolveInjuredStateActive(label) {
@@ -740,7 +740,7 @@ function stopHandledDropEvent(eventLike) {
   else nativeEvent?.stopPropagation?.();
 }
 
-async function setActorStatePresetActive(actor, stateId, active) {
+async function setActorStatePresetActive(actor, stateId, active, options = {}) {
   if (!actor) return false;
   const presetId = String(stateId || "").trim();
   if (!presetId || !STATE_PRESET_BY_ID.has(presetId)) return false;
@@ -767,7 +767,7 @@ async function setActorStatePresetActive(actor, stateId, active) {
   const nextIds = STATE_PRESET_ORDER.filter(id => selected.has(id));
   const nextLabel = buildStatePresetLabelFromIds(nextIds);
   try {
-    await actor.update({ "system.modifiers.label": nextLabel });
+    await actor.update({ "system.modifiers.label": nextLabel }, options);
     return true;
   } catch (error) {
     bmLog.warn("[bloodman] state:preset sync failed", {
@@ -2587,6 +2587,7 @@ const actorSocketRequestHandlers = buildActorSocketRequestHandlers({
 });
 const {
   handleVitalResourceUpdateRequest,
+  handleHealActorRequest,
   handleActorSheetUpdateRequest,
   handleDeleteItemRequest,
   handleReorderActorItemsRequest,
@@ -2705,6 +2706,7 @@ const systemSocketHooks = buildSystemSocketHooks({
   handleDamageAppliedMessage,
   handleDamageRerollRequest,
   handleVitalResourceUpdateRequest,
+  handleHealActorRequest,
   handleActorSheetUpdateRequest,
   handleDeleteItemRequest,
   handleReorderActorItemsRequest,
@@ -3573,8 +3575,8 @@ const chatMessageRoutingHooks = buildChatMessageRoutingHooks({
   logWarn: (...args) => bmLog.warn(...args)
 });
 
-Hooks.on("createChatMessage", async (message) => {
-  await chatMessageRoutingHooks.onCreateChatMessage(message);
+Hooks.on("createChatMessage", async (message, options, userId) => {
+  await chatMessageRoutingHooks.onCreateChatMessage(message, options, userId);
 });
 
 const chatRenderHookName = getFoundryGeneration() >= 14 || globalThis.foundry?.applications?.api?.ApplicationV2
@@ -7591,7 +7593,7 @@ class BloodmanActorSheet extends BaseActorSheet {
       });
       if (!resourceUpdated) return;
       await doCharacteristicRoll(this.actor, key, { hidden: hiddenRoll, reroll: true });
-      await requestChaosDelta(CHAOS_PER_PLAYER_REROLL);
+      await requestChaosDelta(CHAOS_PER_PLAYER_REROLL, { actor: this.actor });
       this.markCharacteristicReroll(key);
       this.render(false);
       return;
@@ -7938,6 +7940,20 @@ class BloodmanActorSheet extends BaseActorSheet {
   }
 
   async rerollItemRoll(itemId) {
+    // The actor may have several open sheets. Share the guard between them.
+    if (this.actor?._bloodmanItemRerollInFlight) return;
+    if (this.actor) this.actor._bloodmanItemRerollInFlight = true;
+    try {
+      return await this._performItemDamageReroll(itemId);
+    } catch (error) {
+      bmLog.error("reroll:failed", { error });
+      ui.notifications?.warn("La relance n'a pas pu etre confirmee. Verifiez la cible avant de reessayer.");
+    } finally {
+      if (this.actor) delete this.actor._bloodmanItemRerollInFlight;
+    }
+  }
+
+  async _performItemDamageReroll(itemId) {
     const rerollSource = this.resolveRerollSourceForItemId(itemId);
     if (!rerollSource) return;
     const { itemId: rerollItemId, itemName, itemType: runtimeType } = rerollSource;
@@ -7966,6 +7982,7 @@ class BloodmanActorSheet extends BaseActorSheet {
 
     const validationMeta = {
       rollId: context.rollId,
+      attackerId: context.attackerId || this.actor.id,
       itemId: rerollItemId,
       itemType: context.itemType
     };
@@ -7999,7 +8016,7 @@ class BloodmanActorSheet extends BaseActorSheet {
         cost: CHARACTERISTIC_REROLL_PP_COST,
         okResource: validateNumericEquality(nextPP, expectedPP)
       });
-      await requestChaosDelta(CHAOS_PER_PLAYER_REROLL);
+      await requestChaosDelta(CHAOS_PER_PLAYER_REROLL, { actor: this.actor });
     } else {
       if (!resourcePlan.allowed) {
         ui.notifications?.warn(t("BLOODMAN.Notifications.NotEnoughChaosReroll"));
@@ -8051,8 +8068,9 @@ class BloodmanActorSheet extends BaseActorSheet {
       flags: buildChatRollFlags(CHAT_ROLL_TYPES.DAMAGE, { chatRollReroll: true })
     });
 
-    if (!game.user.isGM && hasActiveGM) {
-      await relayItemRerollToGMs({
+    if (!isCurrentUserPrimaryPrivilegedOperator() && hasActiveGM) {
+      for (const target of allocations) target.pending = true;
+      const delivery = await relayItemRerollToGMs({
         context,
         itemId: rerollItemId,
         itemType: runtimeType,
@@ -8063,6 +8081,7 @@ class BloodmanActorSheet extends BaseActorSheet {
         rollResults,
         allocations
       });
+      if (!delivery.sent) throw new Error("Le message de relance n'a pas pu etre transmis au MJ.");
       this.markItemReroll(rerollItemId, context);
       this.render(false);
       return;
@@ -8072,6 +8091,7 @@ class BloodmanActorSheet extends BaseActorSheet {
       allocations,
       penetrationValue,
       damageContext: {
+        attackerId: context.attackerId || this.actor.id,
         attackerName: this.actor?.name || "",
         sourceName: itemName || String(context?.itemName || ""),
         formula: String(context?.formula || "").trim() || "1d4",

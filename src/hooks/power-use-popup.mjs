@@ -120,6 +120,7 @@ export function buildPowerUsePopupHooks({
       requesterUserName: String(currentUser?.name || "").trim(),
       viewerIds,
       actorId: String(actor.id || ""),
+      actorUuid: String(actor.uuid || ""),
       actorName: String(actor.name || "").trim(),
       itemId: String(item.id || ""),
       itemType: popupItemType,

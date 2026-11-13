@@ -67,7 +67,7 @@ export function createChaosDicePanelController({
     updateChaosDiceUI(clamped);
   }
 
-  async function requestChaosDelta(delta) {
+  async function requestChaosDelta(delta, { actor = null } = {}) {
     const numeric = Number(delta);
     if (!Number.isFinite(numeric) || numeric === 0) return;
 
@@ -78,7 +78,13 @@ export function createChaosDicePanelController({
     }
 
     const requestId = createRequestId(getFoundry());
-    if (hasSocket()) socketEmit(systemSocket, { type: "adjustChaosDice", delta: numeric, requestId });
+    const payload = {
+      type: "adjustChaosDice", delta: numeric, requestId,
+      operation: "playerReroll",
+      actorId: String(actor?.id || ""),
+      actorUuid: String(actor?.uuid || "")
+    };
+    if (hasSocket()) socketEmit(systemSocket, payload);
 
     const gmIds = getActiveGMUserIds();
     if (!isChatTransportFallbackEnabled || !gmIds.length) return;
@@ -86,7 +92,7 @@ export function createChaosDicePanelController({
     await getChatMessage()?.create?.({
       content: chaosRequestChatMarkup,
       whisper: gmIds,
-      flags: { [systemId]: { chaosDeltaRequest: { requestId, delta: numeric } } }
+      flags: { [systemId]: { chaosDeltaRequest: payload } }
     }).catch(() => null);
   }
 

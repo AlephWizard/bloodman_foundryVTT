@@ -1,3 +1,5 @@
+import { applyDamageReroll } from "./damage-reroll-application.mjs";
+
 function defaultNormalizeRerollTarget(target) {
   return target && typeof target === "object" ? target : {};
 }
@@ -132,15 +134,17 @@ export function createItemRerollExecutionRules({
       targets: socketTargets
     });
 
-    if (hasSocketTransport()) emitSocket(systemSocket, rerollPayload);
+    let sent = hasSocketTransport() && emitSocket(systemSocket, rerollPayload) !== false;
     const gmIds = resolveGMIds();
     if (shouldUseChatFallback && gmIds.length) {
-      await createChat({
+      const message = await createChat({
         content: rerollRequestMarkup,
         whisper: gmIds,
         flags: { bloodman: { rerollDamageRequest: rerollPayload } }
       }).catch(() => null);
+      sent = sent || Boolean(message);
     }
+    if (!sent) for (const target of allocations) target.pending = false;
 
     debugLog("reroll:send", {
       requestId,
@@ -154,7 +158,7 @@ export function createItemRerollExecutionRules({
       targets: socketTargets
     });
 
-    return { requestId, socketTargets, rerollPayload };
+    return { requestId, socketTargets, rerollPayload, sent };
   }
 
   async function applyLocalItemRerollTargets({
@@ -175,141 +179,37 @@ export function createItemRerollExecutionRules({
     for (const rawTarget of allocations) {
       const target = normalizeTarget(rawTarget);
       const tokenDoc = await resolveTokenDocument(target);
-      const tokenIsLinked = tokenDoc ? Boolean(tokenDoc.actorLink) : toBool(target.targetActorLink);
-      const targetActor = tokenIsLinked
-        ? (tokenDoc?.actor || (target.actorId ? resolveActorById(target.actorId) : null))
-        : null;
-      const referenceShare = Math.max(0, Math.floor(Number(target.baseShare ?? target.share ?? 0)));
-      const linkedCurrentHp = tokenIsLinked && targetActor
-        ? Number(targetActor.system?.resources?.pv?.current)
-        : Number.NaN;
-      const linkedPaInitial = tokenIsLinked && targetActor
-        ? getPa(targetActor)
-        : Number.NaN;
-      const tokenCurrentHp = tokenDoc ? Number(getTokenPv(tokenDoc)) : Number.NaN;
-      const tokenPaInitial = tokenDoc ? getPa(tokenDoc.actor || null) : Number.NaN;
-      const hpBefore = estimateHpBefore({
-        rawHpBefore: target?.hpBefore,
-        referenceShare,
-        penetration: penetrationValue,
-        linkedCurrentHp,
-        linkedPaInitial,
-        tokenCurrentHp,
-        tokenPaInitial
+      const linked = tokenDoc ? Boolean(tokenDoc.actorLink) : toBool(target.targetActorLink);
+      const actor = tokenDoc?.actor || resolveActorById(target.actorId) || null;
+      const result = await applyDamageReroll({
+        document: linked ? actor : tokenDoc,
+        data: { ...validationMeta, attackerId: damageContext.attackerId || validationMeta.attackerId },
+        target,
+        currentHp: () => linked ? actor?.system?.resources?.pv?.current : getTokenPv(tokenDoc),
+        maxHp: () => actor?.system?.resources?.pv?.max,
+        hpPath: linked ? "system.resources.pv.current" : "delta.system.resources.pv.current",
+        paInitial: getPa(actor), penetration: penetrationValue, share: target.share
       });
-
-      if (Number.isFinite(hpBefore)) {
-        if (tokenIsLinked && targetActor) {
-          await targetActor.update(
-            { "system.resources.pv.current": hpBefore },
-            { bloodmanAllowVitalResourceUpdate: true }
-          );
-        } else if (tokenDoc) {
-          await tokenDoc.update({ "delta.system.resources.pv.current": hpBefore });
-        }
-        if (tokenDoc) {
-          const actorType = getActorType(tokenDoc);
-          if (actorType) await syncZeroPv(tokenDoc, actorType, hpBefore);
-        }
-      }
-
-      const restoredPv = tokenIsLinked && targetActor
-        ? Number(targetActor.system?.resources?.pv?.current)
-        : Number(getTokenPv(tokenDoc));
-      const okRestored = Number.isFinite(hpBefore)
-        ? validateEqual(restoredPv, hpBefore)
-        : false;
-
-      const share = Math.max(0, Math.floor(Number(target.share || 0)));
-      if (!share) {
-        logValidation("local-target-zero-share", {
-          ...validationMeta,
-          targetName: target.targetName || tokenDoc?.name || defaultTargetName,
-          share,
-          hpBefore,
-          restoredPv,
-          okRestored,
-          okReapplied: okRestored
-        });
-        continue;
-      }
-
-      const targetName = resolveTargetName(
-        target.targetName || tokenDoc?.name,
-        targetActor?.name,
-        defaultTargetName
-      );
-
-      let result = null;
-      if (tokenIsLinked && targetActor) {
-        result = await applyActorDamage(targetActor, share, {
-          targetName,
-          penetration: penetrationValue,
-          speakerAlias: attackerName || targetName,
-          attackerName,
-          formula,
-          rollResults,
-          bonusBrut,
-          rolledTotalDamage,
-          assignedDamage: share,
-          sourceName
-        });
-      } else if (tokenDoc && Number.isFinite(hpBefore)) {
-        result = buildLocalResult({
-          hpBefore,
-          share,
-          penetration: penetrationValue,
-          paInitial: tokenPaInitial
-        });
-        if (!result) continue;
-        await tokenDoc.update({ "delta.system.resources.pv.current": result.hpAfter });
-        await postDamageMessage({
-          name: targetName,
-          amount: result.finalDamage,
-          pa: result.paEffective,
-          speakerAlias: attackerName || targetName,
-          attackerName,
-          formula,
-          rollResults,
-          bonusBrut,
-          penetration: result.penetration,
-          rolledTotalDamage,
-          assignedDamage: share,
-          paInitial: result.paInitial,
-          paEffective: result.paEffective,
-          finalDamage: result.finalDamage,
-          hpBefore: result.hpBefore,
-          hpAfter: result.hpAfter,
-          sourceName
-        });
-      }
-
-      const expectedHpAfter = computeExpectedHp({
-        hpBefore,
-        finalDamage: result?.finalDamage
+      if (!result) throw new Error("Relance impossible : application initiale non confirmee ou revision perimee.");
+      Object.assign(rawTarget, { share: result.share, finalDamage: result.finalDamage,
+        hpBefore: result.hpBefore, hpAfter: result.hpAfter, revision: result.revision,
+        confirmedRevision: result.revision, confirmedShare: result.share, pending: false });
+      if (result.duplicate) continue;
+      const targetName = resolveTargetName(target.targetName || tokenDoc?.name, actor?.name, defaultTargetName);
+      await postDamageMessage({
+        name: targetName, amount: result.finalDamage, pa: result.paEffective,
+        speakerAlias: attackerName || targetName, attackerName, formula, rollResults, bonusBrut,
+        penetration: penetrationValue, rolledTotalDamage, assignedDamage: target.share,
+        paInitial: result.paInitial, paEffective: result.paEffective, finalDamage: result.finalDamage,
+        hpBefore: result.hpBefore, hpAfter: result.hpAfter, sourceName
       });
-      const okReapplied = result
-        ? validateEqual(result.hpAfter, expectedHpAfter)
-        : false;
-      logValidation("local-target", {
-        ...validationMeta,
-        targetName,
-        share,
-        hpBefore,
-        restoredPv,
-        okRestored,
-        hpAfter: result?.hpAfter,
-        expectedHpAfter,
-        finalDamage: result?.finalDamage,
-        okReapplied
-      });
-
-      if (result && tokenDoc) {
+      if (tokenDoc) {
         const actorType = getActorType(tokenDoc);
-        if (actorType && Number.isFinite(result.hpAfter)) {
-          await syncZeroPv(tokenDoc, actorType, result.hpAfter);
-        }
+        if (actorType) await syncZeroPv(tokenDoc, actorType, result.hpAfter);
       }
+      logValidation("local-target", { ...validationMeta,
+        previousFinalDamage: result.previousFinalDamage, finalDamage: result.finalDamage,
+        damageDelta: result.damageDelta, hpBefore: result.hpBefore, hpAfter: result.hpAfter });
     }
   }
 

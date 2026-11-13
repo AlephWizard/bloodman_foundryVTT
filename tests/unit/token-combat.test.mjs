@@ -156,8 +156,19 @@ async function run() {
     });
     assert.deepEqual(updateSourceData, {
       name: "MEI TOGOSHI",
-      "delta.name": "MEI TOGOSHI"
+      delta: { name: "MEI TOGOSHI" }
     });
+    let initialData;
+    hooks.onPreCreateToken({
+      actorId: "mei-id", actorLink: false,
+      actor: { name: "MEI TOGOSHI", img: "mei.webp" },
+      name: "MEI TOGOSHI", texture: { src: "mei.webp" },
+      updateSource: data => {
+        assert.equal(Object.hasOwn(data, "delta.name"), false, "Missing ActorDelta must be initialized as a nested model");
+        initialData = data;
+      }
+    });
+    assert.deepEqual(initialData.delta, { name: "MEI TOGOSHI" });
   });
 
   await withGlobals({

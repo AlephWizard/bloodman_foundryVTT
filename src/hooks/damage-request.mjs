@@ -1,3 +1,5 @@
+import { rememberAppliedDamage } from "../rules/damage-reroll-application.mjs";
+
 export function buildDamageRequestHooks({
   toFiniteNumber,
   wasDamageRequestProcessed,
@@ -40,6 +42,14 @@ export function buildDamageRequestHooks({
     const rollResults = Array.isArray(data.rollResults) ? data.rollResults : [];
     const bonusBrut = Math.max(0, Math.floor(toFiniteNumber(data.bonus_brut ?? data.bonusBrut, 0)));
     const rolledTotalDamage = Number.isFinite(Number(data.totalDamage)) ? Number(data.totalDamage) : share;
+    const confirmDamage = async (result) => {
+      const actor = tokenActor || uuidActor || worldActor;
+      const document = tokenDoc && !tokenIsLinked ? tokenDoc : actor;
+      const target = { tokenUuid: tokenDoc?.uuid || data.tokenUuid || "",
+        tokenId: tokenDoc?.id || data.tokenId || "", actorId: tokenDoc?.actorId || data.actorId || "" };
+      await rememberAppliedDamage(document, data, target, result, share);
+      emitDamageAppliedMessage(data, result, tokenDoc, share);
+    };
     const postDamageSummary = async (result, targetName, assignedDamage) => {
       if (!result) return;
       await postDamageTakenChatMessage({
@@ -87,7 +97,7 @@ export function buildDamageRequestHooks({
         hpAfter: nextValue
       };
       await postDamageSummary(result, fallbackName, share);
-      emitDamageAppliedMessage(data, result, tokenDoc, share);
+      await confirmDamage(result);
       bmLog.debug("damage:output", {
         degats_selectionnes: String(data.degats || data.damageLabel || data.damageFormula || "").toUpperCase(),
         jet_de: Array.isArray(data.rollResults) ? data.rollResults : [],
@@ -119,7 +129,7 @@ export function buildDamageRequestHooks({
         sourceName
       });
       if (result) {
-        emitDamageAppliedMessage(data, result, tokenDoc, share);
+        await confirmDamage(result);
         bmLog.debug("damage:output", {
           degats_selectionnes: String(data.degats || data.damageLabel || data.damageFormula || "").toUpperCase(),
           jet_de: Array.isArray(data.rollResults) ? data.rollResults : [],
@@ -151,7 +161,7 @@ export function buildDamageRequestHooks({
         sourceName
       });
       if (result) {
-        emitDamageAppliedMessage(data, result, tokenDoc, share);
+        await confirmDamage(result);
       }
       return;
     }
@@ -170,7 +180,7 @@ export function buildDamageRequestHooks({
         sourceName
       });
       if (result) {
-        emitDamageAppliedMessage(data, result, tokenDoc, share);
+        await confirmDamage(result);
       }
       return;
     }

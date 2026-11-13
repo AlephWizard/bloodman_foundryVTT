@@ -2,6 +2,7 @@ import { SYSTEM_ROOT_PATH } from "../core/constants.mjs";
 
 export const PLAYER_ZERO_PV_STATUS_CANDIDATES = ["bleeding", "bleed", "bloodied"];
 export const NPC_ZERO_PV_STATUS_CANDIDATES = ["dead", "defeated", "death", "mort"];
+export const ZERO_PV_AUTOMATIC_STATUS_FLAG = "zeroPvAutomatic";
 
 export function normalizeStatusValue(value) {
   return String(value || "").trim().toLowerCase();
@@ -340,7 +341,7 @@ export async function runStatusEffectSyncLocked(lockKey, operation) {
   }
 }
 
-export async function setTokenStatusEffect(tokenDoc, effectDef, active, familyIds = []) {
+export async function setTokenStatusEffect(tokenDoc, effectDef, active, familyIds = [], options = {}) {
   if (!tokenDoc || !effectDef) return false;
   const primaryId = resolvePrimaryStatusId(effectDef) || getStatusEffectIds(effectDef)[0] || "";
   const family = buildStatusFamilyIds(effectDef, familyIds);
@@ -349,10 +350,26 @@ export async function setTokenStatusEffect(tokenDoc, effectDef, active, familyId
     ? (tokenDoc.actor || (tokenDoc.actorId ? globalThis.game?.actors?.get?.(tokenDoc.actorId) : null))
     : tokenDoc.actor || null;
   const lockKey = getStatusEffectSyncLockKey(tokenDoc, actor, family);
-  return runStatusEffectSyncLocked(lockKey, async () => setTokenStatusEffectUnlocked(tokenDoc, effectDef, active, family, primaryId, actor));
+  return runStatusEffectSyncLocked(lockKey, async () => {
+    if (options.isCurrent && !options.isCurrent()) return true;
+    return setTokenStatusEffectUnlocked(tokenDoc, effectDef, active, family, primaryId, actor, options);
+  });
 }
 
-async function setTokenStatusEffectUnlocked(tokenDoc, effectDef, active, family, primaryId, actor) {
+async function activateActorStatus(actor, primaryId, options) {
+  if (!options.automaticZeroPv) return actor.toggleStatusEffect(primaryId, { active: true, overlay: false });
+  const EffectClass = globalThis.CONFIG?.ActiveEffect?.documentClass
+    || globalThis.foundry?.documents?.ActiveEffect || globalThis.ActiveEffect;
+  if (typeof EffectClass?.fromStatusEffect === "function" && typeof EffectClass?.create === "function") {
+    const effect = await EffectClass.fromStatusEffect(primaryId, { parent: actor });
+    effect.updateSource({ [`flags.bloodman.${ZERO_PV_AUTOMATIC_STATUS_FLAG}`]: true });
+    if (options.isCurrent && !options.isCurrent()) return;
+    return EffectClass.create(effect.toObject(), { parent: actor, keepId: true });
+  }
+  return actor.toggleStatusEffect(primaryId, { active: true, overlay: false });
+}
+
+async function setTokenStatusEffectUnlocked(tokenDoc, effectDef, active, family, primaryId, actor, options) {
   const currentStatuses = getTokenStatusesList(tokenDoc, { normalized: false });
   const familySet = new Set(family);
   const hasTokenOverrides = currentStatuses.some(id => familySet.has(normalizeStatusValue(id)));
@@ -370,9 +387,10 @@ async function setTokenStatusEffectUnlocked(tokenDoc, effectDef, active, family,
 
   if (actor && typeof actor.toggleStatusEffect === "function") {
     await clearActorStatusFamily(actor, family);
+    if (options.isCurrent && !options.isCurrent()) return true;
     if (active) {
       try {
-        await actor.toggleStatusEffect(primaryId, { active: true, overlay: false });
+        await activateActorStatus(actor, primaryId, options);
       } catch (_error) {
         // fallback on token statuses below
       }
@@ -382,7 +400,7 @@ async function setTokenStatusEffectUnlocked(tokenDoc, effectDef, active, family,
         const normalizedPrimary = normalizeStatusValue(primaryId);
         if (normalizedPrimary && normalizedPrimary !== primaryId) {
           try {
-            await actor.toggleStatusEffect(normalizedPrimary, { active: true, overlay: false });
+            await activateActorStatus(actor, normalizedPrimary, options);
           } catch (_error) {
             // fallback on token statuses below
           }
@@ -409,7 +427,16 @@ async function setTokenStatusEffectUnlocked(tokenDoc, effectDef, active, family,
   const hasChanged = hasTokenOverrides
     || deduped.length !== currentStatuses.length
     || deduped.some((id, index) => id !== currentStatuses[index]);
-  if (hasChanged) await tokenDoc.update({ statuses: deduped }).catch(() => null);
+  if (hasChanged && (!options.isCurrent || options.isCurrent())) {
+    const update = { statuses: deduped };
+    if (options.automaticZeroPv) {
+      const automatic = normalizeStatusIdList(tokenDoc?.flags?.bloodman?.zeroPvAutomaticStatuses || [])
+        .filter(id => !familySet.has(id));
+      if (active) automatic.push(primaryId);
+      update["flags.bloodman.zeroPvAutomaticStatuses"] = normalizeStatusIdList(automatic);
+    }
+    await tokenDoc.update(update).catch(() => null);
+  }
 
   return tokenHasStatusInFamily(tokenDoc, family) === active;
 }

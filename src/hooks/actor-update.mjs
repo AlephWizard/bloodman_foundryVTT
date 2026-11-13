@@ -142,7 +142,7 @@ export function buildActorUpdateHooks({
     await syncZeroPvStatusForActor(actor);
   }
 
-  async function handleUpdateActorInjuredStateStatus(actor, changes) {
+  async function handleUpdateActorInjuredStateStatus(actor, changes, options) {
     if (!isCharacterLikeActor(actor)) return;
     if (!game.user.isGM) return;
     if (typeof syncInjuredStateStatusForActor !== "function") return;
@@ -150,7 +150,7 @@ export function buildActorUpdateHooks({
     const hasStateLabelChange = hasChangePath(changes, "system.modifiers.label");
     if (!hasStateLabelChange) return;
     const active = Boolean(resolveInjuredStateActive(actor.system?.modifiers?.label || ""));
-    await syncInjuredStateStatusForActor(actor, active);
+    await syncInjuredStateStatusForActor(actor, active, { automaticZeroPv: options?.bloodmanAutomaticZeroPv === true });
   }
 
   async function handleUpdateActorImageSync(actor, changes, options) {

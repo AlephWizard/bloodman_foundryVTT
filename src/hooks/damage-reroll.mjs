@@ -1,3 +1,5 @@
+import { applyDamageReroll } from "../rules/damage-reroll-application.mjs";
+
 export function buildDamageRerollHooks({
   toFiniteNumber,
   validateNumericEquality,
@@ -46,6 +48,7 @@ export function buildDamageRerollHooks({
         itemName: String(data.itemName || ""),
         attackerId: String(data.attackerId || data.attaquant_id || attackers[0]?.id || ""),
         attackerUserId: String(data.attackerUserId || ""),
+        attackerUuid: String(data.attackerUuid || ""),
         formula: String(data.damageFormula || "1d4"),
         degats: String(data.damageLabel || data.degats || "").trim().toUpperCase(),
         bonusBrut: Math.max(0, Math.floor(toFiniteNumber(data.bonusBrut ?? data.bonus_brut, 0))),
@@ -86,13 +89,17 @@ export function buildDamageRerollHooks({
 
     const existing = context.targets.find(entry => isSameRerollTarget(entry, target));
     if (existing) {
-      Object.assign(existing, target);
+      if (Number(target.revision || 0) < Number(existing.revision || 0)) return;
+      Object.assign(existing, target, { pending: false,
+        confirmedRevision: Number(target.revision || 0), confirmedShare: target.share });
       if (!Number.isFinite(Number(existing.baseShare))) {
         existing.baseShare = Math.max(0, Math.floor(Number(existing.share || 0)));
       }
     } else if (key || target.actorId || target.tokenId || target.tokenUuid) {
       context.targets.push({
         ...target,
+        pending: false,
+        confirmedRevision: Number(target.revision || 0), confirmedShare: target.share,
         baseShare: Math.max(0, Math.floor(Number(target.share || 0)))
       });
     }
@@ -132,8 +139,6 @@ export function buildDamageRerollHooks({
     const currentGame = globalThis.game;
     if (!data || !currentGame?.user?.isGM) return;
     const requestId = String(data.requestId || "");
-    if (requestId && wasRerollRequestProcessed(requestId)) return;
-    if (requestId) rememberRerollRequest(requestId);
     const kind = String(data.kind || "item-damage");
     if (kind !== "item-damage") return;
     const attackerActor = currentGame.actors?.get(String(data.attackerId || "")) || null;
@@ -170,159 +175,46 @@ export function buildDamageRerollHooks({
       targetCount: targets.length
     });
 
+    let complete = true;
     for (const target of targets) {
-      const share = Math.max(0, Math.floor(Number(target.share || 0)));
       const tokenDoc = await resolveDamageTokenDocument(target);
-      if (!tokenDoc) {
-        bmLog.warn("reroll:target unresolved", {
-          rollId: data.rollId,
-          target
-        });
-      }
-      const tokenIsLinked = tokenDoc ? Boolean(tokenDoc.actorLink) : toBooleanFlag(target.targetActorLink);
-      const targetActor = tokenIsLinked
-        ? (tokenDoc?.actor || (target.actorId ? currentGame.actors?.get(target.actorId) : null))
-        : null;
-      const rawHpBefore = target?.hpBefore;
-      let hpBefore = (rawHpBefore == null || rawHpBefore === "")
-        ? Number.NaN
-        : Number(rawHpBefore);
-      if (!Number.isFinite(hpBefore)) {
-        const referenceShare = Math.max(0, Math.floor(Number(target.baseShare ?? target.share ?? 0)));
-        if (targetActor) {
-          const currentHp = Number(targetActor.system?.resources?.pv?.current);
-          if (Number.isFinite(currentHp)) {
-            const paInitial = getProtectionPA(targetActor);
-            const paEffective = Math.max(0, paInitial - penetration);
-            const estimatedFinalDamage = Math.max(0, referenceShare - paEffective);
-            hpBefore = currentHp + estimatedFinalDamage;
-          }
-        } else if (tokenDoc) {
-          const currentHp = Number(getTokenCurrentPv(tokenDoc));
-          if (Number.isFinite(currentHp)) {
-            const paInitial = getProtectionPA(tokenDoc.actor || null);
-            const paEffective = Math.max(0, paInitial - penetration);
-            const estimatedFinalDamage = Math.max(0, referenceShare - paEffective);
-            hpBefore = currentHp + estimatedFinalDamage;
-          }
-        }
-      }
-      if (Number.isFinite(hpBefore)) {
-        if (tokenIsLinked && targetActor) {
-          await targetActor.update(
-            { "system.resources.pv.current": hpBefore },
-            { bloodmanAllowVitalResourceUpdate: true }
-          );
-        } else if (tokenDoc) {
-          await tokenDoc.update({ "delta.system.resources.pv.current": hpBefore });
-        }
-        if (tokenDoc) {
-          const actorType = getTokenActorType(tokenDoc);
-          if (actorType) await syncZeroPvStatusForToken(tokenDoc, actorType, hpBefore);
-        }
-      }
-      const restoredPv = tokenIsLinked && targetActor
-        ? Number(targetActor.system?.resources?.pv?.current)
-        : Number(getTokenCurrentPv(tokenDoc));
-      const okRestored = Number.isFinite(hpBefore)
-        ? validateNumericEquality(restoredPv, hpBefore)
-        : false;
-
-      const targetName = resolveCombatTargetName(
-        target.targetName || tokenDoc?.name,
-        targetActor?.name,
-        "Cible"
-      );
-      let result = null;
-      if (!share && Number.isFinite(hpBefore)) {
-        result = {
-          hpBefore,
-          hpAfter: hpBefore,
-          finalDamage: 0,
-          penetration,
-          paInitial: 0,
-          paEffective: 0,
-          pa: 0
-        };
-      } else if (tokenIsLinked && targetActor) {
-        result = await applyDamageToActor(targetActor, share, {
-          targetName,
-          penetration,
-          speakerAlias: attackerName || targetName,
-          attackerName,
-          formula,
-          rollResults,
-          bonusBrut,
-          rolledTotalDamage,
-          assignedDamage: share,
-          sourceName
-        });
-      } else if (tokenDoc && Number.isFinite(hpBefore)) {
-        const paInitial = getProtectionPA(tokenDoc.actor || null);
-        const paEffective = Math.max(0, paInitial - penetration);
-        const finalDamage = Math.max(0, share - paEffective);
-        const nextValue = Math.max(0, hpBefore - finalDamage);
-        await tokenDoc.update({ "delta.system.resources.pv.current": nextValue });
-        result = {
-          hpBefore,
-          hpAfter: nextValue,
-          finalDamage,
-          penetration,
-          paInitial,
-          paEffective,
-          pa: paEffective
-        };
-        await postDamageTakenChatMessage({
-          name: targetName,
-          amount: result.finalDamage,
-          pa: result.paEffective,
-          speakerAlias: attackerName || targetName,
-          attackerName,
-          formula,
-          rollResults,
-          bonusBrut,
-          penetration: result.penetration,
-          rolledTotalDamage,
-          assignedDamage: share,
-          paInitial: result.paInitial,
-          paEffective: result.paEffective,
-          finalDamage: result.finalDamage,
-          hpBefore: result.hpBefore,
-          hpAfter: result.hpAfter,
-          sourceName
-        });
-      }
-      const expectedHpAfter = result
-        ? Math.max(0, Number(hpBefore) - Math.max(0, Number(result.finalDamage || 0)))
-        : Number.NaN;
-      const okReapplied = result
-        ? validateNumericEquality(result.hpAfter, expectedHpAfter)
-        : false;
-      logDamageRerollValidation("gm-socket-target", {
-        rollId: data.rollId,
-        itemId: data.itemId,
-        itemType,
-        targetName,
-        share,
-        hpBefore,
-        restoredPv,
-        okRestored,
-        hpAfter: result?.hpAfter,
-        expectedHpAfter,
-        finalDamage: result?.finalDamage,
-        okReapplied
+      const linked = tokenDoc ? Boolean(tokenDoc.actorLink) : toBooleanFlag(target.targetActorLink);
+      const actor = tokenDoc?.actor || currentGame.actors?.get(target.actorId) || null;
+      const document = linked ? actor : tokenDoc;
+      const result = await applyDamageReroll({
+        document, data, target,
+        currentHp: () => linked ? actor?.system?.resources?.pv?.current : getTokenCurrentPv(tokenDoc),
+        maxHp: () => actor?.system?.resources?.pv?.max,
+        hpPath: linked ? "system.resources.pv.current" : "delta.system.resources.pv.current",
+        paInitial: getProtectionPA(actor), penetration, share: target.share
       });
-
-      if (result) {
+      if (!result) {
+        complete = false;
+        bmLog.warn("reroll:missing or stale confirmed application", { rollId: data.rollId, target });
+        continue;
+      }
+      if (!result.duplicate) {
+        const targetName = resolveCombatTargetName(target.targetName || tokenDoc?.name, actor?.name, "Cible");
+        await postDamageTakenChatMessage({
+          name: targetName, amount: result.finalDamage, pa: result.paEffective,
+          speakerAlias: attackerName || targetName, attackerName, formula, rollResults, bonusBrut,
+          penetration, rolledTotalDamage, assignedDamage: target.share,
+          paInitial: result.paInitial, paEffective: result.paEffective,
+          finalDamage: result.finalDamage, hpBefore: result.hpBefore, hpAfter: result.hpAfter, sourceName
+        });
         if (tokenDoc) {
           const actorType = getTokenActorType(tokenDoc);
-          if (actorType && Number.isFinite(result.hpAfter)) {
-            await syncZeroPvStatusForToken(tokenDoc, actorType, result.hpAfter);
-          }
+          if (actorType) await syncZeroPvStatusForToken(tokenDoc, actorType, result.hpAfter);
         }
-        emitDamageAppliedMessage({ ...data, ...target }, result, tokenDoc, share);
+        logDamageRerollValidation("gm-socket-target", {
+          rollId: data.rollId, itemId: data.itemId, itemType,
+          previousFinalDamage: result.previousFinalDamage, finalDamage: result.finalDamage,
+          damageDelta: result.damageDelta, hpBefore: result.hpBefore, hpAfter: result.hpAfter
+        });
       }
+      emitDamageAppliedMessage({ ...data, ...target }, result, tokenDoc, result.share);
     }
+    if (complete && requestId) rememberRerollRequest?.(requestId);
   }
 
   return {

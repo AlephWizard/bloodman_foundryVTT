@@ -1,12 +1,20 @@
 import { bmLog } from "../core/logger.mjs";
+import { withDamageDocumentLock } from "./damage-reroll-application.mjs";
 import {
   PLAYER_ZERO_PV_STATUS_CANDIDATES,
+  ZERO_PV_AUTOMATIC_STATUS_FLAG,
   actorHasStatusInFamily,
   buildStatusFamilyIds,
+  getActiveEffectStatusIds,
+  getActorStatusEffectDocumentsByFamily,
   getBleedingStatusEffect,
   getDeadStatusEffect,
   getNpcDeadStatusFamilyIds,
+  getStatusEffectSyncLockKey,
+  getTokenStatusesList,
+  isLiveActorEffectDocument,
   removeTokenStatusOverrides,
+  runStatusEffectSyncLocked,
   setTokenStatusEffect,
   tokenHasStatusInFamily
 } from "./status-effect-sync.mjs";
@@ -93,8 +101,32 @@ export function createZeroPvStatusController({
   async function syncZeroPvStatusForToken(tokenDoc, actorType, pvCurrent) {
     if (!tokenDoc) return;
     if (actorType !== "personnage" && actorType !== "personnage-non-joueur") return;
+    const actor = tokenDoc.actor;
+    const key = getStatusEffectSyncLockKey(tokenDoc, actor, ["bloodman-zero-pv-state"]);
+    return runStatusEffectSyncLocked(key, async () => {
+      // Hooks may reach this queue after a later HP update. Re-read the document,
+      // and reconcile again if HP changed while an effect was being created.
+      let current = getTokenCurrentPv(tokenDoc);
+      if (!Number.isFinite(current)) current = Number(pvCurrent);
+      if (!Number.isFinite(current)) return;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await syncZeroPvStatusForTokenUnlocked(tokenDoc, actorType, current);
+        const latest = getTokenCurrentPv(tokenDoc);
+        if (!Number.isFinite(latest) || (latest <= 0) === (current <= 0)) return;
+        current = latest;
+      }
+    });
+  }
 
+  async function syncZeroPvStatusForTokenUnlocked(tokenDoc, actorType, pvCurrent) {
     const isZeroOrLess = Number(pvCurrent) <= 0;
+    const automaticOptions = {
+      automaticZeroPv: true,
+      isCurrent: () => {
+        const current = getTokenCurrentPv(tokenDoc);
+        return !Number.isFinite(current) || (current <= 0) === isZeroOrLess;
+      }
+    };
     await syncZeroPvBodyStateForToken(tokenDoc, actorType, isZeroOrLess);
     const bleeding = getBleedingStatusEffect();
     const dead = getDeadStatusEffect();
@@ -108,20 +140,20 @@ export function createZeroPvStatusController({
 
     if (actorType === "personnage") {
       if (bleeding) {
-        const okBleed = await setTokenStatusEffect(tokenDoc, bleeding, isZeroOrLess, bleedingFamily);
+        const okBleed = await setTokenStatusEffect(tokenDoc, bleeding, isZeroOrLess, bleedingFamily, automaticOptions);
         if (!okBleed) logger.warn("[bloodman] status:bleeding sync failed", { tokenId: tokenDoc.id, pvCurrent, actorType });
       }
       if (dead) {
-        const okDeadClear = await setTokenStatusEffect(tokenDoc, dead, false, deadFamily);
+        const okDeadClear = await setTokenStatusEffect(tokenDoc, dead, false, deadFamily, automaticOptions);
         if (!okDeadClear) logger.warn("[bloodman] status:dead clear failed", { tokenId: tokenDoc.id, pvCurrent, actorType });
       }
     } else {
       if (dead) {
-        const okDead = await setTokenStatusEffect(tokenDoc, dead, isZeroOrLess, deadFamily);
+        const okDead = await setTokenStatusEffect(tokenDoc, dead, isZeroOrLess, deadFamily, automaticOptions);
         if (!okDead) logger.warn("[bloodman] status:dead sync failed", { tokenId: tokenDoc.id, pvCurrent, actorType });
       }
       if (bleeding) {
-        const okBleedClear = await setTokenStatusEffect(tokenDoc, bleeding, false, bleedingFamily);
+        const okBleedClear = await setTokenStatusEffect(tokenDoc, bleeding, false, bleedingFamily, automaticOptions);
         if (!okBleedClear) logger.warn("[bloodman] status:bleeding clear failed", { tokenId: tokenDoc.id, pvCurrent, actorType });
       }
     }
@@ -139,18 +171,20 @@ export function createZeroPvStatusController({
 
     const deadFamily = getNpcDeadStatusFamilyIds();
     if (!deadFamily.length || !tokenHasStatusInFamily(tokenDoc, deadFamily)) return false;
-    const pvCurrent = getTokenCurrentPv(tokenDoc);
-    if (!Number.isFinite(pvCurrent) || pvCurrent <= 0) return false;
-
+    const game = getGame();
+    const actor = tokenDoc.actor || (tokenDoc.actorId ? game?.actors?.get?.(tokenDoc.actorId) : null);
+    const document = tokenDoc.actorLink === true ? actor : tokenDoc;
+    if (!document?.update) return false;
+    let changed;
     try {
-      if (tokenDoc.actorLink === true) {
-        const game = getGame();
-        const actor = tokenDoc.actor || (tokenDoc.actorId ? game?.actors?.get?.(tokenDoc.actorId) : null);
-        if (!actor?.update) return false;
-        await actor.update({ "system.resources.pv.current": 0 });
-      } else {
-        await tokenDoc.update({ "delta.system.resources.pv.current": 0 });
-      }
+      changed = await withDamageDocumentLock(document, async () => {
+        if (!hasManualDeadStatus(tokenDoc, actor, deadFamily)) return false;
+        const pvCurrent = getTokenCurrentPv(tokenDoc);
+        if (!Number.isFinite(pvCurrent) || pvCurrent <= 0) return false;
+        const path = tokenDoc.actorLink === true ? "system.resources.pv.current" : "delta.system.resources.pv.current";
+        await document.update({ [path]: 0 }, { bloodmanAllowVitalResourceUpdate: true });
+        return true;
+      });
     } catch (error) {
       logger.warn("[bloodman] npc dead status HP sync failed", {
         tokenId: tokenDoc.id,
@@ -159,7 +193,7 @@ export function createZeroPvStatusController({
       });
       return false;
     }
-
+    if (!changed) return false;
     await syncZeroPvStatusForToken(tokenDoc, resolvedActorType, 0);
     return true;
   }
@@ -171,6 +205,10 @@ export function createZeroPvStatusController({
       ? effectDoc.parent
       : null;
     if (!actor || actor.type !== "personnage-non-joueur") return false;
+    const deadFamily = getNpcDeadStatusFamilyIds();
+    if (!getActiveEffectStatusIds(effectDoc).some(id => deadFamily.includes(id))) return false;
+    if (effectDoc.flags?.bloodman?.[ZERO_PV_AUTOMATIC_STATUS_FLAG] === true) return false;
+    if (!isLiveActorEffectDocument(effectDoc)) return false;
 
     if (actor.isToken) {
       const tokenDoc = actor.token || actor.parent || null;
@@ -178,13 +216,24 @@ export function createZeroPvStatusController({
       return syncNpcDeadStatusToZeroPvForToken(tokenDoc, actor.type);
     }
 
-    const deadFamily = getNpcDeadStatusFamilyIds();
     if (!deadFamily.length || !actorHasStatusInFamily(actor, deadFamily)) return false;
-    const pvCurrent = Number(actor.system?.resources?.pv?.current);
-    if (!Number.isFinite(pvCurrent) || pvCurrent <= 0) return false;
-    await actor.update({ "system.resources.pv.current": 0 });
+    const changed = await withDamageDocumentLock(actor, async () => {
+      if (!isLiveActorEffectDocument(effectDoc)) return false;
+      const pvCurrent = Number(actor.system?.resources?.pv?.current);
+      if (!Number.isFinite(pvCurrent) || pvCurrent <= 0) return false;
+      await actor.update({ "system.resources.pv.current": 0 }, { bloodmanAllowVitalResourceUpdate: true });
+      return true;
+    });
+    if (!changed) return false;
     await syncZeroPvStatusForActor(actor);
     return true;
+  }
+
+  function hasManualDeadStatus(tokenDoc, actor, deadFamily) {
+    const effects = getActorStatusEffectDocumentsByFamily(actor, deadFamily);
+    if (effects.some(effect => effect.flags?.bloodman?.[ZERO_PV_AUTOMATIC_STATUS_FLAG] !== true)) return true;
+    const automatic = tokenDoc.flags?.bloodman?.zeroPvAutomaticStatuses || [];
+    return getTokenStatusesList(tokenDoc).some(id => deadFamily.includes(id) && !automatic.includes(id));
   }
 
   async function syncZeroPvStatusForActor(actor) {
@@ -198,7 +247,7 @@ export function createZeroPvStatusController({
     }
   }
 
-  async function syncInjuredStateStatusForActor(actor, active) {
+  async function syncInjuredStateStatusForActor(actor, active, { automaticZeroPv = false } = {}) {
     const actorType = actor?.type || "";
     if (actorType !== "personnage" && actorType !== "personnage-non-joueur") return false;
     const bleeding = getBleedingStatusEffect();
@@ -217,10 +266,14 @@ export function createZeroPvStatusController({
     const targetDocs = tokenDocs.length ? tokenDocs : [{ actor, actorLink: true, id: actor.id }];
 
     for (const tokenDoc of targetDocs) {
-      const okPrimary = await setTokenStatusEffect(tokenDoc, primaryEffect, Boolean(active), primaryFamily);
+      const pvCurrent = getTokenCurrentPv(tokenDoc);
+      const desired = automaticZeroPv && Number.isFinite(pvCurrent) ? pvCurrent <= 0 : Boolean(active);
+      const options = { automaticZeroPv,
+        isCurrent: automaticZeroPv ? () => (getTokenCurrentPv(tokenDoc) <= 0) === desired : undefined };
+      const okPrimary = await setTokenStatusEffect(tokenDoc, primaryEffect, desired, primaryFamily, options);
       changed = changed || okPrimary;
       if (secondaryEffect) {
-        const okSecondary = await setTokenStatusEffect(tokenDoc, secondaryEffect, false, secondaryFamily);
+        const okSecondary = await setTokenStatusEffect(tokenDoc, secondaryEffect, false, secondaryFamily, options);
         changed = changed || okSecondary;
       }
       if (typeof tokenDoc?.object?.drawEffects === "function") {
@@ -251,7 +304,9 @@ export function createZeroPvStatusController({
     if (!actor) return;
     const resolvedActorType = String(actorType || actor.type || "").trim();
     if (resolvedActorType !== "personnage" && resolvedActorType !== "personnage-non-joueur") return;
-    await setActorStatePresetActive(actor, playerZeroPvStatePresetId, isZeroOrLess);
+    const current = Number(actor.system?.resources?.pv?.current);
+    const active = Number.isFinite(current) ? current <= 0 : isZeroOrLess;
+    await setActorStatePresetActive(actor, playerZeroPvStatePresetId, active, { bloodmanAutomaticZeroPv: true });
   }
 
   return {
