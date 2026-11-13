@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createDropEvaluationRules } from "../../src/rules/drop-evaluation.mjs";
+import { getCarriedItemInventorySlots } from "../../src/rules/carried-item-slots.mjs";
 
 function createResolver(table) {
   return async entry => {
@@ -11,6 +12,8 @@ function createResolver(table) {
 
 async function run() {
   const droppedTable = {
+    zero: { id: "zero", type: "objet", actor: null, system: { inventorySlots: 0 } },
+    zeroTransfer: { id: "zeroTransfer", type: "objet", actor: { id: "source-1" }, system: { inventorySlots: 0 } },
     a: { id: "a", type: "arme", actor: { id: "source-1" }, system: { price: "10", inventorySlots: 3 } },
     b: { id: "b", type: "objet", actor: null, permission: 2, system: { price: "5" } },
     c: { id: "c", type: "ration", actor: { id: "target" }, system: { price: "1" } },
@@ -88,7 +91,7 @@ async function run() {
     },
     carriedItemTypes: new Set(["arme", "objet", "ration", "soin", "protection"]),
     shouldCountCarriedItem: item => item?.id !== "b",
-    getCarriedItemSlots: item => Number(item?.system?.inventorySlots || 1)
+    getCarriedItemSlots: getCarriedItemInventorySlots
   });
 
   const transfers = await rules.resolveActorTransferEntries({
@@ -187,6 +190,14 @@ async function run() {
     targetActorId: "target"
   });
   assert.equal(incomingCarried, 5);
+  assert.equal(await rules.computeIncomingCarriedItemCount({
+    entries: [{ id: "zero" }, { id: "zeroTransfer" }],
+    targetActorId: "target"
+  }), 0);
+  assert.equal(await rules.computeIncomingCarriedItemCount({
+    entries: [{ id: "zero" }, { id: "a" }],
+    targetActorId: "target"
+  }), 3);
 
   assert.equal(rules.resolveDroppedItemSourceActor(droppedTable.f).id, "source-parent");
 }

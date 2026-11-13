@@ -1,12 +1,12 @@
 export function normalizeCarriedItemInventorySlots(value, fallback = 1) {
   const numericValue = Number(value);
-  if (Number.isFinite(numericValue) && numericValue >= 1) {
-    return Math.max(1, Math.floor(numericValue));
+  if (value != null && String(value).trim() !== "" && Number.isFinite(numericValue) && numericValue >= 0) {
+    return Math.floor(numericValue);
   }
 
   const numericFallback = Number(fallback);
-  if (Number.isFinite(numericFallback) && numericFallback >= 1) {
-    return Math.max(1, Math.floor(numericFallback));
+  if (Number.isFinite(numericFallback) && numericFallback >= 0) {
+    return Math.floor(numericFallback);
   }
 
   return 1;

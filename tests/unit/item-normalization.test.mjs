@@ -57,7 +57,6 @@ function buildRules(errors = []) {
     normalizeNonNegativeInteger,
     toCheckboxBoolean,
     toBooleanFlag: toCheckboxBoolean,
-    normalizeCarriedItemInventorySlots: (value, fallback = 1) => Math.max(1, normalizeNonNegativeInteger(value, fallback)),
     hasUpdatePath,
     getUpdatedPathValue,
     setProperty,
@@ -105,6 +104,26 @@ function run() {
   );
   assert.equal(inventoryResult.changed, true);
   assert.equal(getProperty(inventoryUpdate, "system.inventorySlots"), 4);
+
+  for (const zeroUpdate of [
+    { system: { inventorySlots: 0 } },
+    { "system.inventorySlots": "0" }
+  ]) {
+    const result = rules.normalizeItemInventorySlotsUpdate(
+      { system: { inventorySlots: 1 } },
+      zeroUpdate
+    );
+    assert.equal(result.inventorySlots, 0);
+    assert.equal(Number(getUpdatedPathValue(zeroUpdate, "system.inventorySlots")), 0);
+  }
+
+  const zeroCreate = {};
+  rules.normalizeItemInventorySlotsUpdate(
+    { system: { inventorySlots: 0 } },
+    zeroCreate,
+    { includeSourceWhenMissing: true }
+  );
+  assert.equal(getProperty(zeroCreate, "system.inventorySlots"), 0);
 
   const formulaUpdate = { system: { damageDie: " d6 + 1 " } };
   const formulaResult = rules.normalizeItemRollFormulaFields(

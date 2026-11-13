@@ -1,3 +1,5 @@
+import { normalizeCarriedItemInventorySlots } from "./carried-item-slots.mjs";
+
 export function createDropEvaluationRules({
   fromDropData,
   roundCurrencyValue,
@@ -161,7 +163,7 @@ export function createDropEvaluationRules({
       if (!shouldCountCarried(droppedItem)) continue;
       const sourceActor = resolveDroppedItemSourceActor(droppedItem);
       if (sourceActor?.id === targetActorId) continue;
-      incomingCarriedItemCount += Math.max(1, Math.floor(Number(resolveCarriedItemSlots(droppedItem)) || 1));
+      incomingCarriedItemCount += normalizeCarriedItemInventorySlots(resolveCarriedItemSlots(droppedItem));
     }
     return incomingCarriedItemCount;
   }

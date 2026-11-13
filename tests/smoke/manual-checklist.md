@@ -52,6 +52,8 @@ Objectif: valider rapidement le systeme Bloodman dans Foundry VTT v14 apres une 
 
 - [ ] Ajouter une arme, un objet, une aptitude et un pouvoir sur la fiche joueur.
 - [ ] Verifier que chaque item apparait dans la bonne section.
+- [ ] Verifier que le champ POIDS accepte 0 et conserve cette valeur apres reouverture de l'item.
+- [ ] Ajouter et transferer un objet de poids 0 sur PJ et PNJ : le portage reste inchange, meme a la limite maximale.
 - [ ] Modifier la limite maximale d'objets transportables cote GM sur PJ et PNJ.
 - [ ] Verifier que le compteur affiche bien objets portes / limite maximale.
 - [ ] Verifier qu'un joueur non-GM voit la limite sans pouvoir la modifier.

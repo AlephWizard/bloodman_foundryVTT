@@ -1,3 +1,5 @@
+import { normalizeCarriedItemInventorySlots as defaultNormalizeCarriedItemInventorySlots } from "./carried-item-slots.mjs";
+
 const DEFAULT_ITEM_ROLL_FORMULA_FIELDS = Object.freeze({
   arme: ["damageDie", "healDie"],
   aptitude: ["damageDie", "healDie"],
@@ -38,7 +40,7 @@ export function createItemNormalizationRules({
   normalizeNonNegativeInteger = defaultNormalizeNonNegativeInteger,
   toCheckboxBoolean = defaultBooleanFlag,
   toBooleanFlag = toCheckboxBoolean,
-  normalizeCarriedItemInventorySlots = (value, fallback = 1) => Math.max(1, normalizeNonNegativeInteger(value, fallback)),
+  normalizeCarriedItemInventorySlots = defaultNormalizeCarriedItemInventorySlots,
   hasUpdatePath = (updateData, path) => Object.prototype.hasOwnProperty.call(updateData || {}, path),
   getUpdatedPathValue = defaultGetUpdatedPathValue,
   setProperty = (object, path, value) => {
