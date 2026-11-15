@@ -168,7 +168,7 @@ async function run() {
     uuid: "Actor.actor-a.Item.b"
   }), {
     actorId: "actor-a",
-    actorUuid: "",
+    actorUuid: "Actor.actor-a",
     itemId: "b",
     itemType: "objet"
   });
@@ -179,6 +179,12 @@ async function run() {
     id: "a"
   }), null);
   assert.equal(controller.isFoundryItemDocumentDragData({ type: "Item", uuid: "Item.a" }), true);
+
+  const syntheticSheet = { ...sheet, actor: { ...sheet.actor, id: "model", uuid: "Scene.scene.Token.one.Actor.model" } };
+  const otherTokenPayload = { actorId: "model", actorUuid: "Scene.scene.Token.two.Actor.model", itemId: "a", itemType: "objet" };
+  assert.equal(controller.isItemReorderPayloadForCurrentActor(syntheticSheet, otherTokenPayload), false,
+    "An inherited item id on another token is a transfer, not a reorder");
+  assert.equal(controller.isItemReorderPayloadForCurrentActor(syntheticSheet, { ...otherTokenPayload, actorUuid: syntheticSheet.actor.uuid }), true);
 
   const transferData = new Map();
   const dataTransfer = {

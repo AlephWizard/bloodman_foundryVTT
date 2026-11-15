@@ -49,6 +49,20 @@ async function run() {
     await handlers.handleDeleteItemRequest({ actorId: "own", itemId: "own-item" }, { senderId: "player", requester: gm });
     assert.deepEqual(calls, []);
 
+    for (const user of [player, trusted]) {
+      const actorId = user === player ? "own" : "other";
+      for (const updateData of [
+        { "system.equipment.carriedItemsMax": 999 },
+        { system: { equipment: { carriedItemsMax: 999 } } },
+        { "system.equipment.-=carriedItemsMax": null },
+        { "system.equipment": null },
+        { "system.-=equipment": null }
+      ]) {
+        await handlers.handleActorSheetUpdateRequest({ actorId, updateData }, context(user));
+      }
+    }
+    assert.deepEqual(calls, [], "Only a GM may relay a change to the carrying limit, including nested and deletion forms");
+
     await handlers.handleDeleteItemRequest({ actorId: "own", itemId: "own-item" }, context(player));
     assert.deepEqual(calls.pop(), { deletedFrom: "own", ids: ["own-item"] });
     await handlers.handleVitalResourceUpdateRequest({ actorId: "other", path: "system.resources.pv.current", value: 80 }, context(trusted));

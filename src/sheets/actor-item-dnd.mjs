@@ -1,3 +1,4 @@
+import { isSameActor } from "../rules/actor-identity.mjs";
 function isHTMLElementLike(value, HTMLElementClass) {
   if (!value) return false;
   if (typeof HTMLElementClass === "function" && value instanceof HTMLElementClass) return true;
@@ -227,7 +228,7 @@ export function createActorItemDndController({
     if (!itemType) return null;
     return normalizeItemReorderPayload(sheet, {
       actorId,
-      actorUuid: String(rawData.actorUuid || "").trim(),
+      actorUuid: String(rawData.actorUuid || rawUuid.match(/^(.+)\.Item\.[^.]+$/)?.[1] || "").trim(),
       itemId,
       itemType
     });
@@ -245,6 +246,8 @@ export function createActorItemDndController({
   function isItemReorderPayloadForCurrentActor(sheet, payloadLike) {
     const payload = payloadLike && typeof payloadLike === "object" ? payloadLike : null;
     if (!payload || !sheet.actor) return false;
+    // Explicit UUIDs take precedence over both model ids and inherited item ids.
+    if (payload.actorUuid) return isSameActor(sheet.actor, { id: payload.actorId, uuid: payload.actorUuid });
     const actorId = String(sheet.actor?.id || "").trim();
     const payloadActorId = String(payload.actorId || "").trim();
     const payloadItemId = String(payload.itemId || "").trim();

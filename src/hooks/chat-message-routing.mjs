@@ -1,4 +1,5 @@
 import { authorizeSystemRequest } from "./request-security.mjs";
+import { applyChaosDelta } from "../rules/chaos-updates.mjs";
 
 function defaultGetProperty(object, path) {
   if (!object || !path) return undefined;
@@ -119,7 +120,7 @@ export function buildChatMessageRoutingHooks({
       if (Number.isFinite(delta) && delta !== 0) {
         if (!requestId || !wasChaosProcessed(requestId)) {
           if (requestId) rememberChaos(requestId);
-          await applyChaosValue(readChaosValue() + delta);
+          await applyChaosDelta({ getValue: readChaosValue, setValue: applyChaosValue }, delta);
         }
       }
       scheduleDeletion(message, 250);

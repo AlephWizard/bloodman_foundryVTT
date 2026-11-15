@@ -1,4 +1,5 @@
 import { getActorItemById } from "./item-links.mjs";
+import { isSameActor } from "./actor-identity.mjs";
 
 export function createActorItemTransferRules({
   translate,
@@ -142,70 +143,84 @@ export function createActorItemTransferRules({
     parentLink.parentItemId = "";
     parentLink.equiperAvec = [];
 
-    const createdParentDocs = await targetActor.createEmbeddedDocuments("Item", [sourceParentData], itemCreateOptions);
-    const createdParent = createdParentDocs?.[0] || null;
-    if (!createdParent) return null;
-
-    const createdItems = [createdParent];
-    const createdItemIds = [String(createdParent?.id || "").trim()].filter(Boolean);
-    let createdChildIds = [];
-
-    if (linkedChildren.length) {
-      const childPayloads = linkedChildren
-        .map(child => sanitizeItemCreateData(
-          typeof child?.toObject === "function"
-            ? child.toObject()
-            : child
-        ))
-        .map(payload => {
-          const link = ensureLinkStructure(payload);
-          link.parentItemId = String(createdParent.id || "").trim();
-          link.equiperAvecEnabled = false;
-          link.equiperAvec = [];
-          return payload;
-        });
-
-      if (childPayloads.length) {
-        const createdChildDocs = await targetActor.createEmbeddedDocuments("Item", childPayloads, itemCreateOptions);
-        const normalizedChildren = Array.isArray(createdChildDocs) ? createdChildDocs : [];
-        createdItems.push(...normalizedChildren);
-        createdChildIds = normalizedChildren
-          .map(child => String(child?.id || "").trim())
-          .filter(Boolean);
-        createdItemIds.push(...createdChildIds);
-      }
-    }
-
-    const shouldEnableEquiperAvec = sourceParentLink.equiperAvecEnabled || createdChildIds.length > 0;
-    const parentUpdateData = {
-      "system.link.equiperAvecEnabled": shouldEnableEquiperAvec,
-      "system.link.equiperAvec": createdChildIds
-    };
-    if (typeof createdParent?.update === "function") {
-      await createdParent.update(parentUpdateData);
-    } else if (typeof targetActor?.updateEmbeddedDocuments === "function") {
-      await targetActor.updateEmbeddedDocuments("Item", [{ _id: String(createdParent.id || ""), ...parentUpdateData }]);
-    }
-
+    const createdItems = [];
+    const createdItemIds = [];
+    let createdParent = null;
     try {
+      const createdParentDocs = await targetActor.createEmbeddedDocuments("Item", [sourceParentData], itemCreateOptions);
+      createdParent = createdParentDocs?.[0] || null;
+      if (!createdParent) return null;
+
+      createdItems.push(createdParent);
+      createdItemIds.push(String(createdParent.id));
+      let createdChildIds = [];
+
+      if (linkedChildren.length) {
+        const childPayloads = linkedChildren
+          .map(child => sanitizeItemCreateData(
+            typeof child?.toObject === "function"
+              ? child.toObject()
+              : child
+          ))
+          .map(payload => {
+            const link = ensureLinkStructure(payload);
+            link.parentItemId = String(createdParent.id || "").trim();
+            link.equiperAvecEnabled = false;
+            link.equiperAvec = [];
+            return payload;
+          });
+
+        if (childPayloads.length) {
+          const createdChildDocs = await targetActor.createEmbeddedDocuments("Item", childPayloads, itemCreateOptions);
+          const normalizedChildren = Array.isArray(createdChildDocs) ? createdChildDocs : [];
+          createdItems.push(...normalizedChildren);
+          createdChildIds = normalizedChildren
+            .map(child => String(child?.id || "").trim())
+            .filter(Boolean);
+          createdItemIds.push(...createdChildIds);
+          if (normalizedChildren.length !== childPayloads.length) {
+            throw new Error("Incomplete linked-item transfer: an item was not created.");
+          }
+        }
+      }
+
+      const shouldEnableEquiperAvec = sourceParentLink.equiperAvecEnabled || createdChildIds.length > 0;
+      const parentUpdateData = {
+        "system.link.equiperAvecEnabled": shouldEnableEquiperAvec,
+        "system.link.equiperAvec": createdChildIds
+      };
+      if (typeof createdParent?.update === "function") {
+        await createdParent.update(parentUpdateData);
+      } else if (typeof targetActor?.updateEmbeddedDocuments === "function") {
+        await targetActor.updateEmbeddedDocuments("Item", [{ _id: String(createdParent.id || ""), ...parentUpdateData }]);
+      }
+
       await sourceActor.deleteEmbeddedDocuments("Item", sourceDeleteIds);
+      return createdItems;
     } catch (error) {
-      warnLog("[bloodman] actor transfer:delete source failed", {
+      warnLog("[bloodman] actor transfer failed", {
         sourceActorId: sourceActor?.id,
         targetActorId: targetActor?.id,
         itemId: droppedItem?.id,
         sourceDeleteIds,
         error
       });
-      try {
-        await targetActor.deleteEmbeddedDocuments("Item", createdItemIds);
-      } catch (_rollbackError) {
-        // Best-effort rollback to avoid accidental duplication when source deletion fails.
+      // Include children committed before a batch creation reported its failure.
+      for (const item of targetActor.items?.values?.() || targetActor.items || []) {
+        if (createdParent?.id && item?.system?.link?.parentItemId === createdParent.id) {
+          createdItemIds.push(String(item.id));
+        }
+      }
+      if (createdItemIds.length) {
+        try {
+          await targetActor.deleteEmbeddedDocuments("Item", [...new Set(createdItemIds)]);
+        } catch (rollbackError) {
+          warnLog("[bloodman] actor transfer rollback failed", { targetActorId: targetActor.id, createdItemIds, error: rollbackError });
+          notifyWarn("Transfert incomplet : le MJ doit verifier les objets de destination.");
+        }
       }
       return null;
     }
-
-    return createdItems;
   }
 
   async function applyActorToActorItemTransfer({
@@ -239,7 +254,7 @@ export function createActorItemTransferRules({
       const droppedItem = transfer?.droppedItem;
       const sourceActor = transfer?.sourceActor;
       if (!droppedItem || !sourceActor) continue;
-      if (sourceActor?.id === targetActor?.id) continue;
+      if (isSameActor(sourceActor, targetActor)) continue;
 
       const canManageSource = isGM
         || sourceActor?.isOwner

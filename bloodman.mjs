@@ -1,3 +1,5 @@
+import { applyChaosDelta } from "./src/rules/chaos-updates.mjs";
+import { isSameActor } from "./src/rules/actor-identity.mjs";
 import {
   applyDamageToActor,
   doCharacteristicRoll,
@@ -2543,6 +2545,7 @@ const damageRequestHooks = buildDamageRequestHooks({
   postDamageTakenChatMessage,
   emitDamageAppliedMessage,
   applyDamageToActor,
+  getProtectionPA,
   safeWarn,
   t,
   bmLog
@@ -5695,7 +5698,7 @@ class BloodmanActorSheet extends BaseActorSheet {
     const droppedItem = await this.resolveDroppedItemDocument(data);
     const sourceOriginalType = String(droppedItem?.type || "").trim().toLowerCase();
     const sourceActor = resolveDroppedItemSourceActorFromDrop(droppedItem);
-    if (sourceActor?.id === this.actor?.id) {
+    if (isSameActor(sourceActor, this.actor)) {
       const linked = await this.linkChildItemToParent(parentItem, droppedItem, {
         acceptedTypes,
         sourceOriginalType
@@ -7057,7 +7060,8 @@ class BloodmanActorSheet extends BaseActorSheet {
     const entries = this.getDropEntries(dropData);
     return resolveActorTransferEntriesFromDrop({
       entries,
-      targetActorId: String(this.actor?.id || "")
+      targetActorId: String(this.actor?.id || ""),
+      targetActorUuid: String(this.actor?.uuid || "")
     });
   }
 
@@ -7079,6 +7083,7 @@ class BloodmanActorSheet extends BaseActorSheet {
     return resolveDropPermissionStateFromEntries({
       entries,
       targetActorId: String(this.actor?.id || ""),
+      targetActorUuid: String(this.actor?.uuid || ""),
       currentUser: game.user,
       isGM: Boolean(game.user?.isGM),
       canDropMenuItems: canCurrentUserDropMenuItems(),
@@ -7094,7 +7099,8 @@ class BloodmanActorSheet extends BaseActorSheet {
     const entries = this.getDropEntries(dropData);
     return resolveDropPurchaseSummaryFromEntries({
       entries,
-      targetActorId: String(this.actor?.id || "")
+      targetActorId: String(this.actor?.id || ""),
+      targetActorUuid: String(this.actor?.uuid || "")
     });
   }
 
@@ -7110,7 +7116,8 @@ class BloodmanActorSheet extends BaseActorSheet {
     const entries = this.getDropEntries(dropData);
     const resolvedItems = await resolveDropPreviewItems({
       entries,
-      targetActorId: String(this.actor?.id || "")
+      targetActorId: String(this.actor?.id || ""),
+      targetActorUuid: String(this.actor?.uuid || "")
     });
     const targetName = String(this.actor?.name || "").trim() || t("BLOODMAN.Common.Name");
     return buildDropDecisionPreviewData({
@@ -7443,7 +7450,8 @@ class BloodmanActorSheet extends BaseActorSheet {
     const entries = this.getDropEntries(data);
     const incomingCarriedItemCount = await computeIncomingCarriedItemCount({
       entries,
-      targetActorId: String(this.actor?.id || "")
+      targetActorId: String(this.actor?.id || ""),
+      targetActorUuid: String(this.actor?.uuid || "")
     });
     if (incomingCarriedItemCount <= 0) return false;
 
@@ -7599,7 +7607,7 @@ class BloodmanActorSheet extends BaseActorSheet {
       return;
     }
 
-    await setChaosValue(plan.nextChaos);
+    await applyChaosDelta({ getValue: getChaosValue, setValue: setChaosValue }, -CHAOS_COST_NPC_REROLL);
     await doCharacteristicRoll(this.actor, key, { hidden: hiddenRoll, reroll: true });
     this.markCharacteristicReroll(key);
     this.render(false);
@@ -8023,7 +8031,7 @@ class BloodmanActorSheet extends BaseActorSheet {
         this.render(false);
         return;
       }
-      await setChaosValue(resourcePlan.nextChaos);
+      await applyChaosDelta({ getValue: getChaosValue, setValue: setChaosValue }, -CHAOS_COST_NPC_REROLL);
       const nextChaos = getChaosValue();
       const expectedChaos = resourcePlan.nextChaos;
       logDamageRerollValidation("resource-gm-chaos", {
@@ -9005,14 +9013,6 @@ class BloodmanItemSheet extends BaseItemSheet {
       // Fallback to the switch-only update when submit data extraction fails.
     }
     this._suppressItemSheetRenderUntil = Number(globalThis?.performance?.now?.() ?? Date.now()) + 400;
-
-    try {
-      if (typeof this.item?.updateSource === "function") {
-        this.item.updateSource(foundry.utils.expandObject(updateData));
-      }
-    } catch (_error) {
-      // Non-fatal optimistic local update.
-    }
 
     await this.item.update(updateData, { render: false });
     this.syncItemSheetSwitchDependentUi(fieldName, nextValue);

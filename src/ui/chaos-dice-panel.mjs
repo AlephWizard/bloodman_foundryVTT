@@ -1,3 +1,4 @@
+import { applyChaosDelta } from "../rules/chaos-updates.mjs";
 import {
   CHAOS_DICE_ICON_FALLBACK_SRC,
   CHAOS_DICE_ICON_SRC,
@@ -73,7 +74,7 @@ export function createChaosDicePanelController({
 
     const gameRef = getGame();
     if (gameRef?.user?.isGM) {
-      await setChaosValue(getChaosValue() + numeric);
+      await applyChaosDelta({ getValue: getChaosValue, setValue: setChaosValue }, numeric);
       return;
     }
 
@@ -307,11 +308,11 @@ export function createChaosDicePanelController({
     });
 
     minus?.addEventListener?.("click", async () => {
-      await setChaosValue(getChaosValue() - 1);
+      await requestChaosDelta(-1);
     });
 
     plus?.addEventListener?.("click", async () => {
-      await setChaosValue(getChaosValue() + 1);
+      await requestChaosDelta(1);
     });
 
     xp?.addEventListener?.("click", () => {

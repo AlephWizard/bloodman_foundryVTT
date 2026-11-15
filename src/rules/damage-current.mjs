@@ -9,12 +9,13 @@ export function buildDamageCurrentHelpers({
     };
 
   function resolveDamageCurrent(tokenDoc, tokenActor, fallbackCurrent) {
-    if (Number.isFinite(fallbackCurrent)) return fallbackCurrent;
     const tokenActorCurrent = Number(tokenActor?.system?.resources?.pv?.current);
     if (Number.isFinite(tokenActorCurrent)) return tokenActorCurrent;
     const tokenDeltaCurrent = Number(readProperty(tokenDoc, "delta.system.resources.pv.current"));
     if (Number.isFinite(tokenDeltaCurrent)) return tokenDeltaCurrent;
-    return Number(readProperty(tokenDoc, "actorData.system.resources.pv.current"));
+    const legacyCurrent = Number(readProperty(tokenDoc, "actorData.system.resources.pv.current"));
+    if (Number.isFinite(legacyCurrent)) return legacyCurrent;
+    return Number.isFinite(fallbackCurrent) ? fallbackCurrent : Number.NaN;
   }
 
   return {

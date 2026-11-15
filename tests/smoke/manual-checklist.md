@@ -54,6 +54,10 @@ Objectif: valider rapidement le systeme Bloodman dans Foundry VTT v14 apres une 
 - [ ] Verifier que chaque item apparait dans la bonne section.
 - [ ] Verifier que le champ POIDS accepte 0 et conserve cette valeur apres reouverture de l'item.
 - [ ] Ajouter et transferer un objet de poids 0 sur PJ et PNJ : le portage reste inchange, meme a la limite maximale.
+- [ ] Basculer un interrupteur d'item monde puis embarque ; verifier le changement sur un autre client et apres rechargement.
+- [ ] Transferer un objet entre deux tokens non lies provenant du meme modele PNJ, depuis la fiche et via le relais joueur.
+- [ ] Si la creation d'un enfant de transfert echoue, verifier que la source reste intacte et qu'aucune copie partielle ne reste a destination.
+- [ ] Verifier qu'un relais joueur ne peut pas modifier la limite de portage reservee au MJ.
 - [ ] Modifier la limite maximale d'objets transportables cote GM sur PJ et PNJ.
 - [ ] Verifier que le compteur affiche bien objets portes / limite maximale.
 - [ ] Verifier qu'un joueur non-GM voit la limite sans pouvoir la modifier.
@@ -86,6 +90,9 @@ Objectif: valider rapidement le systeme Bloodman dans Foundry VTT v14 apres une 
 
 ## Degats, Soins Et Dialogues
 
+- [ ] Envoyer deux attaques simultanees sur un PNJ non lie : les deux pertes de PV doivent s'additionner.
+- [ ] Relancer avec un resultat plus faible puis plus fort : chaque nouveau resultat remplace le precedent et preserve les autres attaques et soins.
+- [ ] Fermer la configuration des degats par croix et Echap : l'action s'annule completement et la fenetre d'observation disparait.
 - [ ] Selectionner une cible token et lancer un jet de degats avec une arme.
 - [ ] Lancer une attaque simple depuis l'equipement.
 - [ ] Verifier que la formule de l'attaque simple peut etre modifiee (`1d6`, `1d8`, etc.).
@@ -114,6 +121,7 @@ Objectif: valider rapidement le systeme Bloodman dans Foundry VTT v14 apres une 
 
 ## Combat, Tokens Et HUD
 
+- [ ] Lancer les initiatives en aveugle avec un combattant masque : aucun resume public ne doit reveler les jets ou ce combattant.
 - [ ] Ajouter PJ et PNJ au combat.
 - [ ] Lancer l'initiative.
 - [ ] Verifier que le nom des combatants est lisible et stable.
@@ -124,6 +132,7 @@ Objectif: valider rapidement le systeme Bloodman dans Foundry VTT v14 apres une 
 
 ## Panneau Du Chaos
 
+- [ ] Faire deux relances joueur simultanees : le Chaos augmente de deux, y compris avec le relais chat de secours.
 - [ ] Comme GM, verifier que le panneau `Bloodman` du chaos apparait.
 - [ ] Cliquer `+` et verifier que la valeur augmente.
 - [ ] Cliquer `-` et verifier que la valeur baisse sans passer sous `0`.

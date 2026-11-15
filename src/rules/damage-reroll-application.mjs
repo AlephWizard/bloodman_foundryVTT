@@ -33,25 +33,30 @@ function nonNegative(value) {
   return Number.isFinite(numeric) ? Math.max(0, numeric) : 0;
 }
 
-export async function rememberAppliedDamage(document, data, target, result, share) {
+export function buildAppliedDamageUpdate(data, target, result, share) {
   const key = rollKey(data, target);
-  if (!document?.update || !key || !Number.isFinite(Number(result?.finalDamage))) return;
+  if (!key || !Number.isFinite(Number(result?.finalDamage))) return {};
+  return {
+    [`${LEDGER_PATH}.${key}`]: {
+      revision: 0,
+      share: nonNegative(share),
+      finalDamage: nonNegative(result.finalDamage),
+      appliedDamage: result.hpBefore != null && result.hpAfter != null
+        && Number.isFinite(Number(result.hpBefore)) && Number.isFinite(Number(result.hpAfter))
+        ? Math.max(0, Number(result.hpBefore) - Number(result.hpAfter))
+        : nonNegative(result.finalDamage),
+      penetration: nonNegative(result.penetration),
+      requestId: String(data?.requestId || "")
+    }
+  };
+}
+
+export async function rememberAppliedDamage(document, data, target, result, share) {
+  const update = buildAppliedDamageUpdate(data, target, result, share);
+  if (!document?.update || !Object.keys(update).length) return;
   await withDamageDocumentLock(document, async () => {
-    const entries = ledger(document);
-    if (Object.hasOwn(entries, key)) return;
-    await document.update({
-      [`${LEDGER_PATH}.${key}`]: {
-        revision: 0,
-        share: nonNegative(share),
-        finalDamage: nonNegative(result.finalDamage),
-        appliedDamage: result.hpBefore != null && result.hpAfter != null
-          && Number.isFinite(Number(result.hpBefore)) && Number.isFinite(Number(result.hpAfter))
-          ? Math.max(0, Number(result.hpBefore) - Number(result.hpAfter))
-          : nonNegative(result.finalDamage),
-        penetration: nonNegative(result.penetration),
-        requestId: String(data?.requestId || "")
-      }
-    }, { render: false });
+    if (Object.hasOwn(ledger(document), rollKey(data, target))) return;
+    await document.update(update, { render: false });
   });
 }
 

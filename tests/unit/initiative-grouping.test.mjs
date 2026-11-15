@@ -76,6 +76,36 @@ async function run() {
   assert.equal(created[0].content.includes("Bravo"), true);
   assert.equal(created[0].content.includes("Alpha"), true);
   assert.deepEqual(deleted.sort(), ["m1", "m2"]);
+
+  const privateMessages = [
+    { ...m1, id: "blind", blind: true, whisper: ["gm"] },
+    { ...m2, id: "whisper", whisper: ["gm", "player"] }
+  ];
+  for (const message of privateMessages) hooks.queueInitiativeRollMessage(message);
+  await hooks.flushInitiativeGroupBuffer("c1:u1");
+  assert.equal(created.length, 1, "Private initiative rolls retain their original messages and recipients");
+  assert.equal(deleted.length, 2);
+
+  combat.combatants.get("cb2").hidden = true;
+  hooks.queueInitiativeRollMessage(m1);
+  hooks.queueInitiativeRollMessage(m2);
+  await hooks.flushInitiativeGroupBuffer("c1:u1");
+  assert.equal(created.length, 1, "A hidden combatant cannot enter a public summary");
+  assert.equal(deleted.length, 2, "Original rolls are preserved if fewer than two public visible rows remain");
+
+  combat.combatants.get("cb2").tokenId = "hidden-token";
+  hooks.queueInitiativeRollMessage(m1);
+  hooks.queueInitiativeRollMessage({ ...m2, speaker: { combat: "c1", token: "hidden-token", actor: "hidden-actor" } });
+  await hooks.flushInitiativeGroupBuffer("c1:u1");
+  assert.equal(created.length, 1, "Core v14 token/actor speakers also respect hidden combatants");
+
+  combat.combatants.get("cb2").hidden = false;
+  const failed = buildInitiativeGroupingHooks({ initiativeGroupBufferMs: 5, getGame: () => gameRef,
+    createChatMessage: async () => { throw new Error("write failed"); } });
+  failed.queueInitiativeRollMessage(m1);
+  failed.queueInitiativeRollMessage(m2);
+  await failed.flushInitiativeGroupBuffer("c1:u1");
+  assert.equal(deleted.length, 2, "Do not delete original rolls when their summary cannot be saved");
 }
 
 run()

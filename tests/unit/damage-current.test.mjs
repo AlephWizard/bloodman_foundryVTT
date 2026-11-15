@@ -12,6 +12,8 @@ async function run() {
     helpers.resolveDamageCurrent(null, null, 12),
     12
   );
+  assert.equal(helpers.resolveDamageCurrent(null, { system: { resources: { pv: { current: 95 } } } }, 100), 95,
+    "A stale client snapshot cannot override the GM's current HP");
 
   assert.equal(
     helpers.resolveDamageCurrent(

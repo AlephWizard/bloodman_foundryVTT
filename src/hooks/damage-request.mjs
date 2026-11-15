@@ -1,4 +1,4 @@
-import { rememberAppliedDamage } from "../rules/damage-reroll-application.mjs";
+import { buildAppliedDamageUpdate, rememberAppliedDamage, withDamageDocumentLock } from "../rules/damage-reroll-application.mjs";
 
 export function buildDamageRequestHooks({
   toFiniteNumber,
@@ -11,6 +11,7 @@ export function buildDamageRequestHooks({
   postDamageTakenChatMessage,
   emitDamageAppliedMessage,
   applyDamageToActor,
+  getProtectionPA = null,
   safeWarn,
   t,
   bmLog
@@ -28,7 +29,7 @@ export function buildDamageRequestHooks({
     const share = Number(data.damage);
     if (!Number.isFinite(share) || share <= 0) return;
     const penetration = Math.max(0, Math.floor(toFiniteNumber(data.penetration ?? data.penetration_plus, 0)));
-    const tokenIsLinked = data.targetActorLink === true || tokenDoc?.actorLink === true;
+    const tokenIsLinked = tokenDoc ? tokenDoc.actorLink === true : data.targetActorLink === true;
     const fallbackCurrent = Number(data.targetPvCurrent);
     const fallbackPA = Number(data.targetPA);
     const fallbackName = resolveCombatTargetName(
@@ -42,12 +43,12 @@ export function buildDamageRequestHooks({
     const rollResults = Array.isArray(data.rollResults) ? data.rollResults : [];
     const bonusBrut = Math.max(0, Math.floor(toFiniteNumber(data.bonus_brut ?? data.bonusBrut, 0)));
     const rolledTotalDamage = Number.isFinite(Number(data.totalDamage)) ? Number(data.totalDamage) : share;
-    const confirmDamage = async (result) => {
+    const confirmDamage = async (result, { remember = true } = {}) => {
       const actor = tokenActor || uuidActor || worldActor;
       const document = tokenDoc && !tokenIsLinked ? tokenDoc : actor;
       const target = { tokenUuid: tokenDoc?.uuid || data.tokenUuid || "",
         tokenId: tokenDoc?.id || data.tokenId || "", actorId: tokenDoc?.actorId || data.actorId || "" };
-      await rememberAppliedDamage(document, data, target, result, share);
+      if (remember) await rememberAppliedDamage(document, data, target, result, share);
       emitDamageAppliedMessage(data, result, tokenDoc, share);
     };
     const postDamageSummary = async (result, targetName, assignedDamage) => {
@@ -74,30 +75,38 @@ export function buildDamageRequestHooks({
     };
 
     if (tokenDoc && !tokenIsLinked) {
-      const current = resolveDamageCurrent(tokenDoc, tokenActor, fallbackCurrent);
-      if (!Number.isFinite(current)) return;
-      const paInitial = Number.isFinite(fallbackPA) ? fallbackPA : 0;
-      const paEffective = Math.max(0, paInitial - penetration);
-      const finalDamage = Math.max(0, share - paEffective);
-      const nextValue = Math.max(0, current - finalDamage);
-      bmLog.debug("damage:apply token-unlinked", { current, paInitial, paEffective, penetration, share, finalDamage, nextValue, tokenId: tokenDoc.id });
+      let result;
       try {
-        await tokenDoc.update({ "delta.system.resources.pv.current": nextValue });
+        result = await withDamageDocumentLock(tokenDoc, async () => {
+          // TokenDocument.actor can be replaced when its delta changes: read it inside the lock.
+          const currentActor = tokenDoc.actor || tokenActor;
+          const current = resolveDamageCurrent(tokenDoc, currentActor, fallbackCurrent);
+          if (!Number.isFinite(current)) return null;
+          const pa = currentActor && typeof getProtectionPA === "function"
+            ? Number(getProtectionPA(currentActor)) : fallbackPA;
+          const paInitial = Number.isFinite(pa) ? pa : 0;
+          const paEffective = Math.max(0, paInitial - penetration);
+          const finalDamage = Math.max(0, share - paEffective);
+          const hpAfter = Math.max(0, current - finalDamage);
+          const applied = { finalDamage, penetration, paInitial, paEffective, hpBefore: current, hpAfter };
+          const target = { tokenUuid: tokenDoc.uuid || data.tokenUuid || "",
+            tokenId: tokenDoc.id || data.tokenId || "", actorId: tokenDoc.actorId || data.actorId || "" };
+          // Save HP and the contribution replaced by a future reroll together.
+          await tokenDoc.update({
+            "delta.system.resources.pv.current": hpAfter,
+            ...buildAppliedDamageUpdate(data, target, applied, share)
+          }, { bloodmanAllowVitalResourceUpdate: true });
+          return applied;
+        });
       } catch (error) {
         bmLog.error("damage:update tokenDoc failed", { error });
         safeWarn(t("BLOODMAN.Notifications.DamageApplyFailed"));
         return;
       }
-      const result = {
-        finalDamage,
-        penetration,
-        paInitial,
-        paEffective,
-        hpBefore: current,
-        hpAfter: nextValue
-      };
+      if (!result) return;
+      const { paInitial, paEffective, finalDamage, hpBefore: current, hpAfter: nextValue } = result;
       await postDamageSummary(result, fallbackName, share);
-      await confirmDamage(result);
+      await confirmDamage(result, { remember: false });
       bmLog.debug("damage:output", {
         degats_selectionnes: String(data.degats || data.damageLabel || data.damageFormula || "").toUpperCase(),
         jet_de: Array.isArray(data.rollResults) ? data.rollResults : [],

@@ -1,3 +1,4 @@
+import { isSameActor } from "./actor-identity.mjs";
 function defaultToFiniteNumber(value, fallback = 0) {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : Number(fallback) || 0;
@@ -233,7 +234,7 @@ export function createDropDecisionRules({
     };
   }
 
-  async function resolveDropPreviewItems({ entries = [], targetActorId = "" } = {}) {
+  async function resolveDropPreviewItems({ entries = [], targetActorId = "", targetActorUuid = "" } = {}) {
     if (!Array.isArray(entries) || !entries.length) return [];
     const normalizedTargetActorId = String(targetActorId || "");
     const resolvedItems = [];
@@ -241,7 +242,7 @@ export function createDropDecisionRules({
       const droppedItem = await resolveDroppedItem(entry).catch(() => null);
       if (!droppedItem) continue;
       const sourceActor = droppedItem.actor;
-      if (sourceActor?.id === normalizedTargetActorId) continue;
+      if (isSameActor(sourceActor, { id: normalizedTargetActorId, uuid: targetActorUuid })) continue;
       const quantity = getDropItemQuantity(entry, droppedItem);
       const priceState = getDroppedItemUnitPrice(droppedItem);
       resolvedItems.push({ droppedItem, sourceActor, quantity, priceState });

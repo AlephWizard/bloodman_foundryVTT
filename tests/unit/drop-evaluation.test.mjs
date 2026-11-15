@@ -200,6 +200,12 @@ async function run() {
   }), 3);
 
   assert.equal(rules.resolveDroppedItemSourceActor(droppedTable.f).id, "source-parent");
+
+  droppedTable.synthetic = { id: "synthetic-item", type: "objet", actor: { id: "model", uuid: "Scene.scene.Token.one.Actor.model" }, system: { inventorySlots: 3 } };
+  const destination = { targetActorId: "model", targetActorUuid: "Scene.scene.Token.two.Actor.model", entries: [{ id: "synthetic" }] };
+  assert.equal((await rules.resolveActorTransferEntries(destination)).length, 1);
+  assert.equal(await rules.computeIncomingCarriedItemCount(destination), 3, "Transfers between two unlinked instances still respect carrying limits");
+  assert.equal((await rules.resolveActorTransferEntries({ ...destination, targetActorUuid: droppedTable.synthetic.actor.uuid })).length, 0);
 }
 
 run()

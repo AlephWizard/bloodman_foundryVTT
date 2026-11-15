@@ -1,4 +1,5 @@
 import { normalizeCarriedItemInventorySlots } from "./carried-item-slots.mjs";
+import { isSameActor } from "./actor-identity.mjs";
 
 export function createDropEvaluationRules({
   fromDropData,
@@ -71,14 +72,15 @@ export function createDropEvaluationRules({
 
   async function resolveActorTransferEntries({
     entries = [],
-    targetActorId = ""
+    targetActorId = "",
+    targetActorUuid = ""
   } = {}) {
     const transfers = [];
     for (const entry of entries) {
       const droppedItem = await resolveDropData(entry).catch(() => null);
       if (!droppedItem) continue;
       const sourceActor = resolveDroppedItemSourceActor(droppedItem);
-      if (!sourceActor || sourceActor?.id === targetActorId) continue;
+      if (!sourceActor || isSameActor(sourceActor, { id: targetActorId, uuid: targetActorUuid })) continue;
       transfers.push({ entry, droppedItem, sourceActor });
     }
     return transfers;
@@ -87,6 +89,7 @@ export function createDropEvaluationRules({
   async function resolveDropPermissionState({
     entries = [],
     targetActorId = "",
+    targetActorUuid = "",
     currentUser = null,
     isGM = false,
     canDropMenuItems = false,
@@ -98,7 +101,7 @@ export function createDropEvaluationRules({
       const droppedItem = await resolveDropData(entry).catch(() => null);
       if (!droppedItem) continue;
       const sourceActor = resolveDroppedItemSourceActor(droppedItem);
-      if (sourceActor?.id === targetActorId) continue;
+      if (isSameActor(sourceActor, { id: targetActorId, uuid: targetActorUuid })) continue;
       const isMenuSource = !sourceActor;
       if (isMenuSource && !canDropMenuItems) return { allowed: false, reason: "role" };
       if (sourceActor) continue;
@@ -115,7 +118,8 @@ export function createDropEvaluationRules({
 
   async function resolveDropPurchaseSummary({
     entries = [],
-    targetActorId = ""
+    targetActorId = "",
+    targetActorUuid = ""
   } = {}) {
     let totalCost = 0;
     let hasInvalidPrice = false;
@@ -124,7 +128,7 @@ export function createDropEvaluationRules({
       const droppedItem = await resolveDropData(entry).catch(() => null);
       if (!droppedItem) continue;
       const sourceActor = resolveDroppedItemSourceActor(droppedItem);
-      if (sourceActor?.id === targetActorId) continue;
+      if (isSameActor(sourceActor, { id: targetActorId, uuid: targetActorUuid })) continue;
       if (sourceActor) continue;
       const priceState = getUnitPrice(droppedItem);
       if (!priceState.ok) {
@@ -154,7 +158,8 @@ export function createDropEvaluationRules({
 
   async function computeIncomingCarriedItemCount({
     entries = [],
-    targetActorId = ""
+    targetActorId = "",
+    targetActorUuid = ""
   } = {}) {
     let incomingCarriedItemCount = 0;
     for (const entry of entries) {
@@ -162,7 +167,7 @@ export function createDropEvaluationRules({
       if (!droppedItem || !carriedTypes.has(droppedItem.type)) continue;
       if (!shouldCountCarried(droppedItem)) continue;
       const sourceActor = resolveDroppedItemSourceActor(droppedItem);
-      if (sourceActor?.id === targetActorId) continue;
+      if (isSameActor(sourceActor, { id: targetActorId, uuid: targetActorUuid })) continue;
       incomingCarriedItemCount += normalizeCarriedItemInventorySlots(resolveCarriedItemSlots(droppedItem));
     }
     return incomingCarriedItemCount;

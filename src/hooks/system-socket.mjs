@@ -1,4 +1,5 @@
 import { authorizeSystemRequest } from "./request-security.mjs";
+import { applyChaosDelta } from "../rules/chaos-updates.mjs";
 
 export function buildSystemSocketHooks({
   systemSocket,
@@ -128,7 +129,7 @@ export function buildSystemSocketHooks({
         const requestId = String(data.requestId || "");
         if (requestId && wasChaosRequestProcessed(requestId)) return;
         if (requestId) rememberChaosRequest(requestId);
-        await setChaosValue(getChaosValue() + delta);
+        await applyChaosDelta({ getValue: getChaosValue, setValue: setChaosValue }, delta);
         return;
       }
       if (data.type !== "applyDamage") return;

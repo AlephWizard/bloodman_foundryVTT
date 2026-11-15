@@ -4,6 +4,7 @@ import {
 } from "./request-security.mjs";
 import { createRequestRetentionTracker } from "../rules/request-dedupe.mjs";
 import { withDamageDocumentLock } from "../rules/damage-reroll-application.mjs";
+import { isSameActor } from "../rules/actor-identity.mjs";
 
 function flattenRequestUpdate(source, prefix = "", target = {}) {
   if (!source || typeof source !== "object" || Array.isArray(source)) return target;
@@ -27,6 +28,12 @@ function prepareSheetRelayUpdate(source, actor, requester) {
   const privileged = isPrivilegedRequester(requester);
   const basicPlayer = Number(requester.role ?? 0) <= Number(globalThis.CONST?.USER_ROLES?.PLAYER ?? 1);
   const update = flattenRequestUpdate(source);
+  if (!requester.isGM) {
+    for (const path of Object.keys(update)) {
+      if (path === "system.equipment" || path === "system.-=equipment"
+        || /^system\.equipment\.(?:-=)?carriedItemsMax(?:\.|$)/.test(path)) delete update[path];
+    }
+  }
   if (!privileged) {
     for (const path of Object.keys(update)) {
       if (path !== "name" && !path.startsWith("system.")) delete update[path];
@@ -292,7 +299,7 @@ export function buildActorSocketRequestHandlers({
         id: entry?.sourceActorId,
         baseId: entry?.sourceActorBaseId
       });
-      if (!sourceActor || sourceActor.id === targetActor.id) continue;
+      if (!sourceActor || isSameActor(sourceActor, targetActor)) continue;
 
       if (!userOwnsDocument(sourceActor, requester)) continue;
 
@@ -300,7 +307,7 @@ export function buildActorSocketRequestHandlers({
       let droppedItem = itemId ? sourceActor.items?.get?.(itemId) || null : null;
       if (!droppedItem && entry?.itemUuid && typeof fromUuid === "function") {
         const resolvedItem = await fromUuid(entry.itemUuid).catch(() => null);
-        if (resolvedItem?.parent?.id === sourceActor.id) droppedItem = resolvedItem;
+        if (isSameActor(resolvedItem?.parent, sourceActor)) droppedItem = resolvedItem;
       }
       if (!droppedItem) {
         const itemName = String(entry?.itemName || "").trim();

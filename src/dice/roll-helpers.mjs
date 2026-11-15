@@ -1,6 +1,7 @@
 import { rememberAppliedDamage, withDamageDocumentLock } from "../rules/damage-reroll-application.mjs";
 
 import { bmLog } from "../core/logger.mjs";
+import { createBloodmanDialog as createDialog } from "../ui/dialog-rendering.mjs";
 import { SYSTEM_ID, SYSTEM_SOCKET } from "../core/constants.mjs";
 import { toCheckboxBoolean } from "../core/value-normalization.mjs";
 import { createActorModifierRules } from "../rules/actor-modifiers.mjs";
@@ -13,8 +14,6 @@ import {
 } from "../core/privileged-users.mjs";
 import {
   createRoll,
-  getDialogClass,
-  getDialogV2Class,
   hasSocket,
   socketEmit,
   updateDocument
@@ -67,76 +66,6 @@ const CHAT_ROLL_TYPES = Object.freeze({
   HEAL: "heal",
   EXPERIENCE: "experience"
 });
-
-function createDialog(config, options = undefined) {
-  const DialogV2Class = getDialogV2Class();
-  if (typeof DialogV2Class === "function") {
-    const normalizedConfig = config && typeof config === "object" ? config : {};
-    const normalizedOptions = options && typeof options === "object" ? options : {};
-    const defaultAction = String(normalizedConfig.default || "").trim();
-    const buttonsConfig = normalizedConfig.buttons && typeof normalizedConfig.buttons === "object"
-      ? normalizedConfig.buttons
-      : {};
-    const jq = globalThis.jQuery || globalThis.$;
-    const toHtmlLike = dialogInstance => {
-      const element = dialogInstance?.form || dialogInstance?.element || null;
-      if (typeof jq === "function" && typeof HTMLElement !== "undefined" && element instanceof HTMLElement) return jq(element);
-      return element;
-    };
-    const buttons = Object.entries(buttonsConfig).map(([action, buttonConfig]) => ({
-      action,
-      label: String(buttonConfig?.label ?? action),
-      default: defaultAction ? action === defaultAction : false,
-      callback: (event, button, dialog) => {
-        const callback = buttonConfig?.callback;
-        if (typeof callback !== "function") return action;
-        return callback(toHtmlLike(dialog), event, button, dialog);
-      }
-    }));
-    const dialogInstance = new DialogV2Class({
-      classes: Array.isArray(normalizedOptions.classes) ? [...normalizedOptions.classes] : undefined,
-      content: String(normalizedConfig.content || ""),
-      rejectClose: false,
-      window: {
-        title: String(normalizedConfig.title || "")
-      },
-      buttons,
-      position: Number.isFinite(Number(normalizedOptions.width))
-        ? { width: Number(normalizedOptions.width) }
-        : undefined,
-      submit: result => {
-        if (result == null && typeof normalizedConfig.close === "function") normalizedConfig.close();
-      },
-    });
-    if (typeof normalizedConfig.render === "function" && typeof dialogInstance.addEventListener === "function") {
-      dialogInstance.addEventListener("render", () => {
-        normalizedConfig.render(toHtmlLike(dialogInstance), dialogInstance);
-      });
-    }
-    return {
-      render(force = true) {
-        const renderResult = dialogInstance.render({ force: Boolean(force) });
-        if (renderResult && typeof renderResult.catch === "function") {
-          void renderResult.catch(error => {
-            bmLog.warn("dialog-v2 render failed", {
-              title: String(normalizedConfig.title || ""),
-              error
-            });
-          });
-        }
-        return dialogInstance;
-      },
-      close(optionsArg = {}) {
-        return dialogInstance.close(optionsArg);
-      },
-      instance: dialogInstance
-    };
-  }
-
-  const DialogClass = getDialogClass();
-  if (typeof DialogClass !== "function") return null;
-  return options === undefined ? new DialogClass(config) : new DialogClass(config, options);
-}
 
 function t(key, data = null) {
   if (!globalThis.game?.i18n) return key;

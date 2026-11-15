@@ -55,17 +55,29 @@ export function buildInitiativeGroupingHooks({
     return message?.speaker?.alias || message?.alias || "Combattant";
   }
 
+  function canGroupPublicInitiative(message, combat) {
+    if (message?.blind || message?.whisper?.length) return false;
+    const direct = combat?.combatants?.get(message?.speaker?.combatant);
+    if (direct) return !direct.hidden;
+    // Core v14 speakers contain token/actor ids, not a combatant id.
+    const speaker = message?.speaker || {};
+    const candidates = Array.from(combat?.combatants?.values?.() || combat?.combatants || []);
+    return !candidates.some(combatant => combatant.hidden && (
+      speaker.token ? String(combatant.tokenId || combatant.token?.id || "") === String(speaker.token)
+        : speaker.actor && String(combatant.actorId || combatant.actor?.id || "") === String(speaker.actor)
+    ));
+  }
+
   async function flushInitiativeGroupBuffer(key) {
     const entry = initiativeGroupBuffer.get(key);
     if (!entry) return;
     initiativeGroupBuffer.delete(key);
     if (entry.timer) clearTimeout(entry.timer);
 
-    const messages = entry.messages.filter(message => message && !message.deleted);
-    if (messages.length <= 1) return;
-
     const gameRef = resolveGame();
     const combat = gameRef?.combats?.get(entry.combatId) || gameRef?.combat || null;
+    const messages = entry.messages.filter(message => message && !message.deleted && canGroupPublicInitiative(message, combat));
+    if (messages.length <= 1) return;
     const rows = messages.map(message => ({
       name: getInitiativeNameFromMessage(message, combat),
       total: getInitiativeRollTotalFromMessage(message, combat)
@@ -79,11 +91,12 @@ export function buildInitiativeGroupingHooks({
         return `<li><b>${safeName}</b> : ${safeTotal}</li>`;
       })
       .join("");
-    await writeChatMessage({
+    const summary = await writeChatMessage({
       speaker: { alias: combat?.name || "Initiative" },
       content: `<div class="bm-initiative-group"><p><b>Initiatives (Lancer pour tous)</b></p><ul>${contentRows}</ul></div>`,
       flags: { bloodman: { initiativeGroupSummary: true } }
     }).catch(() => null);
+    if (!summary) return;
 
     for (const message of messages) {
       if (!message?.id || !message.isOwner) continue;
@@ -95,6 +108,9 @@ export function buildInitiativeGroupingHooks({
     const gameRef = resolveGame();
     const combatId = String(message?.speaker?.combat || gameRef?.combat?.id || "");
     if (!combatId) return;
+    const combat = gameRef?.combats?.get(combatId) || gameRef?.combat || null;
+    // Keep private and hidden-combatant messages intact with Foundry's visibility.
+    if (!canGroupPublicInitiative(message, combat)) return;
     const key = `${combatId}:${gameRef?.user?.id || ""}`;
     const existing = initiativeGroupBuffer.get(key);
     if (existing) {
