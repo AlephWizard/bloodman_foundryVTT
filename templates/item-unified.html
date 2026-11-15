@@ -166,6 +166,10 @@
             <input type="radio" name="system.weaponType" value="corps" {{checked weaponTypeMelee}} />
             {{localize "BLOODMAN.Equipment.WeaponType.Melee"}}
           </label>
+          <label class="weapon-type-option">
+            <input type="checkbox" name="system.ignoreArmor" data-dtype="Boolean" {{checked item.system.ignoreArmor}} />
+            {{localize "BLOODMAN.Items.IgnoreArmorLabel"}}
+          </label>
         </div>
       </div>
 

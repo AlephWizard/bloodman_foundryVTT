@@ -202,6 +202,7 @@ async function run() {
         degats: "1d6+2",
         bonusBrut: 2,
         rollKeepHighest: true,
+        ignoreArmor: true,
         penetration: 1
       },
       itemId: "fallback-item",
@@ -227,12 +228,17 @@ async function run() {
       damageLabel: "1d6+2",
       bonusBrut: 2,
       rollKeepHighest: true,
+      ignoreArmor: true,
       penetration: 1,
       totalDamage: 9,
       rollResults: [4, 5],
       targets: [{ tokenId: "t1" }]
     }
   );
+
+  assert.equal(utils.buildItemDamageRerollPayload().ignoreArmor, false);
+  assert.equal(utils.computeDamageAfterProtection({ share: 8, paInitial: 3, ignoreArmor: true }).finalDamage, 8);
+  assert.equal(utils.computeDamageAfterProtection({ share: 8, paInitial: 3 }).finalDamage, 5);
 
   const rollValues = utils.getRollValuesFromRoll({
     dice: [

@@ -52,6 +52,20 @@ export function createItemNormalizationRules({
   translateWithFallback = (_key, fallback) => fallback,
   notifyError = () => {}
 } = {}) {
+  function normalizeItemIgnoreArmorUpdate(item, updateData = null, options = {}) {
+    const path = "system.ignoreArmor";
+    const hasUpdate = updateData ? hasUpdatePath(updateData, path) : false;
+    if (!hasUpdate && options.includeSourceWhenMissing !== true) return { changed: false };
+    const rawValue = hasUpdate ? getUpdatedPathValue(updateData, path) : item?.system?.ignoreArmor;
+    const ignoreArmor = toCheckboxBoolean(rawValue, false);
+    const changed = rawValue !== ignoreArmor;
+    if (updateData) {
+      if (Object.hasOwn(updateData, path)) updateData[path] = ignoreArmor;
+      else setProperty(updateData, path, ignoreArmor);
+    } else if (changed) item?.updateSource?.({ [path]: ignoreArmor });
+    return { changed, ignoreArmor };
+  }
+
   function normalizeSingleUseCountValue(value, { enabled = false, fallbackEnabled = 1 } = {}) {
     const fallback = Math.max(1, normalizeNonNegativeInteger(fallbackEnabled, 1));
     let normalized = normalizeNonNegativeInteger(value, fallback);
@@ -267,6 +281,7 @@ export function createItemNormalizationRules({
   return {
     formatSingleUseCountLabel,
     getItemRollFormulaFieldLabels,
+    normalizeItemIgnoreArmorUpdate,
     normalizeItemInventorySlotsUpdate,
     normalizeItemRollFormulaFields,
     normalizeItemSingleUseUpdate,

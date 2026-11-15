@@ -1,3 +1,4 @@
+import { getEffectiveProtectionPA } from "./damage-protection.mjs";
 import {
   getDamagePayloadField as sharedGetDamagePayloadField,
   toBooleanFlag as sharedToBooleanFlag
@@ -189,12 +190,13 @@ export function buildDamageRerollUtils({
   function computeDamageAfterProtection({
     share = 0,
     paInitial = 0,
-    penetration = 0
+    penetration = 0,
+    ignoreArmor = false
   } = {}) {
     const normalizedShare = Math.max(0, Math.floor(parseFiniteNumber(share, 0)));
     const normalizedPaInitial = Math.max(0, parseFiniteNumber(paInitial, 0));
     const normalizedPenetration = Math.max(0, parseFiniteNumber(penetration, 0));
-    const paEffective = Math.max(0, normalizedPaInitial - normalizedPenetration);
+    const paEffective = getEffectiveProtectionPA(normalizedPaInitial, normalizedPenetration, ignoreArmor);
     const finalDamage = Math.max(0, normalizedShare - paEffective);
     return {
       share: normalizedShare,
@@ -209,6 +211,7 @@ export function buildDamageRerollUtils({
     rawHpBefore = Number.NaN,
     referenceShare = 0,
     penetration = 0,
+    ignoreArmor = false,
     linkedCurrentHp = Number.NaN,
     linkedPaInitial = Number.NaN,
     tokenCurrentHp = Number.NaN,
@@ -226,7 +229,8 @@ export function buildDamageRerollUtils({
       const stats = computeDamageAfterProtection({
         share: normalizedReferenceShare,
         paInitial: linkedPaInitial,
-        penetration
+        penetration,
+        ignoreArmor
       });
       return Number(linkedCurrentHp) + stats.finalDamage;
     }
@@ -234,7 +238,8 @@ export function buildDamageRerollUtils({
       const stats = computeDamageAfterProtection({
         share: normalizedReferenceShare,
         paInitial: tokenPaInitial,
-        penetration
+        penetration,
+        ignoreArmor
       });
       return Number(tokenCurrentHp) + stats.finalDamage;
     }
@@ -245,14 +250,16 @@ export function buildDamageRerollUtils({
     hpBefore = Number.NaN,
     share = 0,
     penetration = 0,
-    paInitial = 0
+    paInitial = 0,
+    ignoreArmor = false
   } = {}) {
     const normalizedHpBefore = Number(hpBefore);
     if (!Number.isFinite(normalizedHpBefore)) return null;
     const stats = computeDamageAfterProtection({
       share,
       paInitial,
-      penetration
+      penetration,
+      ignoreArmor
     });
     const hpAfter = Math.max(0, normalizedHpBefore - stats.finalDamage);
     return {
@@ -306,6 +313,7 @@ export function buildDamageRerollUtils({
       bonusBrut: safeContext.bonusBrut,
       rollKeepHighest: safeContext.rollKeepHighest === true,
       penetration: safeContext.penetration,
+      ignoreArmor: parseBooleanFlag(safeContext.ignoreArmor),
       totalDamage: Number(totalDamage || 0),
       rollResults: Array.isArray(rollResults) ? rollResults : [],
       targets: Array.isArray(targets) ? targets : []

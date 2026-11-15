@@ -54,6 +54,7 @@ export function buildDamageRerollHooks({
         bonusBrut: Math.max(0, Math.floor(toFiniteNumber(data.bonusBrut ?? data.bonus_brut, 0))),
         rollKeepHighest: data.rollKeepHighest === true,
         penetration: Math.max(0, Math.floor(toFiniteNumber(data.penetration, 0))),
+        ignoreArmor: toBooleanFlag(data.ignoreArmor),
         totalDamage: Number(data.totalDamage),
         targets: []
       };
@@ -79,6 +80,9 @@ export function buildDamageRerollHooks({
     }
     if (typeof context.rollKeepHighest !== "boolean") {
       context.rollKeepHighest = data.rollKeepHighest === true;
+    }
+    if (typeof context.ignoreArmor !== "boolean") {
+      context.ignoreArmor = toBooleanFlag(data.ignoreArmor);
     }
     if (!Number.isFinite(Number(context.penetration)) && Number.isFinite(Number(data.penetration))) {
       context.penetration = Math.max(0, Math.floor(toFiniteNumber(data.penetration, 0)));

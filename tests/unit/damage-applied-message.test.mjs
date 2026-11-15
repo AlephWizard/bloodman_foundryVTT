@@ -29,6 +29,7 @@ async function run() {
       itemType: "arme",
       damageFormula: "1d6",
       damageLabel: "normal",
+      ignoreArmor: false,
       penetration: 2,
       bonusBrut: 1,
       totalDamage: 7,
@@ -37,7 +38,8 @@ async function run() {
     {
       hpBefore: 10,
       hpAfter: 5,
-      finalDamage: 5
+      finalDamage: 5,
+      ignoreArmor: true
     },
     {
       id: "t1",
@@ -52,6 +54,7 @@ async function run() {
   );
   assert.equal(emittedPayloads.length, 1);
   assert.equal(emittedPayloads[0].type, "damageApplied");
+  assert.equal(emittedPayloads[0].ignoreArmor, true, "Confirmation carries the option actually applied");
   assert.equal(emittedPayloads[0].target.tokenId, "t1");
   assert.equal(emittedPayloads[0].target.targetName, "Target Token");
   assert.equal(emittedPayloads[0].target.share, 7);

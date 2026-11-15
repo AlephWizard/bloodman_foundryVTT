@@ -54,6 +54,26 @@ async function run() {
     token.actor.pa = 2;
     await hooks.handleIncomingDamageRequest({ ...request, requestId: "last", rollId: "last", damage: 5, targetPA: 0 });
     assert.equal(hpOf(token), 88, "A stale HP snapshot cannot heal the target, and current armor is used");
+
+    token.actor.pa = 3;
+    for (const ignoreArmor of [false, true]) {
+      await token.update({ "delta.system.resources.pv.current": 20 });
+      const armorRequest = { ...request, requestId: `armor-${ignoreArmor}`, rollId: `armor-${ignoreArmor}`,
+        damage: 8, penetration: 0, ignoreArmor };
+      await hooks.handleIncomingDamageRequest(armorRequest);
+      assert.equal(hpOf(token), ignoreArmor ? 12 : 15);
+      assert.equal(token.actor.pa, 3);
+      const applied = emitted.at(-1).result;
+      assert.equal(applied.paInitial, 3);
+      assert.equal(applied.paEffective, ignoreArmor ? 0 : 3);
+      const replaced = await applyDamageReroll({
+        document: token, data: { ...armorRequest, ignoreArmor: !ignoreArmor },
+        target: { ...target, revision: 1 }, currentHp: () => hpOf(token), maxHp: () => 100,
+        hpPath: "delta.system.resources.pv.current", share: 8, paInitial: 3
+      });
+      assert.equal(replaced.ignoreArmor, ignoreArmor, "The confirmed roll retains its original armor option");
+      assert.equal(hpOf(token), ignoreArmor ? 12 : 15, "A reroll replaces the previous application");
+    }
   } finally { globalThis.game = previousGame; }
 }
 

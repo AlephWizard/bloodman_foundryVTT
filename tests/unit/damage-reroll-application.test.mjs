@@ -60,6 +60,19 @@ async function run() {
   assert.equal(absorbed.finalDamage, 0);
   assert.equal(absorbed.hpAfter, 20);
 
+  for (const ignoreArmor of [false, true]) {
+    const protectedActor = createDamageActor({ hp: ignoreArmor ? 14 : 17, pa: 3 });
+    await rememberAppliedDamage(protectedActor, initialData, target,
+      { finalDamage: ignoreArmor ? 6 : 3, penetration: 0, ignoreArmor }, 6);
+    const result = await reroll(protectedActor, { share: 8, paInitial: 3, data: { ignoreArmor: !ignoreArmor } });
+    assert.equal(result.finalDamage, ignoreArmor ? 8 : 5);
+    assert.equal(result.hpAfter, ignoreArmor ? 12 : 15);
+    assert.equal(result.damageDelta, 2);
+    assert.equal(result.paInitial, 3);
+    assert.equal(protectedActor.pa, 3);
+    assert.equal(Object.values(protectedActor.flags.bloodman.damageRolls)[0].ignoreArmor, ignoreArmor);
+  }
+
   const floor = createDamageActor({ hp: 2 });
   await seed(floor);
   assert.equal((await reroll(floor, { share: 50 })).hpAfter, 0);

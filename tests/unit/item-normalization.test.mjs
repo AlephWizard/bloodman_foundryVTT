@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createItemLifecycleHooks } from "../../src/hooks/item-lifecycle.mjs";
 import {
   ITEM_SINGLE_USE_COUNT_PATH,
   createItemNormalizationRules
@@ -76,6 +77,22 @@ function buildRules(errors = []) {
 
 function run() {
   const rules = buildRules();
+
+  const hooks = createItemLifecycleHooks({ normalizeItemIgnoreArmorUpdate: rules.normalizeItemIgnoreArmorUpdate });
+  for (const type of ["aptitude", "arme", "objet", "pouvoir", "protection", "ration", "soin"]) {
+    const item = { type, system: {}, updateSource(data) { this.system.ignoreArmor = data["system.ignoreArmor"]; } };
+    hooks.onPreCreateItem(item, { type, system: {} });
+    assert.equal(item.system.ignoreArmor, false, `${type}: new items start with armor enabled`);
+    item.system.ignoreArmor = true;
+    hooks.onPreCreateItem(item, { type, system: item.system });
+    assert.equal(item.system.ignoreArmor, true, "Copies retain an explicitly checked option");
+    const update = { "system.ignoreArmor": "false" };
+    hooks.onPreUpdateItem(item, update);
+    assert.equal(getUpdatedPathValue(update, "system.ignoreArmor"), false);
+    const unrelated = { name: "Renamed" };
+    hooks.onPreUpdateItem(item, unrelated);
+    assert.deepEqual(unrelated, { name: "Renamed" }, "Unrelated edits preserve the saved option");
+  }
 
   assert.equal(ITEM_SINGLE_USE_COUNT_PATH, "system.singleUseCount");
   assert.equal(rules.normalizeSingleUseCountValue(0, { enabled: true }), 1);

@@ -1,4 +1,6 @@
 import { buildAppliedDamageUpdate, rememberAppliedDamage, withDamageDocumentLock } from "../rules/damage-reroll-application.mjs";
+import { getEffectiveProtectionPA } from "../rules/damage-protection.mjs";
+import { toBooleanFlag } from "../rules/damage-payload-fields.mjs";
 
 export function buildDamageRequestHooks({
   toFiniteNumber,
@@ -29,6 +31,7 @@ export function buildDamageRequestHooks({
     const share = Number(data.damage);
     if (!Number.isFinite(share) || share <= 0) return;
     const penetration = Math.max(0, Math.floor(toFiniteNumber(data.penetration ?? data.penetration_plus, 0)));
+    const ignoreArmor = toBooleanFlag(data.ignoreArmor);
     const tokenIsLinked = tokenDoc ? tokenDoc.actorLink === true : data.targetActorLink === true;
     const fallbackCurrent = Number(data.targetPvCurrent);
     const fallbackPA = Number(data.targetPA);
@@ -85,10 +88,10 @@ export function buildDamageRequestHooks({
           const pa = currentActor && typeof getProtectionPA === "function"
             ? Number(getProtectionPA(currentActor)) : fallbackPA;
           const paInitial = Number.isFinite(pa) ? pa : 0;
-          const paEffective = Math.max(0, paInitial - penetration);
+          const paEffective = getEffectiveProtectionPA(paInitial, penetration, ignoreArmor);
           const finalDamage = Math.max(0, share - paEffective);
           const hpAfter = Math.max(0, current - finalDamage);
-          const applied = { finalDamage, penetration, paInitial, paEffective, hpBefore: current, hpAfter };
+          const applied = { finalDamage, penetration, ignoreArmor, paInitial, paEffective, hpBefore: current, hpAfter };
           const target = { tokenUuid: tokenDoc.uuid || data.tokenUuid || "",
             tokenId: tokenDoc.id || data.tokenId || "", actorId: tokenDoc.actorId || data.actorId || "" };
           // Save HP and the contribution replaced by a future reroll together.
@@ -128,6 +131,7 @@ export function buildDamageRequestHooks({
       const result = await applyDamageToActor(tokenActor, share, {
         targetName: fallbackName,
         penetration,
+        ignoreArmor,
         speakerAlias: attackerName || fallbackName,
         attackerName,
         formula,
@@ -160,6 +164,7 @@ export function buildDamageRequestHooks({
       const result = await applyDamageToActor(uuidActor, share, {
         targetName: fallbackName,
         penetration,
+        ignoreArmor,
         speakerAlias: attackerName || fallbackName,
         attackerName,
         formula,
@@ -179,6 +184,7 @@ export function buildDamageRequestHooks({
       const result = await applyDamageToActor(worldActor, share, {
         targetName: fallbackName,
         penetration,
+        ignoreArmor,
         speakerAlias: attackerName || fallbackName,
         attackerName,
         formula,
@@ -195,11 +201,12 @@ export function buildDamageRequestHooks({
     }
     if (Number.isFinite(fallbackCurrent)) {
       const paInitial = Number.isFinite(fallbackPA) ? fallbackPA : 0;
-      const paEffective = Math.max(0, paInitial - penetration);
+      const paEffective = getEffectiveProtectionPA(paInitial, penetration, ignoreArmor);
       const finalDamage = Math.max(0, share - paEffective);
       const result = {
         finalDamage,
         penetration,
+        ignoreArmor,
         paInitial,
         paEffective,
         hpBefore: fallbackCurrent,

@@ -1,3 +1,6 @@
+import { getEffectiveProtectionPA } from "./damage-protection.mjs";
+import { toBooleanFlag } from "./damage-payload-fields.mjs";
+
 // Keep the confirmed contribution of each roll on the document whose HP changes.
 // A revision and the HP adjustment are saved together, so a replay cannot credit HP twice.
 const queues = new Map();
@@ -46,6 +49,7 @@ export function buildAppliedDamageUpdate(data, target, result, share) {
         ? Math.max(0, Number(result.hpBefore) - Number(result.hpAfter))
         : nonNegative(result.finalDamage),
       penetration: nonNegative(result.penetration),
+      ignoreArmor: toBooleanFlag(result.ignoreArmor ?? data?.ignoreArmor),
       requestId: String(data?.requestId || "")
     }
   };
@@ -76,6 +80,7 @@ export async function applyDamageReroll({
     if (!Number.isInteger(revision) || revision < 1) return null;
     if (revision <= previous.revision) {
       return { duplicate: true, revision: previous.revision, share: previous.share,
+        ignoreArmor: toBooleanFlag(previous.ignoreArmor),
         finalDamage: previous.finalDamage, hpBefore: Number(currentHp()), hpAfter: Number(currentHp()) };
     }
     if (revision !== previous.revision + 1) return null;
@@ -83,7 +88,9 @@ export async function applyDamageReroll({
     if (!Number.isFinite(hpBefore)) return null;
     const rawMax = Number(maxHp());
     const maximum = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : Infinity;
-    const paEffective = Math.max(0, nonNegative(paInitial) - nonNegative(penetration));
+    // A reroll keeps the original item's option, even if the item was edited meanwhile.
+    const ignoreArmor = toBooleanFlag(previous.ignoreArmor);
+    const paEffective = getEffectiveProtectionPA(nonNegative(paInitial), nonNegative(penetration), ignoreArmor);
     const finalDamage = Math.max(0, nonNegative(share) - paEffective);
     // Track the part actually committed to HP when a previous result hit a bound.
     // Otherwise an overkill followed by a smaller roll would resurrect damage
@@ -94,11 +101,11 @@ export async function applyDamageReroll({
     const appliedDamage = Math.max(0, previousAppliedDamage + hpBefore - hpAfter);
     const result = { hpBefore, hpAfter, finalDamage, damageDelta,
       previousFinalDamage: previous.finalDamage, previousAppliedDamage, appliedDamage, penetration: nonNegative(penetration),
-      paInitial: nonNegative(paInitial), paEffective, pa: paEffective, revision, share: nonNegative(share) };
+      paInitial: nonNegative(paInitial), paEffective, pa: paEffective, ignoreArmor, revision, share: nonNegative(share) };
     await document.update({
       [hpPath]: hpAfter,
       [`${LEDGER_PATH}.${key}`]: { revision, share: nonNegative(share), finalDamage, appliedDamage,
-        penetration: result.penetration, requestId }
+        penetration: result.penetration, ignoreArmor, requestId }
     }, { bloodmanAllowVitalResourceUpdate: true });
     return result;
   });

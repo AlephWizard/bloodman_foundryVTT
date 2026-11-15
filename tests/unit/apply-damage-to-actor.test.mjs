@@ -113,6 +113,21 @@ async function run() {
     assert.equal(npcResult?.paInitial, 0);
     assert.equal(npcResult?.paEffective, 0);
     assert.equal(createdMessages.length, 2);
+
+    for (const [ignoreArmor, expectedDamage] of [[undefined, 5], [false, 5], ["false", 5], [true, 8]]) {
+      const target = buildActor({ id: "armor-target", name: "Cible", type: "personnage", currentPv: 20, pa: 3 });
+      const result = await applyDamageToActor(target, 8, { ignoreArmor, penetration: 0 });
+      assert.equal(result.finalDamage, expectedDamage);
+      assert.equal(result.hpAfter, 20 - expectedDamage);
+      assert.equal(result.paInitial, 3);
+      assert.equal(result.paEffective, expectedDamage === 8 ? 0 : 3);
+      assert.equal(target.items[0].system.pa, 3, "Ignoring armor never changes the stored protection");
+      assert.deepEqual(Object.keys(target.updateCalls[0].updateData), ["system.resources.pv.current"]);
+    }
+
+    const pierced = buildActor({ id: "pierced", name: "Cible", type: "personnage", currentPv: 20, pa: 3 });
+    assert.equal((await applyDamageToActor(pierced, 8, { penetration: 1 })).finalDamage, 6,
+      "Existing penetration still applies when ignore armor is off");
   });
 }
 

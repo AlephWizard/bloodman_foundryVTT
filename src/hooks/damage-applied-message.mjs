@@ -1,3 +1,5 @@
+import { toBooleanFlag } from "../rules/damage-payload-fields.mjs";
+
 export function buildDamageAppliedMessageHelpers({
   hasSocket,
   socketEmit,
@@ -51,6 +53,7 @@ export function buildDamageAppliedMessageHelpers({
       bonusBrut: Math.max(0, Math.floor(parseFiniteNumber(data?.bonus_brut ?? data?.bonusBrut, 0))),
       rollKeepHighest: data?.rollKeepHighest === true,
       penetration: Math.max(0, Math.floor(parseFiniteNumber(data?.penetration ?? data?.penetration_plus, 0))),
+      ignoreArmor: toBooleanFlag(result.ignoreArmor ?? data?.ignoreArmor),
       totalDamage: Number(data?.totalDamage),
       target: {
         tokenId,

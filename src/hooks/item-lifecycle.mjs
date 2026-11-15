@@ -7,6 +7,7 @@ export function createItemLifecycleHooks({
   normalizeWeaponMagazineCapacityUpdate = () => true,
   normalizeItemSingleUseUpdate = () => {},
   normalizeItemInventorySlotsUpdate = () => {},
+  normalizeItemIgnoreArmorUpdate = () => {},
   normalizeCharacteristicBonusItemUpdate = () => {},
   normalizeItemRollFormulaFields = () => ({ invalid: false, invalidFields: [], invalidFieldErrors: {} }),
   notifyInvalidItemRollFormula = () => {},
@@ -36,6 +37,7 @@ export function createItemLifecycleHooks({
     normalizeWeaponMagazineCapacityUpdate(item, updateData);
     normalizeItemSingleUseUpdate(item, updateData, { includeSourceWhenMissing });
     normalizeItemInventorySlotsUpdate(item, updateData, { includeSourceWhenMissing });
+    normalizeItemIgnoreArmorUpdate(item, updateData, { includeSourceWhenMissing });
     normalizeCharacteristicBonusItemUpdate(item, updateData);
 
     const normalizedRollFormula = normalizeItemRollFormulaFields(item, updateData, { includeSourceWhenMissing });
@@ -72,6 +74,7 @@ export function createItemLifecycleHooks({
     if (!normalizedWeaponAmmo) normalizeWeaponMagazineCapacityUpdate(item);
     normalizeItemSingleUseUpdate(item, createData, { includeSourceWhenMissing: true });
     normalizeItemInventorySlotsUpdate(item, createData, { includeSourceWhenMissing: true });
+    normalizeItemIgnoreArmorUpdate(item, null, { includeSourceWhenMissing: true });
     normalizeCharacteristicBonusItemUpdate(item, createData);
 
     const normalizedRollFormula = normalizeItemRollFormulaFields(item, createData, { includeSourceWhenMissing: true });

@@ -123,6 +123,7 @@
     },
     "Items": {
       "DamageDieLabel": "DÉ DE DÉGÂT :",
+      "IgnoreArmorLabel": "IGNORE ARMURE",
       "HealDieLabel": "DÉ DE SOIN :",
       "HealLabel": "SOIN :",
       "BonusLabel": "BONUS/MALUS CARACS",

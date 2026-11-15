@@ -3497,6 +3497,7 @@ const itemNormalizationRules = createItemNormalizationRules({
 });
 const {
   normalizeItemInventorySlotsUpdate,
+  normalizeItemIgnoreArmorUpdate,
   normalizeItemRollFormulaFields,
   normalizeItemSingleUseUpdate,
   normalizeSingleUseCountValue,
@@ -3541,6 +3542,7 @@ const itemLifecycleHooks = createItemLifecycleHooks({
   normalizeWeaponMagazineCapacityUpdate,
   normalizeItemSingleUseUpdate,
   normalizeItemInventorySlotsUpdate,
+  normalizeItemIgnoreArmorUpdate,
   normalizeCharacteristicBonusItemUpdate,
   normalizeItemRollFormulaFields,
   notifyInvalidItemRollFormula,
@@ -8780,6 +8782,7 @@ class BloodmanItemSheet extends BaseItemSheet {
       systemData.damageEnabled = toCheckboxBoolean(this.item.system?.damageEnabled, false);
     }
     systemData.damageDie = String(this.item.system?.damageDie ?? "").trim();
+    systemData.ignoreArmor = toCheckboxBoolean(this.item.system?.ignoreArmor, false);
 
     if (itemType === "soin") {
       systemData.healEnabled = true;

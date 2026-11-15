@@ -1,4 +1,5 @@
 import { rememberAppliedDamage, withDamageDocumentLock } from "../rules/damage-reroll-application.mjs";
+import { getEffectiveProtectionPA } from "../rules/damage-protection.mjs";
 
 import { bmLog } from "../core/logger.mjs";
 import { createBloodmanDialog as createDialog } from "../ui/dialog-rendering.mjs";
@@ -590,6 +591,7 @@ function buildDamageApplyOptions(actor, config, outcome, options = {}) {
     itemId: String(options.itemId || ""),
     itemType: String(options.itemType || ""),
     itemName: String(options.itemName || sourceName),
+    ignoreArmor: toCheckboxBoolean(options.ignoreArmor, false),
     totalDamage
   };
 }
@@ -601,6 +603,7 @@ function buildDamageRollContextResult(actor, config, outcome, options = {}) {
     itemId: String(options.itemId || ""),
     itemType: String(options.itemType || ""),
     itemName: String(options.itemName || sourceName),
+    ignoreArmor: toCheckboxBoolean(options.ignoreArmor, false),
     totalDamage: Number.isFinite(Number(options.totalDamage))
       ? Number(options.totalDamage)
       : Number(outcome?.totalDamage || 0),
@@ -1487,6 +1490,7 @@ function buildDamageRequestPayload(token, damage, options = {}) {
     targetPA,
     damage,
     penetration,
+    ignoreArmor: toCheckboxBoolean(options.ignoreArmor, false),
     bonusBrut,
     damageFormula,
     damageLabel,
@@ -1518,6 +1522,7 @@ function buildDamageContext(actor, config, {
   itemId = "",
   itemType = "",
   itemName = "",
+  ignoreArmor = false,
   totalDamage = 0,
   targets = []
 } = {}) {
@@ -1527,6 +1532,7 @@ function buildDamageContext(actor, config, {
     itemId: String(itemId || ""),
     itemType: String(itemType || ""),
     itemName: String(itemName || ""),
+    ignoreArmor: toCheckboxBoolean(ignoreArmor, false),
     attackerId: actor?.id || "",
     attackerUuid: actor?.uuid || "",
     attackerUserId: game.user?.id || "",
@@ -1650,7 +1656,8 @@ export async function applyDamageToActor(targetActor, damage, options = {}) {
   if (!Number.isFinite(share) || share <= 0) return null;
   const penetration = toNonNegativeInt(options.penetration, 0);
   const paInitial = getProtectionPA(targetActor);
-  const paEffective = Math.max(0, paInitial - penetration);
+  const ignoreArmor = toCheckboxBoolean(options.ignoreArmor, false);
+  const paEffective = getEffectiveProtectionPA(paInitial, penetration, ignoreArmor);
   const finalDamage = Math.max(0, share - paEffective);
   const current = Number(targetActor.system.resources?.pv?.current || 0);
   const nextValue = Math.max(0, current - finalDamage);
@@ -1685,6 +1692,7 @@ export async function applyDamageToActor(targetActor, damage, options = {}) {
   return {
     finalDamage,
     penetration,
+    ignoreArmor,
     pa: paEffective,
     paInitial,
     paEffective,
@@ -1740,6 +1748,7 @@ async function applyDamageToTargets(sourceActor, total, options = {}) {
   }
   const hasActivePrivilegedOperator = game.users?.some(user => canUserProcessPrivilegedRequests(user)) || false;
   const penetration = toNonNegativeInt(options.penetration, 0);
+  const ignoreArmor = toCheckboxBoolean(options.ignoreArmor, false);
   const outputs = [];
   const contextTargets = [];
   const rollId = String(options.rollId || "");
@@ -1930,6 +1939,7 @@ async function applyDamageToTargets(sourceActor, total, options = {}) {
     const result = await applyDamageToActor(targetActor, share, {
       targetName,
       penetration,
+      ignoreArmor,
       speakerAlias: sourceActor?.name || targetName,
       attackerName: sourceActor?.name || "",
       formula: String(options?.formula || "").trim() || "1d4",
@@ -1998,6 +2008,7 @@ function ensureDamageTargetsSelectedBeforeRoll() {
 }
 
 export async function doDamageRoll(actor, item) {
+  const ignoreArmor = toCheckboxBoolean(item?.system?.ignoreArmor, false);
   if (item?.system?.damageEnabled === false) {
     ui.notifications?.warn(tl("BLOODMAN.Notifications.WeaponDamageDisabled", "Cette arme n'a pas de dé de dégâts."));
     return null;
@@ -2092,6 +2103,7 @@ export async function doDamageRoll(actor, item) {
       itemId: item?.id || "",
       itemType: item?.type || "",
       itemName: sourceName,
+      ignoreArmor,
       totalDamage
     })
   );
@@ -2102,6 +2114,7 @@ export async function doDamageRoll(actor, item) {
       itemId: item?.id || "",
       itemType: item?.type || "",
       itemName: sourceName,
+      ignoreArmor,
       sourceName,
       totalDamage,
       targets: applyResult?.contextTargets || []
@@ -2165,6 +2178,8 @@ export async function doHealRoll(actor, item, options = {}) {
 export async function doDirectDamageRoll(actor, formula, sourceName = "", options = {}) {
   if (!actor) return null;
   if (!ensureDamageTargetsSelectedBeforeRoll()) return null;
+  const sourceItem = actor.items?.get?.(String(options.itemId || ""));
+  const ignoreArmor = toCheckboxBoolean(options.ignoreArmor ?? sourceItem?.system?.ignoreArmor, false);
   const defaultFormula = normalizeDamageFormula(formula) || "1d4";
   const defaultBonus = getRawDamageBonus(actor);
   const damageDialogOptions = options?.damageDialog && typeof options.damageDialog === "object"
@@ -2223,6 +2238,7 @@ export async function doDirectDamageRoll(actor, formula, sourceName = "", option
       itemId: String(options?.itemId || ""),
       itemType: String(options?.itemType || ""),
       itemName: resolvedSource,
+      ignoreArmor,
       totalDamage
     })
   );
@@ -2233,6 +2249,7 @@ export async function doDirectDamageRoll(actor, formula, sourceName = "", option
       itemId: String(options?.itemId || ""),
       itemType: String(options?.itemType || ""),
       itemName: resolvedSource,
+      ignoreArmor,
       sourceName: resolvedSource,
       totalDamage,
       targets: applyResult?.contextTargets || []
