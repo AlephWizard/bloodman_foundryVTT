@@ -3674,7 +3674,7 @@ const powerCostRules = buildPowerCostRules({
   deepClone: foundry.utils.deepClone,
   setProperty: foundry.utils.setProperty
 });
-const { applyPowerCost } = powerCostRules;
+const { applyPowerCost, canApplyPowerCost } = powerCostRules;
 
 const buildItemDisplayData = createItemDisplayDataBuilder({
   isPowerUsableEnabled,
@@ -7800,8 +7800,10 @@ class BloodmanActorSheet extends BaseActorSheet {
         if (powerPlan.isUsablePower) return true;
         return applyPowerCost(this.actor, runtimeItem);
       };
+      // PP are checked before the roll and spent only once the attack is confirmed.
       const result = await doDirectDamageRoll(this.actor, powerPlan.formula, item.name, {
-        beforeRoll,
+        canRoll: () => powerPlan.isUsablePower || canApplyPowerCost(this.actor, runtimeItem),
+        spendResources: beforeRoll,
         itemId: item.id,
         itemType: runtimeType
       });
@@ -7833,7 +7835,8 @@ class BloodmanActorSheet extends BaseActorSheet {
       return applyPowerCost(this.actor, runtimeItem);
     };
     const result = await doDirectDamageRoll(this.actor, plan.formula, item.name, {
-      beforeRoll,
+      canRoll: () => plan.isUsablePower || canApplyPowerCost(this.actor, runtimeItem),
+      spendResources: beforeRoll,
       itemId: item.id,
       itemType: runtimeType || item.type
     });
@@ -9090,7 +9093,8 @@ class BloodmanItemSheet extends BaseItemSheet {
     const formula = normalizeRollDieFormula(this.item.system?.damageDie, "d4");
     const beforeRoll = async () => applyPowerCost(this.item.actor, this.item);
     const result = await doDirectDamageRoll(this.item.actor, formula, this.item.name, {
-      beforeRoll,
+      canRoll: () => canApplyPowerCost(this.item.actor, this.item),
+      spendResources: beforeRoll,
       itemId: this.item.id,
       itemType: this.item.type
     });

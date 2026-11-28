@@ -161,6 +161,22 @@ Objectif: valider rapidement le systeme Bloodman dans Foundry VTT v14 apres une 
 - [ ] Refaire ces essais cote MJ puis joueur, avec un token lie puis non lie, et sur un jet d'aptitude/pouvoir/objet.
 - [ ] Relancer : seule la contribution du jet precedent est remplacee, avec la meme option d'armure, meme si l'item est modifie entre les deux jets.
 
+## Annulation De La Repartition
+
+- [ ] Arme a distance, deux cibles. Fermer la fenetre de repartition par la croix : le jet reste dans le chat, suivi de `Attaque annulee`, la munition n'est pas depensee et aucune cible ne perd de PV.
+- [ ] Meme essai avec `Annuler`, puis avec Echap.
+- [ ] Pouvoir avec cout en PP, deux cibles. Fermer la repartition : les PP ne bougent pas.
+- [ ] Objet a usage unique, deux cibles. Fermer la repartition : l'objet n'est pas consomme.
+- [ ] Valider la repartition : la munition ou les PP sont depenses une seule fois et chaque cible recoit sa part.
+- [ ] Pouvoir sans assez de PP : le message d'erreur apparait avant le jet, aucun de n'est lance.
+
+## MJ Principal
+
+- [ ] Connecter un MJ et un assistant MJ. Faire tomber un PNJ a 0 PV : un seul statut mort est pose.
+- [ ] Avec les deux comptes connectes, passer un tour avec un compteur de tours actif : le compteur baisse d'un seul cran.
+- [ ] Changer l'image ou le nom d'un acteur : les tokens sont mis a jour une seule fois.
+- [ ] Deconnecter le premier MJ : le second prend le relais pour ces automatismes.
+
 ## Performance UI
 
 - [ ] Ouvrir une fiche joueur avec plusieurs items.

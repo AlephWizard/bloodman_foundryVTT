@@ -100,7 +100,16 @@ export function buildPowerCostRules({
     return true;
   }
 
+  // Check only: lets a roll be refused before any dice are shown, without spending PP.
+  function canApplyPowerCost(actor, item) {
+    const plan = resolvePowerCostUpdatePlan(actor, item);
+    if (plan.kind !== "insufficient-power") return true;
+    notifyInsufficient(POWER_COST_INSUFFICIENT_MESSAGE, { actor, item, plan });
+    return false;
+  }
+
   return {
-    applyPowerCost
+    applyPowerCost,
+    canApplyPowerCost
   };
 }

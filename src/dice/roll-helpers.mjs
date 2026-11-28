@@ -1740,6 +1740,174 @@ function buildDamageContextTargetEntry(token, targetActor, share, options = {}) 
   return entry;
 }
 
+// Ask how a rolled total is shared between several targets. Resolves null when the attack is cancelled.
+async function promptDamageSplit(sourceActor, totalDamage, targetTokens, { sourceName = "" } = {}) {
+  if (targetTokens.length <= 1) return null;
+  const base = Math.floor(totalDamage / targetTokens.length);
+  const remainder = totalDamage - base * targetTokens.length;
+  const titleLabel = tl("BLOODMAN.Dialogs.DamageSplit.Title", "Repartition des degats");
+  const eyebrowLabel = tl("BLOODMAN.Dialogs.DamageSplit.Eyebrow", "Repartition");
+  const sourceLabel = String(sourceName || "").trim() || tl("BLOODMAN.Common.SimpleAttack", "Attaque");
+  const rolledTotalLabel = tl("BLOODMAN.Dialogs.DamageSplit.RolledTotal", "Jet");
+  const allocatedTotalLabel = tl("BLOODMAN.Dialogs.DamageSplit.AllocatedTotal", "Total attribue");
+  const targetCountLabel = tl("BLOODMAN.Dialogs.DamageSplit.TargetCount", "Cibles");
+  const freeHintLabel = tl(
+    "BLOODMAN.Dialogs.DamageSplit.FreeHint",
+    "Le total attribue peut etre libre et depasser le jet."
+  );
+  const defaults = targetTokens.map((token, index) => {
+    const targetActor = getTokenActor(token);
+    const displayName = resolveCombatTargetName(
+      token?.name || token?.document?.name,
+      targetActor?.name,
+      "Cible"
+    );
+    return {
+    id: token.id,
+    name: displayName,
+    value: base + (index < remainder ? 1 : 0)
+    };
+  });
+
+  const byName = new Map();
+  for (const entry of defaults) {
+    const count = byName.get(entry.name) || 0;
+    byName.set(entry.name, count + 1);
+  }
+  for (const [name, count] of byName.entries()) {
+    if (count <= 1) continue;
+    let index = 0;
+    for (const entry of defaults) {
+      if (entry.name !== name) continue;
+      index += 1;
+      entry.name = `${name} #${index}`;
+    }
+  }
+
+  const getEntriesAllocatedTotal = entries => computeDamageSplitAllocatedTotal(entries, { toFiniteNumber: toNonNegativeInt });
+  const resolveAllocatedStateClass = entries => resolveDamageSplitAllocatedState(totalDamage, getEntriesAllocatedTotal(entries), {
+    toFiniteNumber: toNonNegativeInt
+  });
+  const buildContent = entries => buildDamageSplitDialogContent({
+    actorDisplay: String(sourceActor?.name || "").trim() || tl("BLOODMAN.Common.Name", "Acteur"),
+    sourceDisplay: sourceLabel,
+    totalDamage,
+    allocations: entries,
+    labels: {
+      eyebrow: eyebrowLabel,
+      title: titleLabel,
+      rolledTotal: rolledTotalLabel,
+      allocatedTotal: allocatedTotalLabel,
+      targetCount: targetCountLabel,
+      freeHint: freeHintLabel
+    },
+    editable: true,
+    escapeHtml
+  });
+  const collectEntriesFromHtml = html => {
+    const entries = [];
+    html.find("input[data-target-id]").each((_, input) => {
+      entries.push({
+        id: String(input?.dataset?.targetId || "").trim(),
+        name: String(input?.dataset?.targetName || "").trim() || "Cible",
+        value: toNonNegativeInt(input?.value, 0)
+      });
+    });
+    return entries;
+  };
+  const buildAllocationMap = entries => {
+    const allocations = {};
+    for (const entry of entries) {
+      if (!entry?.id) continue;
+      allocations[entry.id] = toNonNegativeInt(entry.value, 0);
+    }
+    return allocations;
+  };
+  const observerRequestId = generateRandomId();
+  const syncObserverPopup = (entries, action = "update") => {
+    emitDamageSplitPopup(sourceActor, sourceLabel, {
+      totalDamage,
+      allocations: entries
+    }, {
+      requestId: observerRequestId,
+      action,
+      useChatFallback: true
+    });
+  };
+  syncObserverPopup(defaults, "open");
+
+  return new Promise(resolve => {
+    let resolved = false;
+    const finish = value => {
+      if (resolved) return;
+      resolved = true;
+      syncObserverPopup([], "close");
+      resolve(value);
+    };
+
+    createDialog({
+      title: titleLabel,
+      content: buildContent(defaults),
+      buttons: {
+        apply: {
+          label: t("BLOODMAN.Common.Apply"),
+          callback: html => {
+            const entries = collectEntriesFromHtml(html);
+            finish(buildAllocationMap(entries));
+          }
+        },
+        cancel: {
+          label: t("BLOODMAN.Common.Cancel"),
+          callback: () => finish(null)
+        }
+      },
+      default: "apply",
+      render: html => {
+        const syncSummary = () => {
+          const entries = collectEntriesFromHtml(html);
+          html.find("[data-bm-damage-split-field='allocated']").text(String(getEntriesAllocatedTotal(entries)));
+          html.find("[data-bm-damage-split-field='count']").text(String(entries.length));
+          const allocatedCard = html.find("[data-bm-damage-split-field='allocated-card']");
+          allocatedCard.removeClass("is-over is-under is-match").addClass(resolveAllocatedStateClass(entries));
+          syncObserverPopup(entries, "update");
+        };
+        syncSummary();
+        html.on("input change", "input[data-target-id]", () => {
+          syncSummary();
+        });
+      },
+      close: () => finish(null)
+    }, {
+      classes: ["bloodman-damage-dialog", "bloodman-damage-split-dialog"],
+      width: 540
+    }).render(true);
+  });
+}
+
+async function postDamageAttackCancelledMessage(actor, sourceName = "") {
+  const label = tl("BLOODMAN.Chat.AttackCancelled", "Attaque annulée. Aucune ressource n'a été dépensée.");
+  const source = String(sourceName || "").trim();
+  try {
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<p class="bm-damage-chat-cancelled">${source ? `<strong>${escapeHtml(source)}</strong> ` : ""}${escapeHtml(label)}</p>`
+    });
+  } catch (error) {
+    bmLog.warn("damage:cancelled message failed", { error });
+  }
+}
+
+// Closing the split of a multi-target attack cancels the attack, so the split is
+// confirmed before ammo, PP or single-use items are spent.
+async function confirmDamageSplitBeforeSpending(actor, totalDamage, sourceName = "") {
+  const targets = Array.from(game.user?.targets || []);
+  if (targets.length <= 1) return { cancelled: false, allocations: null };
+  const allocations = await promptDamageSplit(actor, totalDamage, targets, { sourceName });
+  if (allocations) return { cancelled: false, allocations };
+  await postDamageAttackCancelledMessage(actor, sourceName);
+  return { cancelled: true, allocations: null };
+}
+
 async function applyDamageToTargets(sourceActor, total, options = {}) {
   const targets = Array.from(game.user.targets || []);
   if (!targets.length) {
@@ -1756,153 +1924,11 @@ async function applyDamageToTargets(sourceActor, total, options = {}) {
   const itemName = String(options.itemName || "");
   const totalDamage = Number.isFinite(Number(options.totalDamage)) ? Number(options.totalDamage) : total;
 
-  const promptDamageSplit = async (totalDamage, targetTokens) => {
-    if (targetTokens.length <= 1) return null;
-    const base = Math.floor(totalDamage / targetTokens.length);
-    const remainder = totalDamage - base * targetTokens.length;
-    const titleLabel = tl("BLOODMAN.Dialogs.DamageSplit.Title", "Repartition des degats");
-    const eyebrowLabel = tl("BLOODMAN.Dialogs.DamageSplit.Eyebrow", "Repartition");
-    const sourceLabel = String(options?.sourceName || "").trim() || tl("BLOODMAN.Common.SimpleAttack", "Attaque");
-    const rolledTotalLabel = tl("BLOODMAN.Dialogs.DamageSplit.RolledTotal", "Jet");
-    const allocatedTotalLabel = tl("BLOODMAN.Dialogs.DamageSplit.AllocatedTotal", "Total attribue");
-    const targetCountLabel = tl("BLOODMAN.Dialogs.DamageSplit.TargetCount", "Cibles");
-    const freeHintLabel = tl(
-      "BLOODMAN.Dialogs.DamageSplit.FreeHint",
-      "Le total attribue peut etre libre et depasser le jet."
-    );
-    const defaults = targetTokens.map((token, index) => {
-      const targetActor = getTokenActor(token);
-      const displayName = resolveCombatTargetName(
-        token?.name || token?.document?.name,
-        targetActor?.name,
-        "Cible"
-      );
-      return {
-      id: token.id,
-      name: displayName,
-      value: base + (index < remainder ? 1 : 0)
-      };
-    });
-
-    const byName = new Map();
-    for (const entry of defaults) {
-      const count = byName.get(entry.name) || 0;
-      byName.set(entry.name, count + 1);
-    }
-    for (const [name, count] of byName.entries()) {
-      if (count <= 1) continue;
-      let index = 0;
-      for (const entry of defaults) {
-        if (entry.name !== name) continue;
-        index += 1;
-        entry.name = `${name} #${index}`;
-      }
-    }
-
-    const getEntriesAllocatedTotal = entries => computeDamageSplitAllocatedTotal(entries, { toFiniteNumber: toNonNegativeInt });
-    const resolveAllocatedStateClass = entries => resolveDamageSplitAllocatedState(totalDamage, getEntriesAllocatedTotal(entries), {
-      toFiniteNumber: toNonNegativeInt
-    });
-    const buildContent = entries => buildDamageSplitDialogContent({
-      actorDisplay: String(sourceActor?.name || "").trim() || tl("BLOODMAN.Common.Name", "Acteur"),
-      sourceDisplay: sourceLabel,
-      totalDamage,
-      allocations: entries,
-      labels: {
-        eyebrow: eyebrowLabel,
-        title: titleLabel,
-        rolledTotal: rolledTotalLabel,
-        allocatedTotal: allocatedTotalLabel,
-        targetCount: targetCountLabel,
-        freeHint: freeHintLabel
-      },
-      editable: true,
-      escapeHtml
-    });
-    const collectEntriesFromHtml = html => {
-      const entries = [];
-      html.find("input[data-target-id]").each((_, input) => {
-        entries.push({
-          id: String(input?.dataset?.targetId || "").trim(),
-          name: String(input?.dataset?.targetName || "").trim() || "Cible",
-          value: toNonNegativeInt(input?.value, 0)
-        });
-      });
-      return entries;
-    };
-    const buildAllocationMap = entries => {
-      const allocations = {};
-      for (const entry of entries) {
-        if (!entry?.id) continue;
-        allocations[entry.id] = toNonNegativeInt(entry.value, 0);
-      }
-      return allocations;
-    };
-    const observerRequestId = generateRandomId();
-    const syncObserverPopup = (entries, action = "update") => {
-      emitDamageSplitPopup(sourceActor, sourceLabel, {
-        totalDamage,
-        allocations: entries
-      }, {
-        requestId: observerRequestId,
-        action,
-        useChatFallback: true
-      });
-    };
-    syncObserverPopup(defaults, "open");
-
-    return new Promise(resolve => {
-      let resolved = false;
-      const finish = value => {
-        if (resolved) return;
-        resolved = true;
-        syncObserverPopup([], "close");
-        resolve(value);
-      };
-
-      createDialog({
-        title: titleLabel,
-        content: buildContent(defaults),
-        buttons: {
-          apply: {
-            label: t("BLOODMAN.Common.Apply"),
-            callback: html => {
-              const entries = collectEntriesFromHtml(html);
-              finish(buildAllocationMap(entries));
-            }
-          },
-          cancel: {
-            label: t("BLOODMAN.Common.Cancel"),
-            callback: () => finish(null)
-          }
-        },
-        default: "apply",
-        render: html => {
-          const syncSummary = () => {
-            const entries = collectEntriesFromHtml(html);
-            html.find("[data-bm-damage-split-field='allocated']").text(String(getEntriesAllocatedTotal(entries)));
-            html.find("[data-bm-damage-split-field='count']").text(String(entries.length));
-            const allocatedCard = html.find("[data-bm-damage-split-field='allocated-card']");
-            allocatedCard.removeClass("is-over is-under is-match").addClass(resolveAllocatedStateClass(entries));
-            syncObserverPopup(entries, "update");
-          };
-          syncSummary();
-          html.on("input change", "input[data-target-id]", () => {
-            syncSummary();
-          });
-        },
-        close: () => finish(null)
-      }, {
-        classes: ["bloodman-damage-dialog", "bloodman-damage-split-dialog"],
-        width: 540
-      }).render(true);
-    });
-  };
-
-  let allocations = null;
-  if (targets.length > 1) {
-    allocations = await promptDamageSplit(totalDamage, targets);
-    if (!allocations) return { outputs: [], contextTargets: [] };
+  // The split is normally confirmed by the caller before any resource is spent.
+  let allocations = options.allocations && typeof options.allocations === "object" ? options.allocations : null;
+  if (!allocations && targets.length > 1) {
+    allocations = await promptDamageSplit(sourceActor, totalDamage, targets, { sourceName: options?.sourceName });
+    if (!allocations) return { outputs: [], contextTargets: [], cancelled: true };
   }
 
   for (const token of targets) {
@@ -2056,6 +2082,18 @@ export async function doDamageRoll(actor, item) {
   const sourceName = item?.name || "";
   const targetNames = getCurrentDamageTargetNames();
 
+  roll.toMessage({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    flavor: buildDamageFlavor(actor, totalDamage, config, sourceName, damageOutcome.modeTag, {
+      targetNames,
+      rollResults: damageOutcome.rollResults
+    }),
+    flags: buildChatRollFlags(CHAT_ROLL_TYPES.DAMAGE)
+  });
+
+  const split = await confirmDamageSplitBeforeSpending(actor, totalDamage, sourceName);
+  if (split.cancelled) return null;
+
   if (consumesAmmo) {
     if (usesDirectStock) {
       const nextStock = Math.max(0, ammoStock - 1);
@@ -2079,33 +2117,28 @@ export async function doDamageRoll(actor, item) {
           error
         });
         safeWarn(tl("BLOODMAN.Notifications.ActorUpdateRequiresGM", "Mise a jour impossible: aucun MJ ou assistant actif."));
+        await postDamageAttackCancelledMessage(actor, sourceName);
         return null;
       }
     }
   }
 
-  roll.toMessage({
-    speaker: ChatMessage.getSpeaker({ actor }),
-    flavor: buildDamageFlavor(actor, totalDamage, config, sourceName, damageOutcome.modeTag, {
-      targetNames,
-      rollResults: damageOutcome.rollResults
-    }),
-    flags: buildChatRollFlags(CHAT_ROLL_TYPES.DAMAGE)
-  });
-
   const applyResult = await applyDamageToTargets(
     actor,
     totalDamage,
-    buildDamageApplyOptions(actor, config, damageOutcome, {
-      sourceName,
-      inputPayload: backendInput,
-      rollId,
-      itemId: item?.id || "",
-      itemType: item?.type || "",
-      itemName: sourceName,
-      ignoreArmor,
-      totalDamage
-    })
+    {
+      ...buildDamageApplyOptions(actor, config, damageOutcome, {
+        sourceName,
+        inputPayload: backendInput,
+        rollId,
+        itemId: item?.id || "",
+        itemType: item?.type || "",
+        itemName: sourceName,
+        ignoreArmor,
+        totalDamage
+      }),
+      allocations: split.allocations
+    }
   );
   return {
     roll,
@@ -2198,6 +2231,18 @@ export async function doDirectDamageRoll(actor, formula, sourceName = "", option
   });
   if (!config) return null;
 
+  // canRoll only checks (e.g. enough PP); spendResources spends once the attack is confirmed.
+  if (typeof options.canRoll === "function") {
+    let allowed = false;
+    try {
+      allowed = Boolean(await options.canRoll(config));
+    } catch (error) {
+      bmLog.error("damage:canRoll failed", { error });
+      allowed = false;
+    }
+    if (!allowed) return null;
+  }
+
   if (typeof options.beforeRoll === "function") {
     let allowed = false;
     try {
@@ -2228,19 +2273,38 @@ export async function doDirectDamageRoll(actor, formula, sourceName = "", option
     flags: buildChatRollFlags(CHAT_ROLL_TYPES.DAMAGE)
   });
 
+  const split = await confirmDamageSplitBeforeSpending(actor, totalDamage, resolvedSource);
+  if (split.cancelled) return null;
+  if (typeof options.spendResources === "function") {
+    let spent = false;
+    try {
+      spent = Boolean(await options.spendResources(config));
+    } catch (error) {
+      bmLog.error("damage:spendResources failed", { error });
+      spent = false;
+    }
+    if (!spent) {
+      await postDamageAttackCancelledMessage(actor, resolvedSource);
+      return null;
+    }
+  }
+
   const applyResult = await applyDamageToTargets(
     actor,
     totalDamage,
-    buildDamageApplyOptions(actor, config, damageOutcome, {
-      sourceName: resolvedSource,
-      inputPayload: backendInput,
-      rollId,
-      itemId: String(options?.itemId || ""),
-      itemType: String(options?.itemType || ""),
-      itemName: resolvedSource,
-      ignoreArmor,
-      totalDamage
-    })
+    {
+      ...buildDamageApplyOptions(actor, config, damageOutcome, {
+        sourceName: resolvedSource,
+        inputPayload: backendInput,
+        rollId,
+        itemId: String(options?.itemId || ""),
+        itemType: String(options?.itemType || ""),
+        itemName: resolvedSource,
+        ignoreArmor,
+        totalDamage
+      }),
+      allocations: split.allocations
+    }
   );
   return {
     roll,

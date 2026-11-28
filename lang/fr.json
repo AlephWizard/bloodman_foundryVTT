@@ -346,6 +346,7 @@
       "LogLevelDebug": "Debug"
     },
     "Chat": {
+      "AttackCancelled": "Attaque annulée. Aucune ressource n'a été dépensée.",
       "RollTypes": {
         "Generic": "Jet",
         "Characteristic": "Caracteristique",
