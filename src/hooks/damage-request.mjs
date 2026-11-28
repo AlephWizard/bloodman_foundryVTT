@@ -97,7 +97,7 @@ export function buildDamageRequestHooks({
           // Save HP and the contribution replaced by a future reroll together.
           await tokenDoc.update({
             "delta.system.resources.pv.current": hpAfter,
-            ...buildAppliedDamageUpdate(data, target, applied, share)
+            ...buildAppliedDamageUpdate(data, target, applied, share, tokenDoc)
           }, { bloodmanAllowVitalResourceUpdate: true });
           return applied;
         });

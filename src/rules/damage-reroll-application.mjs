@@ -5,6 +5,9 @@ import { toBooleanFlag } from "./damage-payload-fields.mjs";
 // A revision and the HP adjustment are saved together, so a replay cannot credit HP twice.
 const queues = new Map();
 const LEDGER_PATH = "flags.bloodman.damageRolls";
+// Only the latest roll of an attacker can be rerolled: older entries are pruned so
+// a long campaign does not grow the target document forever.
+export const DAMAGE_LEDGER_MAX_ENTRIES = 30;
 
 export async function withDamageDocumentLock(document, operation) {
   const key = (document?.isToken ? document.token?.uuid : null) || document?.uuid || document;
@@ -31,16 +34,37 @@ function ledger(document) {
   return document?.flags?.bloodman?.damageRolls || {};
 }
 
+function getDeletionOperator() {
+  const ForcedDeletion = globalThis.foundry?.data?.operators?.ForcedDeletion;
+  return typeof ForcedDeletion === "function" ? new ForcedDeletion() : null;
+}
+
+// Deletions keeping the newest entries once a new key is added. Entries written before
+// timestamps existed count as the oldest.
+export function buildDamageLedgerPruneUpdate(document, addedKey = "", maxEntries = DAMAGE_LEDGER_MAX_ENTRIES) {
+  const entries = Object.entries(ledger(document)).filter(([key]) => key !== addedKey);
+  const overflow = entries.length + (addedKey ? 1 : 0) - Math.max(1, Number(maxEntries) || DAMAGE_LEDGER_MAX_ENTRIES);
+  if (overflow <= 0) return {};
+  const deletion = getDeletionOperator();
+  if (!deletion) return {};
+  entries.sort((left, right) => (Number(left[1]?.at) || 0) - (Number(right[1]?.at) || 0));
+  const update = {};
+  for (const [key] of entries.slice(0, overflow)) update[`${LEDGER_PATH}.${key}`] = deletion;
+  return update;
+}
+
 function nonNegative(value) {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? Math.max(0, numeric) : 0;
 }
 
-export function buildAppliedDamageUpdate(data, target, result, share) {
+export function buildAppliedDamageUpdate(data, target, result, share, document = null) {
   const key = rollKey(data, target);
   if (!key || !Number.isFinite(Number(result?.finalDamage))) return {};
   return {
+    ...(document ? buildDamageLedgerPruneUpdate(document, key) : {}),
     [`${LEDGER_PATH}.${key}`]: {
+      at: Date.now(),
       revision: 0,
       share: nonNegative(share),
       finalDamage: nonNegative(result.finalDamage),
@@ -56,10 +80,11 @@ export function buildAppliedDamageUpdate(data, target, result, share) {
 }
 
 export async function rememberAppliedDamage(document, data, target, result, share) {
-  const update = buildAppliedDamageUpdate(data, target, result, share);
-  if (!document?.update || !Object.keys(update).length) return;
+  if (!document?.update || !rollKey(data, target)) return;
   await withDamageDocumentLock(document, async () => {
     if (Object.hasOwn(ledger(document), rollKey(data, target))) return;
+    const update = buildAppliedDamageUpdate(data, target, result, share, document);
+    if (!Object.keys(update).length) return;
     await document.update(update, { render: false });
   });
 }
@@ -104,7 +129,7 @@ export async function applyDamageReroll({
       paInitial: nonNegative(paInitial), paEffective, pa: paEffective, ignoreArmor, revision, share: nonNegative(share) };
     await document.update({
       [hpPath]: hpAfter,
-      [`${LEDGER_PATH}.${key}`]: { revision, share: nonNegative(share), finalDamage, appliedDamage,
+      [`${LEDGER_PATH}.${key}`]: { at: Date.now(), revision, share: nonNegative(share), finalDamage, appliedDamage,
         penetration: result.penetration, ignoreArmor, requestId }
     }, { bloodmanAllowVitalResourceUpdate: true });
     return result;
