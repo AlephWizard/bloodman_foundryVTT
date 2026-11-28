@@ -1,0 +1,21 @@
+# Dépendances et outils de développement
+node_modules/
+npm-debug.log*
+*.log
+
+# Éditeurs
+.vscode/
+.idea/
+
+# Réglages locaux de Claude Code
+.claude/settings.local.json
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Compendiums LevelDB, si des packs sont ajoutés un jour (verrous et journaux)
+packs/**/LOCK
+packs/**/LOG
+packs/**/LOG.old
