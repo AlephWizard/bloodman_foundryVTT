@@ -107,6 +107,9 @@ Objectif: valider rapidement le systeme Bloodman dans Foundry VTT v14 apres une 
 - [ ] Tester un pouvoir qui soigne.
 - [ ] Tester un partage de degats si plusieurs cibles sont selectionnees.
 - [ ] Verifier qu'aucun message HTML non echappe n'apparait dans le chat.
+- [ ] Saisir une formule de degats invalide puis cliquer sur `Lancer` : un avertissement apparait et la fenetre reste ouverte pour corriger.
+- [ ] Cote joueur, ouvrir la fenetre de degats puis fermer le navigateur du joueur : la fenetre de suivi du MJ se ferme.
+- [ ] Cote joueur, modifier vite les valeurs de la fenetre de degats juste apres son ouverture : le MJ ne voit qu'une seule fenetre de suivi.
 
 ## PV Critiques Et Statuts
 

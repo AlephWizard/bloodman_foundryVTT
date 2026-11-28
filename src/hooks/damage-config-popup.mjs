@@ -159,10 +159,11 @@ export function buildDamageConfigPopupHooks({
 
     const state = buildDamageConfigObserverState(data);
     const existing = requestId ? activeDamageConfigPopups.get(requestId) : null;
-    if (existing?.element?.length) {
-      return updateDamageConfigObserverDialog(existing, state);
+    if (existing) {
+      // A popup still rendering has no element yet: keep it rather than opening a second one.
+      if (existing.element?.length) return updateDamageConfigObserverDialog(existing, state);
+      return true;
     }
-    if (existing) activeDamageConfigPopups.delete(requestId);
 
     const content = getDamageConfigObserverContent(state);
     const dialog = createPopupDialog(
@@ -203,7 +204,19 @@ export function buildDamageConfigPopupHooks({
     return shown;
   }
 
+  // Requests ids are prefixed with the authenticated sender id ("userId:id").
+  function closeObserverPopupsForUser(userId) {
+    const prefix = `${String(userId || "").trim()}:`;
+    if (prefix === ":") return 0;
+    let closed = 0;
+    for (const requestId of [...activeDamageConfigPopups.keys()]) {
+      if (requestId.startsWith(prefix) && closeDamageConfigObserverDialog(requestId)) closed += 1;
+    }
+    return closed;
+  }
+
   return {
+    closeObserverPopupsForUser,
     canCurrentUserReceiveDamageConfigPopup,
     showDamageConfigObserverPopup,
     handleDamageConfigPopupMessage

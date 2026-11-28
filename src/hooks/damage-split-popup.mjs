@@ -168,10 +168,11 @@ export function buildDamageSplitPopupHooks({
 
     const state = buildDamageSplitObserverState(data);
     const existing = requestId ? activeDamageSplitPopups.get(requestId) : null;
-    if (existing?.element?.length) {
-      return updateDamageSplitObserverDialog(existing, state);
+    if (existing) {
+      // A popup still rendering has no element yet: keep it rather than opening a second one.
+      if (existing.element?.length) return updateDamageSplitObserverDialog(existing, state);
+      return true;
     }
-    if (existing) activeDamageSplitPopups.delete(requestId);
 
     const dialog = createPopupDialog(
       {
@@ -209,7 +210,19 @@ export function buildDamageSplitPopupHooks({
     return shown;
   }
 
+  // Requests ids are prefixed with the authenticated sender id ("userId:id").
+  function closeObserverPopupsForUser(userId) {
+    const prefix = `${String(userId || "").trim()}:`;
+    if (prefix === ":") return 0;
+    let closed = 0;
+    for (const requestId of [...activeDamageSplitPopups.keys()]) {
+      if (requestId.startsWith(prefix) && closeDamageSplitObserverDialog(requestId)) closed += 1;
+    }
+    return closed;
+  }
+
   return {
+    closeObserverPopupsForUser,
     canCurrentUserReceiveDamageSplitPopup,
     showDamageSplitObserverPopup,
     handleDamageSplitPopupMessage

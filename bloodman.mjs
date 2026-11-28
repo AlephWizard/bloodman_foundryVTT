@@ -2488,6 +2488,12 @@ const damageSplitPopupHooks = buildDamageSplitPopupHooks({
   logWarn: (...args) => bmLog.warn(...args)
 });
 const { handleDamageSplitPopupMessage } = damageSplitPopupHooks;
+// A player who disconnects mid-roll never sends "close": drop the observer popups they opened.
+Hooks.on("userConnected", (user, connected) => {
+  if (connected) return;
+  damageConfigPopupHooks.closeObserverPopupsForUser(user?.id);
+  damageSplitPopupHooks.closeObserverPopupsForUser(user?.id);
+});
 
 const powerUsePopupHooks = buildPowerUsePopupHooks({
   hasSocket,
