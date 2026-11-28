@@ -2,6 +2,25 @@
 
 Audit réalisé le 28 novembre 2026, en lecture seule, sur le commit `d0dbc7c` « objet_ignore_armure ».
 
+## Suivi des corrections
+
+Les corrections sont faites sur la branche `chantier-audit`. La version d'avant le chantier est marquée par le tag `V1.28.11.2026-stable` sur GitHub (commit `d0dbc7c`).
+
+| Point | État | Commit |
+|---|---|---|
+| B1, automatismes réservés au MJ principal | Corrigé, à tester en jeu avec deux comptes MJ | `mj_principal_automatismes` |
+| B2, annulation de la répartition | Corrigé. Le jet reste visible, suivi de « Attaque annulée », et rien n'est dépensé. | `annulation_repartition_degats` |
+| M1, saisie invalide dans la fenêtre de dégâts | Corrigé, la fenêtre reste ouverte | `dialogues_saisie_invalide` |
+| M12, bouton bloqué après une erreur | Corrigé | `dialogues_saisie_invalide` |
+| M16, messages de jet attendus | Corrigé | `dialogues_saisie_invalide` |
+| M4, purge du registre des dégâts | Corrigé, 30 entrées gardées par cible | `purge_registre_degats` |
+| M2 et M3, affichage de l'option « ignore armure » | Corrigé | `ignore_armure_affichage` |
+| B4, filet de sécurité pour la V16 | Fait. La migration complète de la feuille d'objet reste à faire. | `filet_securite_appv1` |
+| `.gitignore` | Ajouté | `gitignore` |
+| M6, plafonner les dégâts relayés | Abandonné. La fenêtre de répartition permet volontairement d'attribuer plus que le jet. | |
+| M5, écriture en une fois | Reporté, cas d'échec rare et correction lourde pour les tokens non liés | |
+| B3, M7 et autres points visuels | En attente, à coordonner avec la refonte visuelle | |
+
 ## État du dépôt au moment de l'audit
 
 | Point vérifié | Constat |
@@ -34,7 +53,7 @@ La dernière modification (les objets qui ignorent l'armure) fonctionne sur tous
 
 Les problèmes les plus utiles à corriger sont les suivants.
 
-1. **Deux comptes MJ connectés en même temps.** Avec un MJ et un assistant, ou un MJ ouvert dans deux onglets, plusieurs automatismes se déclenchent deux fois (statuts à 0 PV, images et noms des tokens, compteurs de tours).
+1. **Deux comptes MJ connectés en même temps.** Avec un MJ et un assistant connectés en même temps, plusieurs automatismes se déclenchent deux fois (statuts à 0 PV, images et noms des tokens, compteurs de tours).
 2. **La fenêtre de répartition des dégâts entre plusieurs cibles.** La fermer ou cliquer sur « Annuler » n'applique aucun dégât, mais la munition, les PP ou l'objet à usage unique sont quand même dépensés.
 3. **Le style des fenêtres de dialogue.** Une partie de la mise en forme prévue ne s'applique pas, à cause d'une balise de formulaire en double.
 4. **L'avenir du système.** La feuille d'objet utilise l'ancien cadre de fenêtres de Foundry. Il fonctionne encore mais sera supprimé en V16. Tel que le code est écrit, le système entier refusera alors de se charger.
@@ -64,10 +83,10 @@ Aucun bug **bloquant** n'a été trouvé sur Foundry 14.371.
 |---|---|
 | Fichiers et lignes | `src/hooks/actor-update.mjs:128`, `:147`, `:158`, `:217` · `src/hooks/token-combat.mjs:167`, `:174`, `:375` · `bloodman.mjs:2795`, `:2823`, `:2849` · `src/rules/zero-pv-status.mjs:203` · `bloodman.mjs:3253` (migrations) |
 | Cause | Ces traitements ne vérifient que `game.user.isGM`. Or ce test est vrai pour tout MJ et pour tout assistant MJ (vérifié dans `common/documents/user.mjs:124` de Foundry). Le système possède pourtant déjà une élection de MJ principal (`isCurrentUserPrimaryPrivilegedOperator`), qu'il utilise pour les requêtes de joueurs et les marqueurs d'action. |
-| Effet en jeu | Avec un MJ et un assistant connectés, ou un MJ ouvert dans deux onglets, les statuts à 0 PV (saignement, mort), l'état blessé, les images et les noms des tokens sont recalculés et écrits deux fois. Des statuts peuvent apparaître en double un instant. Les compteurs de tours du HUD peuvent baisser de deux crans au lieu d'un. Si deux MJ se connectent en même temps, les migrations peuvent tourner deux fois. |
+| Effet en jeu | Avec un MJ et un assistant connectés, les statuts à 0 PV (saignement, mort), l'état blessé, les images et les noms des tokens sont recalculés et écrits deux fois. Des statuts peuvent apparaître en double un instant. Les compteurs de tours du HUD peuvent baisser de deux crans au lieu d'un. Si deux MJ se connectent en même temps, les migrations peuvent tourner deux fois. |
 | Correction | Remplacer `game.user.isGM` par `isCurrentUserPrimaryPrivilegedOperator()` dans ces fonctions, comme c'est déjà fait dans `src/ui/token-action-markers.mjs:569`. |
 | Effort | 1 à 2 h |
-| Statut | Confirmé dans le code. L'effet exact (doublons visibles, compteurs) est à tester en jeu avec deux comptes MJ. |
+| Statut | Confirmé dans le code. L'effet exact (doublons visibles, compteurs) est à tester en jeu avec deux comptes MJ. Un même compte MJ ouvert dans deux onglets n'est pas couvert, car les deux onglets portent le même identifiant d'utilisateur. Foundry a la même limite. |
 
 #### B2. Annuler la répartition multi-cibles dépense quand même les ressources
 
@@ -260,7 +279,6 @@ Prévoir un monde de test avec un MJ, un joueur et, pour certains tests, un seco
 
 **Étape 3, données de combat (environ une journée).**
 - M4 et M5, purger le registre des dégâts et l'écrire en une seule fois.
-- M6, plafonner les dégâts relayés.
 - Q2 et Q3, ajuster le calcul de l'armure selon tes réponses.
 
 **Étape 4, préparation d'une publication (une demi-journée à une journée).**
