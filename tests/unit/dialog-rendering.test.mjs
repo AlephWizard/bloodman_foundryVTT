@@ -22,10 +22,11 @@ class DialogV2Double extends EventTarget {
   async submit(action, event = { type: "click" }) {
     const button = this.options.buttons.find(entry => entry.action === action);
     const target = { dataset: { action } };
-    // DialogV2 awaits the button, substitutes its action for a nullish result, then closes.
+    // DialogV2 awaits the button, substitutes its action for a nullish result, calls submit,
+    // then closes only when form.closeOnSubmit is true (its default).
     const result = (await button.callback(event, target, this)) ?? action;
     await this.options.submit?.(result, this);
-    await this.close({ submitted: true });
+    if (this.options.form?.closeOnSubmit !== false) await this.close({ submitted: true });
     return result;
   }
 
@@ -118,7 +119,7 @@ test("legacy buttons close after their callback, including undefined results and
   });
 });
 
-test("async button callbacks finish before closing and retain false results", async () => {
+test("async button callbacks finish before closing, and a false result keeps the dialog open", async () => {
   await withFoundry(v2Namespace, async () => {
     let finishButton;
     const pendingButton = new Promise(resolve => { finishButton = resolve; });
@@ -137,7 +138,24 @@ test("async button callbacks finish before closing and retain false results", as
     assert.deepEqual(calls, ["button started"]);
     finishButton();
     assert.equal(await submission, false);
-    assert.deepEqual(calls, ["button started", "button finished", "close"]);
+    assert.deepEqual(calls, ["button started", "button finished"]);
+    assert.equal(dialog.instance.closed, false);
+  });
+});
+
+test("an invalid submission can be corrected, then the next valid one closes", async () => {
+  await withFoundry(v2Namespace, async () => {
+    let attempts = 0;
+    let closeCount = 0;
+    const dialog = renderBloodmanDialog({
+      buttons: { roll: { callback: () => { attempts += 1; return attempts === 1 ? false : undefined; } } },
+      close: () => { closeCount += 1; }
+    });
+    assert.equal(await dialog.instance.submit("roll"), false);
+    assert.equal(dialog.instance.closed, false);
+    assert.equal(await dialog.instance.submit("roll"), "roll");
+    assert.equal(dialog.instance.closed, true);
+    assert.equal(closeCount, 1);
   });
 });
 
@@ -164,17 +182,32 @@ test("rejected async close callbacks are handled without an unhandled rejection"
   });
 });
 
-test("failed async button callbacks keep the dialog open", async () => {
+test("failed async button callbacks are reported and keep the dialog usable", async () => {
   await withFoundry(v2Namespace, async () => {
-    let closeCount = 0;
-    const failure = new Error("button failed");
-    const dialog = renderBloodmanDialog({
-      buttons: { ok: { callback: async () => { throw failure; } } },
-      close: () => { closeCount += 1; }
-    });
-    await assert.rejects(dialog.instance.submit("ok"), error => error === failure);
-    assert.equal(dialog.instance.closed, false);
-    assert.equal(closeCount, 0);
+    const previousError = console.error;
+    const previousUi = globalThis.ui;
+    const errors = [];
+    const notified = [];
+    console.error = (...args) => errors.push(args);
+    globalThis.ui = { notifications: { error: message => notified.push(message) } };
+    try {
+      let closeCount = 0;
+      const failure = new Error("button failed");
+      const dialog = renderBloodmanDialog({
+        buttons: { ok: { callback: async () => { throw failure; } } },
+        close: () => { closeCount += 1; }
+      });
+      assert.equal(await dialog.instance.submit("ok"), false);
+      assert.equal(dialog.instance.closed, false);
+      assert.equal(closeCount, 0);
+      assert.deepEqual(notified, ["button failed"]);
+      assert.equal(errors.length, 1);
+      assert.equal(errors[0][1].error, failure);
+    } finally {
+      console.error = previousError;
+      if (previousUi === undefined) delete globalThis.ui;
+      else globalThis.ui = previousUi;
+    }
   });
 });
 

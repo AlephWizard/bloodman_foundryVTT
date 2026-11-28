@@ -25,9 +25,16 @@ function createDialogV2Shim(config = {}, options = {}) {
       action,
       label: String(buttonConfig?.label ?? action),
       default: defaultAction ? action === defaultAction : false,
-      callback: (event, button, dialog) => {
+      callback: async (event, button, dialog) => {
         if (typeof legacyCallback !== "function") return action;
-        return legacyCallback(toDialogHtmlLike(dialog), event, button, dialog);
+        try {
+          return await legacyCallback(toDialogHtmlLike(dialog), event, button, dialog);
+        } catch (error) {
+          // DialogV2 keeps its buttons disabled when a callback throws: report and keep the dialog usable.
+          bmLog.error("dialog-v2 button callback failed", { title: String(normalizedConfig.title || ""), action, error });
+          globalThis.ui?.notifications?.error?.(String(error?.message || error || "Erreur"));
+          return false;
+        }
       }
     };
   });
@@ -37,6 +44,12 @@ function createDialogV2Shim(config = {}, options = {}) {
     rejectClose: false,
     window: {
       title: String(normalizedConfig.title || "")
+    },
+    // A legacy callback returning false keeps the dialog open (e.g. invalid input); anything else closes it.
+    form: { closeOnSubmit: false },
+    submit: async (result, dialog) => {
+      if (result === false) return;
+      await dialog.close();
     },
     buttons
   };

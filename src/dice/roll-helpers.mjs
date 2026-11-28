@@ -1601,7 +1601,7 @@ export async function doCharacteristicRoll(actor, key, options = {}) {
       // Do not fallback to Roll.toMessage here: leaking a placeholder to non-GM users is worse than no chat message.
     }
   } else {
-    r.toMessage(messageData);
+    await r.toMessage(messageData);
   }
   return { roll: r, success, effective, critical };
 }
@@ -2082,7 +2082,7 @@ export async function doDamageRoll(actor, item) {
   const sourceName = item?.name || "";
   const targetNames = getCurrentDamageTargetNames();
 
-  roll.toMessage({
+  await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor: buildDamageFlavor(actor, totalDamage, config, sourceName, damageOutcome.modeTag, {
       targetNames,
@@ -2193,7 +2193,7 @@ export async function doHealRoll(actor, item, options = {}) {
     }
   }
 
-  roll.toMessage({
+  await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor: t("BLOODMAN.Rolls.Heal.Gain", { name: resolvedTargetActor.name, amount: roll.total }),
     flags: buildChatRollFlags(
@@ -2264,7 +2264,7 @@ export async function doDirectDamageRoll(actor, formula, sourceName = "", option
   const resolvedSource = sourceName || "";
   const targetNames = getCurrentDamageTargetNames();
 
-  roll.toMessage({
+  await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor: buildDamageFlavor(actor, totalDamage, config, resolvedSource, damageOutcome.modeTag, {
       targetNames,
@@ -2342,7 +2342,7 @@ export async function doGrowthRoll(actor, key) {
     { allowCharacteristicBase: true }
   );
 
-  roll.toMessage({
+  await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor: buildCharacteristicSummaryFlavor({ outcome, characteristicLabel, rollTotal, success }),
     flags: buildChatRollFlags(CHAT_ROLL_TYPES.EXPERIENCE)
