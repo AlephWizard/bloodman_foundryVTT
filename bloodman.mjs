@@ -273,8 +273,13 @@ import {
 } from "./src/rules/actor-updates.mjs";
 import { t, tl } from "./src/core/localization.mjs";
 
-const BaseActorSheet = getLegacyApplicationClass("ActorSheet");
-const BaseItemSheet = getLegacyApplicationClass("ItemSheet");
+// AppV1 (deprecated since V13) is scheduled for removal in V16. The V1 classes below are
+// declared when this module loads, so an empty base keeps the system loadable without AppV1.
+// The item sheet still needs an ApplicationV2 rewrite to work once AppV1 is gone.
+const LegacyActorSheet = getLegacyApplicationClass("ActorSheet");
+const LegacyItemSheet = getLegacyApplicationClass("ItemSheet");
+const BaseActorSheet = LegacyActorSheet || class {};
+const BaseItemSheet = LegacyItemSheet || class {};
 const ActorsCollection = getDocumentCollectionClass("Actors");
 const ItemsCollection = getDocumentCollectionClass("Items");
 
@@ -2966,8 +2971,8 @@ Hooks.once("init", () => {
     itemSheetClass: BloodmanItemSheet,
     actorsCollection: ActorsCollection,
     itemsCollection: ItemsCollection,
-    baseActorSheet: BaseActorSheet,
-    baseItemSheet: BaseItemSheet,
+    baseActorSheet: LegacyActorSheet,
+    baseItemSheet: LegacyItemSheet,
     logger: bmLog
   });
 

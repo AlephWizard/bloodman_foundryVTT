@@ -55,6 +55,10 @@ function run() {
 
   const mainSource = readText("bloodman.mjs");
   assert.equal(mainSource.includes('import("./src/migrations/index.mjs")'), true);
+
+  // AppV1 disappears in V16: the V1 sheet classes must not break module loading.
+  assert.equal(mainSource.includes('const BaseActorSheet = LegacyActorSheet || class {};'), true);
+  assert.equal(mainSource.includes('const BaseItemSheet = LegacyItemSheet || class {};'), true);
 }
 
 run();
