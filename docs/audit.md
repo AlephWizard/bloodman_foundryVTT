@@ -19,6 +19,7 @@ Les corrections sont faites sur la branche `chantier-audit`. La version d'avant 
 | `.gitignore` | Ajouté | `gitignore` |
 | M6, plafonner les dégâts relayés | Abandonné. La fenêtre de répartition permet volontairement d'attribuer plus que le jet. | |
 | M5, écriture en une fois | Reporté, cas d'échec rare et correction lourde pour les tokens non liés | |
+| M11, fenêtres de suivi MJ orphelines | Corrigé | `fenetres_suivi_mj` |
 | B3, M7 et autres points visuels | En attente, à coordonner avec la refonte visuelle | |
 
 ## État du dépôt au moment de l'audit
@@ -141,7 +142,7 @@ Aucun bug **bloquant** n'a été trouvé sur Foundry 14.371.
 | M14 | Patches de Foundry sans libWrapper | `src/rules/combatant-initiative-patch.mjs:40` · `src/ui/token-hud.mjs:956` · `src/ui/token-effect-background.mjs:72` | Fonctionne en 14.371. Un module qui modifie les mêmes méthodes peut entrer en conflit. | Utiliser une classe `Combatant` dédiée via `CONFIG.Combatant.documentClass`, et libWrapper ou les hooks pour le reste | une demi-journée | Confirmé dans le code |
 | M15 | Code mort | `rollHelpers.mjs`, `utils/*.mjs`, `src/rules/boolean-flags.mjs` (jamais importés) · `bloodman.mjs:960` et `src/dice/roll-helpers.mjs:58` (canal de secours par chat désactivé) · `src/hooks/damage-config-popup.mjs:32` et voisins (repli `globalThis.Dialog`) · `src/sheets/register-sheets.mjs:32` et `:44` (Foundry V14 n'enregistre plus de feuille « core » pour les acteurs et objets) | Aucun effet en jeu. Code plus long à lire. Aucun module `bm-*` n'utilise ces fichiers. | Supprimer | 1 à 2 h | Confirmé dans le code |
 | M16 | Message de jet envoyé sans attendre | `src/dice/roll-helpers.mjs:1604`, `:2087`, `:2163`, `:2222`, `:2281` | En cas d'erreur à la création du message, rien n'est signalé et l'erreur part dans la console | Ajouter `await` | < 30 min | Confirmé dans le code |
-| M17 | Aucune barre de token par défaut | `system.json` (pas de `primaryTokenAttribute`) | Sans modèle de données ni `template.json`, Foundry ne peut pas proposer d'attribut par défaut pour les barres des nouveaux tokens | Ajouter `"primaryTokenAttribute": "resources.pv"` et `"secondaryTokenAttribute": "resources.pp"` | < 30 min | À tester en jeu |
+| M17 | Aucune barre de token par défaut | `system.json` (pas de `primaryTokenAttribute`) | Sans modèle de données ni `template.json`, Foundry ne peut pas proposer d'attribut par défaut pour les barres des nouveaux tokens | Les barres de Foundry attendent un objet avec `value` et `max`, or les PV sont stockés sous `current` et `max`. Il faut donc d’abord un modèle de données (ou un champ `value`), puis déclarer `primaryTokenAttribute` | Avec les modèles de données | À tester en jeu |
 
 ## Les trois points demandés
 
