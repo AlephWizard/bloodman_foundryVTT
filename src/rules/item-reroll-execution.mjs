@@ -201,7 +201,8 @@ export function createItemRerollExecutionRules({
         speakerAlias: attackerName || targetName, attackerName, formula, rollResults, bonusBrut,
         penetration: penetrationValue, rolledTotalDamage, assignedDamage: target.share,
         paInitial: result.paInitial, paEffective: result.paEffective, finalDamage: result.finalDamage,
-        hpBefore: result.hpBefore, hpAfter: result.hpAfter, sourceName
+        hpBefore: result.hpBefore, hpAfter: result.hpAfter, sourceName,
+        ignoreArmor: result.ignoreArmor === true
       });
       if (tokenDoc) {
         const actorType = getActorType(tokenDoc);

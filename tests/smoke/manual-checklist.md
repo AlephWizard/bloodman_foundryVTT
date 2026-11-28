@@ -154,12 +154,13 @@ Objectif: valider rapidement le systeme Bloodman dans Foundry VTT v14 apres une 
 
 ## Ignorer L'armure
 
-- [ ] Sur les sept types d'items, verifier la case `IGNORE ARMURE` sous Distance et Corps a corps, independante du type d'arme.
+- [ ] Sur les sept types d'items, verifier l'interrupteur `IGNORE ARMURE` dans la carte du de de degats, independant du type d'arme.
 - [ ] Verifier que les items nouveaux et les anciens sans ce champ commencent avec la case decochee.
 - [ ] Cocher la case, fermer et rouvrir la fiche : la case reste cochee. Changer le type d'arme ne la decoche pas.
 - [ ] Avec un jet de 8, une cible a 3 PA et aucun autre modificateur, verifier une perte de 5 PV case decochee puis 8 PV case cochee. Les PA restent a 3.
 - [ ] Refaire ces essais cote MJ puis joueur, avec un token lie puis non lie, et sur un jet d'aptitude/pouvoir/objet.
 - [ ] Relancer : seule la contribution du jet precedent est remplacee, avec la meme option d'armure, meme si l'item est modifie entre les deux jets.
+- [ ] Dans le suivi MJ du chat, une cible touchee par un objet qui ignore l'armure affiche `Armure : Ignoree (PA)` au lieu de `PA -> 0`.
 
 ## Annulation De La Repartition
 

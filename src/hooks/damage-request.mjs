@@ -73,7 +73,8 @@ export function buildDamageRequestHooks({
         finalDamage: result.finalDamage,
         hpBefore: result.hpBefore,
         hpAfter: result.hpAfter,
-        sourceName
+        sourceName,
+        ignoreArmor: result.ignoreArmor === true
       });
     };
 

@@ -51,6 +51,23 @@ async function run() {
   assert.equal(gmMarkup.includes("Perte reelle"), true);
   assert.equal(gmMarkup.includes("PV actuels"), true);
   assert.equal(gmMarkup.includes("Source :"), false);
+
+  // An item that ignores armor is shown as such, not like a penetration.
+  const ignoredMarkup = buildGmDamageSummaryMarkup({
+    attackerName: "Attaquant",
+    targetName: "Cible",
+    rolledTotalDamage: 8,
+    assignedDamage: 8,
+    paInitial: 3,
+    paEffective: 0,
+    finalDamage: 8,
+    hpAfter: 12,
+    ignoreArmor: true
+  });
+  assert.equal(ignoredMarkup.includes("Ignorée (3)"), true);
+  assert.equal(ignoredMarkup.includes("3 -&gt; 0") || ignoredMarkup.includes("3 -> 0"), false);
+  const penetrationMarkup = buildGmDamageSummaryMarkup({ paInitial: 3, paEffective: 0, finalDamage: 8, penetration: 3 });
+  assert.equal(penetrationMarkup.includes("Ignorée"), false);
 }
 
 run()

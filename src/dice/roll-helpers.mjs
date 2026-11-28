@@ -255,7 +255,8 @@ export async function postDamageTakenChatMessage({
   finalDamage = null,
   hpBefore = Number.NaN,
   hpAfter = Number.NaN,
-  sourceName = ""
+  sourceName = "",
+  ignoreArmor = false
 } = {}) {
   if (typeof ChatMessage?.create !== "function") return;
   const safeName = String(name || "Cible").trim() || "Cible";
@@ -291,7 +292,8 @@ export async function postDamageTakenChatMessage({
         finalDamage: finalDamage ?? safeAmount,
         hpBefore,
         hpAfter,
-        sourceName: String(sourceName || "").trim()
+        sourceName: String(sourceName || "").trim(),
+        ignoreArmor: toCheckboxBoolean(ignoreArmor, false)
       })
       : t("BLOODMAN.Rolls.Damage.Take", { name: safeName, amount: safeAmount, pa: safePa });
     await ChatMessage.create({
@@ -1686,7 +1688,8 @@ export async function applyDamageToActor(targetActor, damage, options = {}) {
     finalDamage,
     hpBefore: current,
     hpAfter: nextValue,
-    sourceName: String(options?.sourceName || "").trim()
+    sourceName: String(options?.sourceName || "").trim(),
+    ignoreArmor
   });
 
   return {

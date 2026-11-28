@@ -132,6 +132,7 @@ export function buildGmDamageSummaryMarkup({
   paEffective = 0,
   finalDamage = 0,
   hpAfter = Number.NaN,
+  ignoreArmor = false,
   escapeHtml = defaultEscapeHtml
 } = {}) {
   const safeAttacker = normalizeLabel(attackerName, "Attaquant");
@@ -144,9 +145,11 @@ export function buildGmDamageSummaryMarkup({
   const safePaEffective = toNonNegativeInt(paEffective, 0);
   const safeFinalDamage = toNonNegativeInt(finalDamage, 0);
   const safeHpAfter = Number(hpAfter);
-  const armorValue = safePaInitial !== safePaEffective
-    ? `${safePaInitial} -> ${safePaEffective}`
-    : String(safePaEffective || safePaInitial);
+  const armorValue = ignoreArmor === true
+    ? (safePaInitial > 0 ? `Ignorée (${safePaInitial})` : "Ignorée")
+    : safePaInitial !== safePaEffective
+      ? `${safePaInitial} -> ${safePaEffective}`
+      : String(safePaEffective || safePaInitial);
   const cards = [
     safeBonusBrut > 0 ? { label: "Degats bruts", value: `+${safeBonusBrut}` } : null,
     safePenetration > 0 ? { label: "Penetration", value: String(safePenetration) } : null,

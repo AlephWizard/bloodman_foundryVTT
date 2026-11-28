@@ -204,7 +204,8 @@ export function buildDamageRerollHooks({
           speakerAlias: attackerName || targetName, attackerName, formula, rollResults, bonusBrut,
           penetration, rolledTotalDamage, assignedDamage: target.share,
           paInitial: result.paInitial, paEffective: result.paEffective,
-          finalDamage: result.finalDamage, hpBefore: result.hpBefore, hpAfter: result.hpAfter, sourceName
+          finalDamage: result.finalDamage, hpBefore: result.hpBefore, hpAfter: result.hpAfter, sourceName,
+          ignoreArmor: result.ignoreArmor === true
         });
         if (tokenDoc) {
           const actorType = getTokenActorType(tokenDoc);

@@ -153,6 +153,13 @@
           </label>
         </div>
         <input class="bm-item-input damage-die-input" type="text" name="system.damageDie" value="{{item.system.damageDie}}" placeholder="/r 1d6+2" {{#if damageInputDisabled}}disabled{{/if}} />
+        <label class="inline-label">{{localize "BLOODMAN.Items.IgnoreArmorLabel"}}</label>
+        <div class="toggle-group bm-switch-group">
+          <label class="bm-switch" title="{{localize 'BLOODMAN.Items.IgnoreArmorLabel'}}">
+            <input class="bm-switch-input" type="checkbox" name="system.ignoreArmor" data-dtype="Boolean" {{checked item.system.ignoreArmor}} aria-label="{{localize 'BLOODMAN.Items.IgnoreArmorLabel'}}" />
+            <span class="bm-switch-track" aria-hidden="true"></span>
+          </label>
+        </div>
       </div>
 
       <div class="bm-item-unified-card bm-item-unified-card-weapon-type">
@@ -165,10 +172,6 @@
           <label class="weapon-type-option">
             <input type="radio" name="system.weaponType" value="corps" {{checked weaponTypeMelee}} />
             {{localize "BLOODMAN.Equipment.WeaponType.Melee"}}
-          </label>
-          <label class="weapon-type-option">
-            <input type="checkbox" name="system.ignoreArmor" data-dtype="Boolean" {{checked item.system.ignoreArmor}} />
-            {{localize "BLOODMAN.Items.IgnoreArmorLabel"}}
           </label>
         </div>
       </div>
