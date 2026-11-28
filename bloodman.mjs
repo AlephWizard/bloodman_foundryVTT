@@ -295,7 +295,8 @@ function getZeroPvStatusController() {
       setActorStatePresetActive,
       resolveStatePresetSelection,
       applyTransparentTokenEffectBackground,
-      playerZeroPvStatePresetId: PLAYER_ZERO_PV_STATE_PRESET_ID
+      playerZeroPvStatePresetId: PLAYER_ZERO_PV_STATE_PRESET_ID,
+      isPrimaryPrivilegedOperator: isCurrentUserPrimaryPrivilegedOperator
     });
   }
   return zeroPvStatusController;
@@ -2792,7 +2793,7 @@ function isActorInStartedActiveCombat(actor, combat = null) {
 }
 
 async function resetActiveCombatantMoveGauge(combat) {
-  if (!game.user?.isGM) return;
+  if (!isCurrentUserPrimaryPrivilegedOperator()) return;
   if (!combat?.active) return;
   const round = Number(combat?.round ?? 0);
   if (round <= 0) return;
@@ -2820,7 +2821,7 @@ function getCombatMoveHistoryResetKey(combat) {
 }
 
 async function resetCombatMovementHistory(combat) {
-  if (!game.user?.isGM) return;
+  if (!isCurrentUserPrimaryPrivilegedOperator()) return;
   if (!combat?.active) return;
   const resetKey = getCombatMoveHistoryResetKey(combat);
   if (!resetKey || resetKey === LAST_COMBAT_MOVE_HISTORY_RESET_KEY) return;
@@ -2846,7 +2847,7 @@ async function resetCombatMovementHistory(combat) {
 }
 
 async function decrementActiveCombatantTokenHudCounters(combat) {
-  if (!game.user?.isGM) return;
+  if (!isCurrentUserPrimaryPrivilegedOperator()) return;
   if (!combat?.active) return;
   const resetKey = getCombatMoveResetKey(combat);
   if (!resetKey || resetKey === LAST_TOKEN_HUD_COUNTER_TICK_KEY) return;
@@ -3251,25 +3252,28 @@ Hooks.once("ready", async () => {
     bmLog.error("socket handler registration failed", { error });
   }
   if (!game.user?.isGM) return;
-  try {
-    const { runBloodmanMigrations } = await import("./src/migrations/index.mjs");
-    await runBloodmanMigrations();
-  } catch (error) {
-    bmLog.error("migration runner failed", { error });
-  }
-  const startupNormalizationState = await startupNormalizationRunner.runIfNeeded();
-  if (!startupNormalizationState.ran) {
-    bmLog.info("startup normalization skipped", {
-      storedVersion: startupNormalizationState.storedVersion,
-      targetVersion: startupNormalizationState.targetVersion
-    });
-  }
-  if (startupNormalizationState.ran) {
-    bmLog.info("startup normalization completed", {
-      storedVersion: startupNormalizationState.storedVersion,
-      targetVersion: startupNormalizationState.targetVersion,
-      completed: startupNormalizationState.completed
-    });
+  // World data is migrated once, by the primary privileged client; every GM still gets the chaos UI.
+  if (isCurrentUserPrimaryPrivilegedOperator()) {
+    try {
+      const { runBloodmanMigrations } = await import("./src/migrations/index.mjs");
+      await runBloodmanMigrations();
+    } catch (error) {
+      bmLog.error("migration runner failed", { error });
+    }
+    const startupNormalizationState = await startupNormalizationRunner.runIfNeeded();
+    if (!startupNormalizationState.ran) {
+      bmLog.info("startup normalization skipped", {
+        storedVersion: startupNormalizationState.storedVersion,
+        targetVersion: startupNormalizationState.targetVersion
+      });
+    }
+    if (startupNormalizationState.ran) {
+      bmLog.info("startup normalization completed", {
+        storedVersion: startupNormalizationState.storedVersion,
+        targetVersion: startupNormalizationState.targetVersion,
+        completed: startupNormalizationState.completed
+      });
+    }
   }
   ensureChaosDiceUI();
 });
@@ -3812,7 +3816,8 @@ const tokenCombatHooks = buildTokenCombatHooks({
   ensureActiveCombatantActionMarkers,
   initializeCombatantActionMarkers,
   refreshCombatantActionMarkers,
-  clearAllTokenActionMarkers
+  clearAllTokenActionMarkers,
+  isPrimaryPrivilegedOperator: isCurrentUserPrimaryPrivilegedOperator
 });
 
 registerTokenCombatHooks({
@@ -3864,6 +3869,7 @@ const actorUpdateHooks = buildActorUpdateHooks({
   syncPrototypeTokenImageFromActorImage,
   syncSceneTokenNamesFromActorName,
   renderOpenActorSheetsForActor,
+  isPrimaryPrivilegedOperator: isCurrentUserPrimaryPrivilegedOperator,
   bmLog
 });
 
@@ -3881,8 +3887,10 @@ Hooks.on("preCreateActor", (actor, _data, options = {}) => {
     : getTokenNameController().getDuplicatedActorPrototypeNameUpdates(actor, options);
   if (Object.keys(updates).length) actor.updateSource(updates);
 });
-Hooks.on("createActor", async actor => {
+Hooks.on("createActor", async (actor, _options, userId) => {
   actorLifecycleHooks.onActorDocumentCacheInvalidated();
+  // createActor runs on every client: only the creating user normalizes the new actor.
+  if (userId && userId !== game.user?.id) return;
   try {
     await applyStartupActorNormalization(actor);
   } catch (error) {

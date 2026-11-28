@@ -35,7 +35,9 @@ export function createZeroPvStatusController({
   setActorStatePresetActive = async () => false,
   resolveStatePresetSelection = () => ({ ids: [] }),
   applyTransparentTokenEffectBackground = () => {},
-  playerZeroPvStatePresetId = "body-injured"
+  playerZeroPvStatePresetId = "body-injured",
+  // Active effect hooks run on every client: only one privileged client may react.
+  isPrimaryPrivilegedOperator = () => Boolean(getGame()?.user?.isGM)
 } = {}) {
   function getTokenActorType(tokenDoc) {
     const actorType = tokenDoc?.actor?.type;
@@ -200,7 +202,7 @@ export function createZeroPvStatusController({
 
   async function syncNpcDeadStatusToZeroPvFromActiveEffect(effectDoc) {
     const game = getGame();
-    if (!game?.user?.isGM || !effectDoc) return false;
+    if (!game?.user?.isGM || !isPrimaryPrivilegedOperator() || !effectDoc) return false;
     const actor = effectDoc.parent && String(effectDoc.parent.documentName || "") === "Actor"
       ? effectDoc.parent
       : null;

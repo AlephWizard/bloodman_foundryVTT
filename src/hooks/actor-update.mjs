@@ -67,6 +67,8 @@ export function buildActorUpdateHooks({
   syncPrototypeTokenImageFromActorImage,
   syncSceneTokenNamesFromActorName,
   renderOpenActorSheetsForActor = () => {},
+  // Only one privileged client must run shared side effects (statuses, token sync).
+  isPrimaryPrivilegedOperator = () => Boolean(globalThis.game?.user?.isGM),
   bmLog
 } = {}) {
   async function handleUpdateActorIdentitySheetRender(actor, changes) {
@@ -125,7 +127,7 @@ export function buildActorUpdateHooks({
 
   async function handleUpdateActorZeroPvSync(actor, changes) {
     if (!isCharacterLikeActor(actor)) return;
-    if (!game.user.isGM) return;
+    if (!isPrimaryPrivilegedOperator()) return;
     const hasPvChange = hasChangePath(changes, "system.resources.pv.current");
     if (!hasPvChange) return;
     const pvCurrent = Number(actor.system?.resources?.pv?.current);
@@ -144,7 +146,7 @@ export function buildActorUpdateHooks({
 
   async function handleUpdateActorInjuredStateStatus(actor, changes, options) {
     if (!isCharacterLikeActor(actor)) return;
-    if (!game.user.isGM) return;
+    if (!isPrimaryPrivilegedOperator()) return;
     if (typeof syncInjuredStateStatusForActor !== "function") return;
     if (typeof resolveInjuredStateActive !== "function") return;
     const hasStateLabelChange = hasChangePath(changes, "system.modifiers.label");
@@ -155,7 +157,7 @@ export function buildActorUpdateHooks({
 
   async function handleUpdateActorImageSync(actor, changes, options) {
     if (!isCharacterLikeActor(actor)) return;
-    if (!game.user.isGM) return;
+    if (!isPrimaryPrivilegedOperator()) return;
     if (options?.bloodmanSkipPrototypeImageSync) return;
     if (options?.bloodmanSkipSceneTokenImageSync) return;
 
@@ -214,7 +216,7 @@ export function buildActorUpdateHooks({
 
   async function handleUpdateActorNameSync(actor, changes, options) {
     if (!isCharacterLikeActor(actor) || actor.isToken) return;
-    if (!game.user.isGM) return;
+    if (!isPrimaryPrivilegedOperator()) return;
     if (!hasChangePath(changes, "name")) return;
     if (typeof syncSceneTokenNamesFromActorName !== "function") return;
     await syncSceneTokenNamesFromActorName(actor, {

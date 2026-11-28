@@ -85,7 +85,9 @@ export function buildTokenCombatHooks({
   ensureActiveCombatantActionMarkers,
   initializeCombatantActionMarkers,
   refreshCombatantActionMarkers,
-  clearAllTokenActionMarkers
+  clearAllTokenActionMarkers,
+  // Only one privileged client must persist shared side effects.
+  isPrimaryPrivilegedOperator = () => Boolean(globalThis.game?.user?.isGM)
 } = {}) {
   const syncNpcDeadStatusToZeroPv = typeof syncNpcDeadStatusToZeroPvForToken === "function"
     ? syncNpcDeadStatusToZeroPvForToken
@@ -164,14 +166,14 @@ export function buildTokenCombatHooks({
 
   async function onCreateToken(tokenDoc) {
     await repairTokenTextureSource(tokenDoc);
-    if (!game.user.isGM) return;
+    if (!isPrimaryPrivilegedOperator()) return;
     if (getTokenActorType(tokenDoc) !== "personnage") return;
     await refreshBossSoloNpcPvMax();
   }
 
   async function onDeleteToken(tokenDoc) {
     removeTokenActionMarkers?.(tokenDoc?.object);
-    if (!game.user.isGM) return;
+    if (!isPrimaryPrivilegedOperator()) return;
     if (getTokenActorType(tokenDoc) !== "personnage") return;
     await refreshBossSoloNpcPvMax();
   }
@@ -372,7 +374,7 @@ export function buildTokenCombatHooks({
       }
     }
 
-    if (!game.user.isGM) return;
+    if (!isPrimaryPrivilegedOperator()) return;
     if (foundry.utils.getProperty(changes, "name") != null) {
       await syncCombatantNameForToken(tokenDoc);
     }
