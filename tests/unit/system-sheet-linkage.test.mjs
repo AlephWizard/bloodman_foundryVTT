@@ -109,32 +109,39 @@ function parseIconKeySet(sourceText, constName) {
 }
 
 function assertAbilitiesPowersDropScopes(templateText, label) {
+  // Both sheets include the shared abilities partial; the drop rules live there.
   assert.equal(
-    templateText.includes('class="card aptitudes-card" data-item-list-drop-target="true"'),
+    templateText.includes('{{> "systems/bloodman/templates/partials/actor-abilities.html"}}'),
     true,
-    `${label} actor sheet should make the aptitude card a drop target`
+    `${label} actor sheet should use the shared abilities partial`
+  );
+  const partialText = readText("templates/partials/actor-abilities.html");
+  assert.equal(
+    partialText.includes('class="bm-list-section aptitudes-card" data-item-list-drop-target="true"'),
+    true,
+    "The aptitude section should be a drop target"
   );
   assert.equal(
-    templateText.includes('class="card powers-card" data-item-list-drop-target="true"'),
+    partialText.includes('class="bm-list-section powers-card" data-item-list-drop-target="true"'),
     true,
-    `${label} actor sheet should make the power card a drop target`
+    "The power section should be a drop target"
   );
   assert.equal(
-    /<ol class="item-list \{\{#if aptitudesThreeColumns\}\}item-list-split-columns\{\{\/if\}\}" data-reorder-scope="aptitude" data-accepted-types="aptitude">/.test(templateText),
+    partialText.includes('<ol class="item-list bm-item-list" data-reorder-scope="aptitude" data-accepted-types="aptitude">'),
     true,
-    `${label} actor sheet should accept aptitude drops only on the aptitude list`
+    "Aptitude drops should be accepted only on the aptitude list"
   );
   assert.equal(
-    /<ol class="item-list \{\{#if pouvoirsThreeColumns\}\}item-list-split-columns\{\{\/if\}\}" data-reorder-scope="pouvoir" data-accepted-types="pouvoir">/.test(templateText),
+    partialText.includes('<ol class="item-list bm-item-list" data-reorder-scope="pouvoir" data-accepted-types="pouvoir">'),
     true,
-    `${label} actor sheet should accept power drops only on the power list`
+    "Power drops should be accepted only on the power list"
   );
   assert.equal(
-    templateText.includes('name="system.profile.aptitudes"')
-      && templateText.includes('name="system.profile.pouvoirs"')
-      && templateText.includes('class="bm-autogrow-field abilities-powers-note"'),
+    partialText.includes('name="system.profile.aptitudes"')
+      && partialText.includes('name="system.profile.pouvoirs"')
+      && partialText.includes("bm-autogrow-field bm-list-note abilities-powers-note"),
     true,
-    `${label} actor sheet should expose manual autogrow fields for abilities and powers`
+    "Abilities and powers should keep their manual autogrow fields"
   );
 }
 

@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  ACTOR_ABILITIES_PARTIAL_PATH,
   ACTOR_IDENTITY_PARTIAL_PATH,
   ACTOR_TABS_PARTIAL_PATH,
   ACTOR_TOP_PARTIAL_PATH,
@@ -32,7 +33,7 @@ function toRelativeSystemPath(systemPath) {
 async function run() {
   assert.deepEqual(
     SYSTEM_TEMPLATE_PARTIAL_PATHS,
-    [ACTOR_TABS_PARTIAL_PATH, ACTOR_TOP_PARTIAL_PATH, ACTOR_IDENTITY_PARTIAL_PATH],
+    [ACTOR_TABS_PARTIAL_PATH, ACTOR_TOP_PARTIAL_PATH, ACTOR_IDENTITY_PARTIAL_PATH, ACTOR_ABILITIES_PARTIAL_PATH],
     "Template partial registry should list actor partials in preload order"
   );
 
@@ -56,6 +57,11 @@ async function run() {
       template.includes(`{{> "${ACTOR_IDENTITY_PARTIAL_PATH}"}}`),
       true,
       "Actor templates should use the shared identity partial"
+    );
+    assert.equal(
+      template.includes(`{{> "${ACTOR_ABILITIES_PARTIAL_PATH}"}}`),
+      true,
+      "Actor templates should use the shared abilities partial"
     );
   }
   assert.equal(

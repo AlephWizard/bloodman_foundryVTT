@@ -1,8 +1,251 @@
-/* Actor sheet lower tabs: equipment, abilities and powers lists.
-   Interim layer for the redesign: it keeps the current markup readable in the dark design
-   until the equipment and abilities tabs are rebuilt. */
+/* Actor sheet lower tabs: list sections, item rows, chips and nested "equipped with" items.
+   Part 1 holds the final shared components; part 2 keeps the equipment tab readable until it is rebuilt. */
 
-.bm-sheet .card {
+/* ===== Part 1. Shared list components ===== */
+
+.bm-sheet .bm-list-section + .bm-list-section {
+  margin-top: 22px;
+}
+
+.bm-sheet .bm-list-note {
+  display: block;
+  width: 100%;
+  min-height: 26px;
+  margin: 0 0 4px;
+  resize: none;
+}
+
+.bm-sheet .bm-item-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bm-sheet .bm-item-list > li.bm-item-row {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--bm-sheet-border-soft);
+  background: transparent;
+}
+
+.bm-sheet .bm-item-main,
+.bm-sheet .bm-child-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.bm-sheet .bm-item-row .bm-item-image {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: cover;
+  background: #d8d8d8;
+}
+
+.bm-sheet .bm-item-row .bm-item-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.bm-sheet .bm-item-row .bm-item-title {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.bm-sheet .bm-item-row .bm-item-title.item-edit,
+.bm-sheet .bm-item-row .bm-item-title.equiper-avec-item-open {
+  cursor: pointer;
+}
+
+.bm-sheet .bm-item-row .bm-item-description {
+  overflow: hidden;
+  max-height: 1.3em;
+  font-size: 11px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bm-sheet-muted);
+}
+
+.bm-sheet .bm-item-row .bm-item-description :is(p, div, ul, ol, h1, h2, h3, h4) {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+.bm-sheet .bm-item-row .bm-item-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Chips: dice, use buttons, protection, uses left, reroll. */
+
+.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-magic, .bm-btn-armor, .bm-btn-usage-count, .item-chip, .weapon-ammo, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  min-width: 30px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid var(--bm-sheet-border);
+  border-radius: 4px;
+  background: var(--bm-sheet-field);
+  color: var(--bm-sheet-text);
+  font-family: var(--bm-sheet-font);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-magic, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload, .ability-roll, .weapon-roll, .item-use) {
+  cursor: pointer;
+}
+
+.bm-sheet .bm-item-row .bm-btn-damage {
+  border-color: #c4473f;
+  background: #7a2c27;
+  color: #f6d9d5;
+}
+
+.bm-sheet .bm-item-row .bm-btn-heal {
+  border-color: #4cae67;
+  background: #24502f;
+  color: #d9f3df;
+}
+
+.bm-sheet .bm-item-row .bm-btn-magic,
+.bm-sheet .bm-item-row .item-reroll,
+.bm-sheet .bm-item-row .equiper-avec-item-reroll {
+  border-color: var(--bm-sheet-purple-soft);
+  background: var(--bm-sheet-purple);
+  color: #fff;
+}
+
+.bm-sheet .bm-item-row .bm-btn-armor {
+  border-color: #5b7894;
+  background: #26394b;
+  color: #dbe8f4;
+}
+
+.bm-sheet .bm-item-row .is-blocked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-magic, .item-reroll, .weapon-reload):hover {
+  filter: brightness(1.15);
+}
+
+.bm-sheet .bm-item-row :is(.item-reroll-clear, .equiper-avec-item-reroll-clear) {
+  width: 16px;
+  height: 16px;
+  margin: 0 0 0 -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bm-sheet-field-strong);
+  color: var(--bm-sheet-text);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bm-sheet .bm-item-row .bm-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bm-sheet .bm-item-row .bm-icon-btn:hover,
+.bm-sheet .bm-item-row .bm-icon-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.bm-sheet .bm-item-row .item-delete.bm-icon-btn:hover {
+  color: var(--bm-sheet-red-soft);
+}
+
+/* "Equipped with": children always shown under their parent, marked by a chevron. */
+
+.bm-sheet .bm-children {
+  margin: 0;
+  padding: 0;
+}
+
+.bm-sheet .bm-child-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bm-sheet .bm-child-row {
+  padding-left: 0;
+  border-top: 1px solid var(--bm-sheet-border-soft);
+}
+
+.bm-sheet .bm-child-marker {
+  flex: 0 0 26px;
+  width: 26px;
+  font-size: 12px;
+  text-align: center;
+  color: #fff;
+}
+
+.bm-sheet .bm-child-drop-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  padding: 0 0 4px 46px;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--bm-sheet-faint);
+}
+
+.bm-sheet .bm-children.is-drop-target,
+.bm-sheet [data-equiper-avec-drop].is-drop-target,
+.bm-sheet .bm-item-list.is-drop-target {
+  outline: 1px dashed var(--bm-sheet-purple-soft);
+  outline-offset: 2px;
+}
+
+/* ===== Part 2. Interim equipment tab (old markup) ===== */
+
+.bm-sheet .equipment-card .card {
   margin: 0;
   padding: 0;
   border: 0;
@@ -10,8 +253,11 @@
   box-shadow: none;
 }
 
-.bm-sheet .card-header,
-.bm-sheet .equip-title {
+.bm-sheet .equipment-card > .card-header {
+  display: none;
+}
+
+.bm-sheet .equipment-card .equip-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -26,15 +272,10 @@
   text-transform: uppercase;
 }
 
-.bm-sheet .card-title,
-.bm-sheet .equip-title-label {
+.bm-sheet .equipment-card .equip-title-label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.bm-sheet .equipment-card > .card-header {
-  display: none;
 }
 
 .bm-sheet .equipment-layout {
@@ -59,25 +300,19 @@
   border-left: 1px solid var(--bm-sheet-border-soft);
 }
 
-.bm-sheet .equip-block {
+.bm-sheet .equipment-card .equip-block {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
 
-.bm-sheet .objects-carry-layout,
-.bm-sheet .abilities-powers-layout {
+.bm-sheet .equipment-card .objects-carry-layout {
   display: flex;
   flex-direction: column;
-  gap: 0;
 }
 
-.bm-sheet .abilities-powers-layout {
-  gap: 20px;
-}
-
-.bm-sheet .item-list {
+.bm-sheet .equipment-card .item-list {
   display: flex;
   flex-direction: column;
   min-height: 28px;
@@ -86,12 +321,7 @@
   list-style: none;
 }
 
-.bm-sheet .item-list-split-columns {
-  display: flex;
-  flex-direction: column;
-}
-
-.bm-sheet .item-list > li.item {
+.bm-sheet .equipment-card .item-list > li.item {
   position: relative;
   display: flex;
   align-items: center;
@@ -103,8 +333,8 @@
   background: transparent;
 }
 
-.bm-sheet .item-list .item-icon,
-.bm-sheet .item-list > li.item > img {
+.bm-sheet .equipment-card .item-list .item-icon,
+.bm-sheet .equipment-card .item-list > li.item > img {
   width: 36px;
   height: 36px;
   flex: 0 0 36px;
@@ -114,14 +344,14 @@
   background: #d8d8d8;
 }
 
-.bm-sheet .item-list .item-body {
+.bm-sheet .equipment-card .item-list .item-body {
   display: flex;
   flex: 1 1 160px;
   flex-direction: column;
   min-width: 0;
 }
 
-.bm-sheet .item-list .item-name {
+.bm-sheet .equipment-card .item-list .item-name {
   overflow: hidden;
   font-size: 12px;
   font-weight: 600;
@@ -131,7 +361,7 @@
   cursor: pointer;
 }
 
-.bm-sheet .item-list .item-notes {
+.bm-sheet .equipment-card .item-list .item-notes {
   overflow: hidden;
   font-size: 11px;
   text-overflow: ellipsis;
@@ -139,7 +369,7 @@
   color: var(--bm-sheet-muted);
 }
 
-.bm-sheet .item-list .item-actions {
+.bm-sheet .equipment-card .item-list .item-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -147,10 +377,7 @@
   margin-left: auto;
 }
 
-.bm-sheet .item-list button,
-.bm-sheet .equip-title button,
-.bm-sheet .card-header button,
-.bm-sheet .item-list .item-chip {
+.bm-sheet .equipment-card :is(.item-list button, .equip-title button, .item-list .item-chip) {
   height: 20px;
   padding: 0 7px;
   border: 1px solid var(--bm-sheet-border);
@@ -163,20 +390,19 @@
   cursor: pointer;
 }
 
-.bm-sheet .weapon-simple-attack {
+.bm-sheet .equipment-card .weapon-simple-attack {
   border-color: var(--bm-sheet-red-soft);
   background: var(--bm-sheet-red);
   color: #fff;
 }
 
-.bm-sheet .item-reroll,
-.bm-sheet .equiper-avec-item-reroll {
+.bm-sheet .equipment-card :is(.item-reroll, .equiper-avec-item-reroll) {
   border-color: var(--bm-sheet-purple-soft);
   background: var(--bm-sheet-purple);
   color: #fff;
 }
 
-.bm-sheet .item-list .item-delete {
+.bm-sheet .equipment-card .item-list .item-delete {
   order: 99;
   padding: 0 4px;
   font-size: 15px;
@@ -185,16 +411,12 @@
   cursor: pointer;
 }
 
-.bm-sheet .item-list .item-delete:hover {
-  color: var(--bm-sheet-red-soft);
-}
-
-.bm-sheet .equiper-avec-block {
+.bm-sheet .equipment-card .equiper-avec-block {
   flex: 1 0 100%;
   padding: 0 0 6px 46px;
 }
 
-.bm-sheet .equiper-avec-list {
+.bm-sheet .equipment-card .equiper-avec-list {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -202,7 +424,7 @@
   list-style: none;
 }
 
-.bm-sheet .equiper-avec-item {
+.bm-sheet .equipment-card .equiper-avec-item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -210,7 +432,7 @@
   border-top: 1px solid var(--bm-sheet-border-soft);
 }
 
-.bm-sheet .equiper-avec-item img {
+.bm-sheet .equipment-card .equiper-avec-item img {
   width: 28px;
   height: 28px;
   border: 0;
@@ -218,42 +440,28 @@
   background: #d8d8d8;
 }
 
-.bm-sheet .equiper-avec-title,
-.bm-sheet .equiper-avec-name {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.bm-sheet .equiper-avec-note,
-.bm-sheet .equiper-avec-meta {
-  font-size: 11px;
-  color: var(--bm-sheet-muted);
-}
-
-.bm-sheet .ammo-lines,
-.bm-sheet .currency-row {
+.bm-sheet .equipment-card :is(.ammo-lines, .currency-row) {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.bm-sheet .ammo-line {
+.bm-sheet .equipment-card .ammo-line {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.bm-sheet .ammo-line input[type="text"] {
+.bm-sheet .equipment-card .ammo-line input[type="text"] {
   flex: 1 1 auto;
   height: 24px;
 }
 
-.bm-sheet .ammo-line input[type="number"],
-.bm-sheet .currency-row input {
+.bm-sheet .equipment-card :is(.ammo-line input[type="number"], .currency-row input) {
   height: 24px;
 }
 
-.bm-sheet .carry-slots-indicator {
+.bm-sheet .equipment-card .carry-slots-indicator {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -264,21 +472,14 @@
   font-weight: 600;
 }
 
-.bm-sheet .carried-items-limit-input {
+.bm-sheet .equipment-card .carried-items-limit-input {
   width: 30px;
   height: 18px;
   padding: 0;
 }
 
-.bm-sheet .equip-autogrow-field {
+.bm-sheet .equipment-card .equip-autogrow-field {
   width: 100%;
   min-height: 26px;
   resize: none;
-}
-
-.bm-sheet .item-list.is-drop-target,
-.bm-sheet .item-list.drag-over,
-.bm-sheet [data-equiper-avec-drop].is-drop-target {
-  outline: 1px dashed var(--bm-sheet-purple-soft);
-  outline-offset: 2px;
 }

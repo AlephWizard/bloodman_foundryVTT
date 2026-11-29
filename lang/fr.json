@@ -21,7 +21,8 @@
       "Total": "Total",
       "Name": "NOM",
       "Note": "NOTE",
-      "Notes": "NOTES"
+      "Notes": "NOTES",
+      "Edit": "Modifier"
     },
     "Tabs": {
       "Character": "Personnage",
@@ -111,7 +112,8 @@
       }
     },
     "Abilities": {
-      "Title": "APTITUDES"
+      "Title": "APTITUDES",
+      "ShowGm": "Montrer MJ"
     },
     "Powers": {
       "Title": "POUVOIRS",
@@ -159,7 +161,8 @@
       "EquipWithChildHint": "Cet objet est déjà équipé dans un autre objet.",
       "CountForCarryLabel": "COMPTABILISER DANS LE PORTAGE ?",
       "PriceInvalid": "Le prix doit etre un nombre valide.",
-      "AudioBrowse": "Parcourir un fichier audio"
+      "AudioBrowse": "Parcourir un fichier audio",
+      "EquipWithUnlink": "Retirer de cet élément"
     },
     "Rolls": {
       "Success": "RÉUSSITE",
@@ -359,7 +362,8 @@
       "UnlockCharacteristics": "Déverrouiller les caractéristiques",
       "LockCharacteristics": "Verrouiller les caractéristiques",
       "CharacteristicsLocked": "Caractéristiques verrouillées",
-      "NotesPlaceholder": "NOTES"
+      "NotesPlaceholder": "NOTES",
+      "FreeNotesPlaceholder": "Notes libres…"
     }
   },
   "TYPES.Actor.personnage": "Joueur",

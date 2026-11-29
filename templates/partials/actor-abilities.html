@@ -1,0 +1,131 @@
+{{!-- Abilities and powers tab shared by player and NPC sheets.
+     Rows keep the classes used by the sheet listeners (item, item-edit, item-delete, ability-roll,
+     power-use, ability-show-gm, item-reroll, equiper-avec-*) and by drag and drop (item-list, data-*). --}}
+<section class="tab bm-tab-abilities" data-group="primary" data-tab="pouvoirs">
+  {{#*inline "bmChildItems"}}
+    <div class="equiper-avec-block bm-children" data-equiper-avec-drop="true" data-parent-item-id="{{#if parent._id}}{{parent._id}}{{else}}{{parent.id}}{{/if}}" data-accepted-types="{{acceptedTypes}}">
+      {{#if parent.equiperAvecChildren.length}}
+        <ul class="equiper-avec-list bm-child-list">
+          {{#each parent.equiperAvecChildren}}
+            <li class="equiper-avec-item bm-child-row" data-linked-child-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}">
+              <i class="fa-solid fa-chevron-right bm-child-marker" aria-hidden="true"></i>
+              <img class="equiper-avec-icon bm-item-image" src="{{this.img}}" alt="" />
+              <div class="equiper-avec-body bm-item-text">
+                <span class="equiper-avec-name equiper-avec-item-open bm-item-title" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}">{{this.name}}</span>
+                {{#if this.shortNoteHtml}}<div class="equiper-avec-note bm-item-description">{{{this.shortNoteHtml}}}</div>{{/if}}
+              </div>
+              <div class="equiper-avec-meta bm-item-actions">
+                {{#if this.childProtectionLabel}}<span class="item-chip item-meta bm-btn-armor">{{this.childProtectionLabel}}</span>{{/if}}
+                {{#if this.childShowPowerUseButton}}<button type="button" class="equiper-avec-power-use bm-btn-magic">{{localize "BLOODMAN.Common.Use"}}</button>{{/if}}
+                {{#if this.childShowAptitudeUseButton}}<button type="button" class="equiper-avec-aptitude-use bm-btn-magic">{{localize "BLOODMAN.Abilities.ShowGm"}}</button>{{/if}}
+                {{#if this.childUseLabel}}<span class="{{this.childUseClass}} equiper-avec-item-use">{{this.childUseLabel}}</span>{{/if}}
+                {{#if this.childRollLabel}}<span class="{{this.childRollClass}} equiper-avec-ability-roll" data-roll-mode="{{this.childRollMode}}" data-roll-action="{{this.childRollAction}}">{{this.childRollLabel}}</span>{{/if}}
+                {{#if this.showItemReroll}}
+                  <button type="button" class="equiper-avec-item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
+                  <button type="button" class="equiper-avec-item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
+                {{/if}}
+                {{#if this.childShowAmmoState}}<span class="weapon-ammo">{{this.childAmmoMagazine}} / {{this.childAmmoCapacityDisplay}}</span>{{/if}}
+                {{#if this.childShowReloadButton}}<button type="button" class="equiper-avec-weapon-reload {{#if this.childReloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
+                {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
+                {{#if ../canOpenItemSheets}}
+                  <button type="button" class="equiper-avec-item-open bm-icon-btn" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                {{/if}}
+                <button type="button" class="equiper-avec-remove bm-icon-btn" aria-label="{{localize 'BLOODMAN.Items.EquipWithUnlink'}}" data-tooltip="{{localize 'BLOODMAN.Items.EquipWithUnlink'}}"><i class="fa-solid fa-link-slash" aria-hidden="true"></i></button>
+              </div>
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <div class="bm-child-drop-hint" data-tooltip="{{localize 'BLOODMAN.Items.EquipWithDropHint'}}">
+          <i class="fa-solid fa-chevron-right" aria-hidden="true"></i> {{localize "BLOODMAN.Items.EquipWithTitle"}}
+        </div>
+      {{/if}}
+    </div>
+  {{/inline}}
+
+  <section class="bm-list-section aptitudes-card" data-item-list-drop-target="true">
+    <h2 class="bm-panel-title"><i class="fa-solid fa-child-reaching" aria-hidden="true"></i> {{localize "BLOODMAN.Abilities.Title"}}</h2>
+    <textarea
+      class="bm-autogrow-field bm-list-note abilities-powers-note"
+      name="system.profile.aptitudes"
+      rows="1"
+      data-autogrow="true"
+      data-autogrow-min-rows="1"
+      data-autogrow-max-rows="8"
+      placeholder="{{localize 'BLOODMAN.Sheet.FreeNotesPlaceholder'}}"
+      aria-label="{{localize 'BLOODMAN.Abilities.Title'}}"
+    >{{profile.aptitudes}}</textarea>
+    <ol class="item-list bm-item-list" data-reorder-scope="aptitude" data-accepted-types="aptitude">
+      {{#each aptitudes}}
+        <li class="item bm-item-row" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}" data-item-type="{{this.type}}">
+          <div class="bm-item-main">
+            <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
+            <div class="item-body bm-item-text">
+              <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
+              {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
+            </div>
+            <div class="item-actions bm-item-actions">
+              {{#if this.showAptitudeUseButton}}<button type="button" class="ability-show-gm bm-btn-magic">{{localize "BLOODMAN.Abilities.ShowGm"}}</button>{{/if}}
+              {{#if this.displayDamageDie}}<span class="ability-roll bm-btn-damage">{{this.displayDamageDie}}</span>{{/if}}
+              {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
+              {{#if this.showItemReroll}}
+                <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
+                <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
+              {{/if}}
+              {{#if ../canOpenItemSheets}}
+                <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+              {{/if}}
+              <button type="button" class="item-delete bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Delete'}}" data-tooltip="{{localize 'BLOODMAN.Common.Delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          {{#if this.equiperAvecVisible}}
+            {{> bmChildItems parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
+          {{/if}}
+        </li>
+      {{/each}}
+    </ol>
+  </section>
+
+  <section class="bm-list-section powers-card" data-item-list-drop-target="true">
+    <h2 class="bm-panel-title"><i class="fa-solid fa-bolt" aria-hidden="true"></i> {{localize "BLOODMAN.Powers.Title"}}</h2>
+    <textarea
+      class="bm-autogrow-field bm-list-note abilities-powers-note"
+      name="system.profile.pouvoirs"
+      rows="1"
+      data-autogrow="true"
+      data-autogrow-min-rows="1"
+      data-autogrow-max-rows="8"
+      placeholder="{{localize 'BLOODMAN.Sheet.FreeNotesPlaceholder'}}"
+      aria-label="{{localize 'BLOODMAN.Powers.Title'}}"
+    >{{profile.pouvoirs}}</textarea>
+    <ol class="item-list bm-item-list" data-reorder-scope="pouvoir" data-accepted-types="pouvoir">
+      {{#each pouvoirs}}
+        <li class="item bm-item-row" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}" data-item-type="{{this.type}}">
+          <div class="bm-item-main">
+            <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
+            <div class="item-body bm-item-text">
+              <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
+              {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
+            </div>
+            <div class="item-actions bm-item-actions">
+              {{#if this.showPowerUseButton}}<button type="button" class="power-use bm-btn-magic">{{localize "BLOODMAN.Common.Use"}}</button>{{/if}}
+              {{#if this.showPowerRoll}}<span class="{{this.powerRollClass}}" data-roll-mode="{{this.powerRollMode}}">{{this.displayPowerDie}}</span>{{/if}}
+              {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
+              {{#if this.showItemReroll}}
+                <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
+                <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
+              {{/if}}
+              {{#if ../canOpenItemSheets}}
+                <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+              {{/if}}
+              <button type="button" class="item-delete bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Delete'}}" data-tooltip="{{localize 'BLOODMAN.Common.Delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          {{#if this.equiperAvecVisible}}
+            {{> bmChildItems parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
+          {{/if}}
+        </li>
+      {{/each}}
+    </ol>
+  </section>
+</section>
