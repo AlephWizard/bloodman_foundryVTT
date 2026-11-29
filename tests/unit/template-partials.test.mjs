@@ -4,8 +4,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  ACTOR_LOGO_PARTIAL_PATH,
+  ACTOR_IDENTITY_PARTIAL_PATH,
   ACTOR_TABS_PARTIAL_PATH,
+  ACTOR_TOP_PARTIAL_PATH,
   SYSTEM_ROOT_PATH,
   SYSTEM_TEMPLATE_PARTIAL_PATHS
 } from "../../src/core/constants.mjs";
@@ -31,7 +32,7 @@ function toRelativeSystemPath(systemPath) {
 async function run() {
   assert.deepEqual(
     SYSTEM_TEMPLATE_PARTIAL_PATHS,
-    [ACTOR_LOGO_PARTIAL_PATH, ACTOR_TABS_PARTIAL_PATH],
+    [ACTOR_TABS_PARTIAL_PATH, ACTOR_TOP_PARTIAL_PATH, ACTOR_IDENTITY_PARTIAL_PATH],
     "Template partial registry should list actor partials in preload order"
   );
 
@@ -47,16 +48,21 @@ async function run() {
 
   for (const template of actorTemplates) {
     assert.equal(
-      template.includes(`{{> "${ACTOR_LOGO_PARTIAL_PATH}"}}`),
+      template.includes(`{{> "${ACTOR_TOP_PARTIAL_PATH}"}}`),
       true,
-      "Actor templates should use the shared logo partial"
+      "Actor templates should use the shared top partial"
     );
     assert.equal(
-      template.includes(`{{> "${ACTOR_TABS_PARTIAL_PATH}"}}`),
+      template.includes(`{{> "${ACTOR_IDENTITY_PARTIAL_PATH}"}}`),
       true,
-      "Actor templates should use the shared tabs partial"
+      "Actor templates should use the shared identity partial"
     );
   }
+  assert.equal(
+    readText("templates/partials/actor-top.html").includes(`{{> "${ACTOR_TABS_PARTIAL_PATH}"}}`),
+    true,
+    "The top partial should use the shared tabs partial"
+  );
 
   let loadedPaths = null;
   const preloadResult = await registerBloodmanTemplatePartials({

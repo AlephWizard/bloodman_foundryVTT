@@ -1,0 +1,183 @@
+{{!-- Always-visible top of the player and NPC sheets. Functional classes (char-row, char-roll,
+     state-field, resource-circle, xp-check...) are kept: the sheet listeners rely on them. --}}
+<header class="sheet-header bm-top">
+  <div class="bm-top-identity">
+    <h1 class="bm-actor-name" title="{{actor.name}}">{{actor.name}}</h1>
+    <button type="button" class="luck-roll bm-luck-roll" aria-label="{{localize 'BLOODMAN.Common.LuckRoll'}}" data-tooltip="{{localize 'BLOODMAN.Common.LuckRoll'}}">
+      <i class="fa-solid fa-clover" aria-hidden="true"></i>
+    </button>
+    <ul class="bm-identity-summary">
+      <li class="bm-summary-item {{#unless profile.age}}is-empty{{/unless}}" data-tooltip="{{localize 'BLOODMAN.Identity.Fields.Age'}}">{{#if profile.age}}{{profile.age}}{{else}}{{localize "BLOODMAN.Identity.Fields.Age"}}{{/if}}</li>
+      <li class="bm-summary-item {{#unless profile.origine}}is-empty{{/unless}}" data-tooltip="{{localize 'BLOODMAN.Identity.Fields.Origin'}}">{{#if profile.origine}}{{profile.origine}}{{else}}{{localize "BLOODMAN.Identity.Fields.Origin"}}{{/if}}</li>
+      <li class="bm-summary-item {{#unless profile.archetype}}is-empty{{/unless}}" data-tooltip="{{localize 'BLOODMAN.Identity.Fields.Archetype'}}">{{#if profile.archetype}}{{profile.archetype}}{{else}}{{localize "BLOODMAN.Identity.Fields.Archetype"}}{{/if}}</li>
+      <li class="bm-summary-item {{#unless profile.vice}}is-empty{{/unless}}" data-tooltip="{{localize 'BLOODMAN.Identity.Fields.Vice'}}">{{#if profile.vice}}{{profile.vice}}{{else}}{{localize "BLOODMAN.Identity.Fields.Vice"}}{{/if}}</li>
+      <li class="bm-summary-item {{#unless profile.poids}}is-empty{{/unless}}" data-tooltip="{{localize 'BLOODMAN.Identity.Fields.Weight'}}">{{#if profile.poids}}{{profile.poids}}{{else}}{{localize "BLOODMAN.Identity.Fields.Weight"}}{{/if}}</li>
+      <li class="bm-summary-item {{#unless profile.taille}}is-empty{{/unless}}" data-tooltip="{{localize 'BLOODMAN.Identity.Fields.Height'}}">{{#if profile.taille}}{{profile.taille}}{{else}}{{localize "BLOODMAN.Identity.Fields.Height"}}{{/if}}</li>
+    </ul>
+    {{#if isNpcSheet}}
+      <div class="npc-role-bar bm-npc-roles">
+        <span class="bm-npc-roles-label">{{localize "BLOODMAN.Npc.Role"}}</span>
+        <label class="npc-role-option">
+          <input type="checkbox" class="npc-role-toggle" data-role="sbire" {{checked npcRoleSbire}} />
+          <span>{{localize "BLOODMAN.Npc.RoleSbire"}}</span>
+        </label>
+        <label class="npc-role-option">
+          <input type="checkbox" class="npc-role-toggle" data-role="sbire-fort" {{checked npcRoleSbireFort}} />
+          <span>{{localize "BLOODMAN.Npc.RoleSbireFort"}}</span>
+        </label>
+        <label class="npc-role-option">
+          <input type="checkbox" class="npc-role-toggle" data-role="boss-seul" {{checked npcRoleBossSeul}} />
+          <span>{{localize "BLOODMAN.Npc.RoleBossSeul"}}</span>
+        </label>
+      </div>
+    {{/if}}
+    {{#if isPlayerSheet}}
+      <div class="voyage-tools bm-voyage">
+        <input class="voyage-input" type="number" min="0" step="1" data-dtype="Number" name="system.resources.voyage.current" value="{{resources.voyage.current}}" aria-label="{{localize 'BLOODMAN.Resources.VoyageXP'}}" />
+        <span class="voyage-sep">/</span>
+        <input class="voyage-input" type="number" min="0" step="1" data-dtype="Number" name="system.resources.voyage.total" value="{{resources.voyage.total}}" aria-label="{{localize 'BLOODMAN.Resources.VoyageXP'}}" />
+        <span class="voyage-label">{{localize "BLOODMAN.Resources.VoyageXP"}}</span>
+      </div>
+    {{/if}}
+  </div>
+
+  <div class="state-bar bm-states">
+    <div class="bm-states-head">
+      <span class="state-label">{{localize "BLOODMAN.StateBar.States"}}</span>
+      {{#if canEditStatePresets}}
+        <details class="state-preset-menu">
+          <summary class="state-preset-toggle" data-tooltip="{{localize 'BLOODMAN.StateBar.PresetMenuTitle'}}" aria-label="{{localize 'BLOODMAN.StateBar.PresetMenuTitle'}}">
+            <i class="fa-solid fa-list" aria-hidden="true"></i>
+          </summary>
+          <div class="state-preset-panel">
+            <div class="state-preset-group">
+              <div class="state-preset-group-title">{{localize "BLOODMAN.StateBar.PsychicStates"}}</div>
+              {{#each statePresetPsychic}}
+                <button type="button" class="state-preset-item {{#if this.selected}}is-selected{{/if}}" data-state-id="{{this.id}}" title="{{this.tooltip}}">
+                  <span class="state-preset-name">{{this.name}}</span>
+                  <span class="state-preset-meta">{{this.modifierLabel}}{{#if this.duration}} | {{this.duration}}{{/if}}</span>
+                </button>
+              {{/each}}
+            </div>
+            <div class="state-preset-group">
+              <div class="state-preset-group-title">{{localize "BLOODMAN.StateBar.BodyStates"}}</div>
+              {{#each statePresetBody}}
+                <button type="button" class="state-preset-item {{#if this.selected}}is-selected{{/if}}" data-state-id="{{this.id}}" title="{{this.tooltip}}">
+                  <span class="state-preset-name">{{this.name}}</span>
+                  <span class="state-preset-meta">{{this.modifierLabel}}{{#if this.duration}} | {{this.duration}}{{/if}}</span>
+                </button>
+              {{/each}}
+            </div>
+          </div>
+        </details>
+      {{/if}}
+      <input type="text" name="system.modifiers.label" value="{{modifiers.label}}" class="state-name" placeholder="{{localize 'BLOODMAN.StateBar.StateNamePlaceholder'}}" {{#unless canEditRestrictedFields}}readonly{{/unless}} />
+    </div>
+    <div class="bm-states-track">
+      <button type="button" class="state-ankh state-modifiers-reset" aria-label="{{localize 'BLOODMAN.StateBar.ResetManualModifiers'}}" data-tooltip="{{localize 'BLOODMAN.StateBar.ResetManualModifiers'}}" {{#unless canEditRestrictedFields}}disabled{{/unless}}>
+        <i class="fa-solid fa-ankh" aria-hidden="true"></i>
+      </button>
+      <div class="state-inputs bm-char-grid">
+        {{#each sheetCharacteristics}}
+          <div class="state-field{{#if (lt (lookup ../modifiers this.key) 0)}} is-negative{{else}}{{#if (gt (lookup ../modifiers this.key) 0)}} is-positive{{/if}}{{/if}}" data-tooltip="{{localize 'BLOODMAN.StateBar.States'}} {{this.label}}">
+            <input type="number" name="system.modifiers.{{this.key}}" value="{{lookup ../modifiers this.key}}" aria-label="{{localize 'BLOODMAN.StateBar.States'}} {{this.label}}" {{#unless ../canEditRestrictedFields}}readonly{{/unless}} />
+          </div>
+        {{/each}}
+        <div class="state-field is-all{{#if (lt modifiers.all 0)}} is-negative{{else}}{{#if (gt modifiers.all 0)}} is-positive{{/if}}{{/if}}" data-tooltip="{{localize 'BLOODMAN.StateBar.States'}} {{localize 'BLOODMAN.StateBar.All'}}">
+          <input type="number" name="system.modifiers.all" value="{{modifiers.all}}" aria-label="{{localize 'BLOODMAN.StateBar.States'}} {{localize 'BLOODMAN.StateBar.All'}}" {{#unless canEditRestrictedFields}}readonly{{/unless}} />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bm-vitals">
+    <div class="portrait-frame bm-portrait {{#if hasPortraitImage}}has-image{{else}}is-empty{{/if}}">
+      <img src="{{actor.img}}" {{#if canEditTokenImage}}data-edit="img"{{/if}} class="portrait" alt="{{actor.name}}" />
+    </div>
+
+    <div class="resource-badges bm-gauges">
+      <div class="resource-circle pv bm-gauge {{resources.pv.stateClass}}" style="--pv-fill: {{resources.pv.fill}}; --pv-ratio: {{resources.pv.ratio}}; --pv-steps: {{resources.pv.steps}};" data-tooltip="{{localize 'BLOODMAN.Resources.PV'}}">
+        <input class="bm-gauge-max" type="number" name="system.resources.pv.max" value="{{resources.pv.max}}" min="0" aria-label="{{localize 'BLOODMAN.Resources.PV'}} max" {{#unless canEditRestrictedFields}}readonly{{/unless}} />
+        <div class="bm-gauge-track" aria-hidden="true"><div class="bm-gauge-fill"></div></div>
+        <input class="bm-gauge-current" type="number" name="system.resources.pv.current" value="{{resources.pv.current}}" min="0" max="{{resources.pv.max}}" aria-label="{{localize 'BLOODMAN.Resources.PV'}}" {{#unless canEditRestrictedFields}}readonly{{/unless}} />
+      </div>
+      <div class="resource-circle pp bm-gauge {{resources.pp.stateClass}}" style="--pp-fill: {{resources.pp.fill}}; --pp-ratio: {{resources.pp.ratio}}; --pp-steps: {{resources.pp.steps}};" data-tooltip="{{localize 'BLOODMAN.Resources.PP'}}">
+        <input class="bm-gauge-max" type="number" name="system.resources.pp.max" value="{{resources.pp.max}}" min="0" aria-label="{{localize 'BLOODMAN.Resources.PP'}} max" {{#unless canEditRestrictedFields}}readonly{{/unless}} />
+        <div class="bm-gauge-track" aria-hidden="true"><div class="bm-gauge-fill"></div></div>
+        <input class="bm-gauge-current" type="number" name="system.resources.pp.current" value="{{resources.pp.current}}" min="0" max="{{resources.pp.max}}" aria-label="{{localize 'BLOODMAN.Resources.PP'}}" {{#unless canEditRestrictedFields}}readonly{{/unless}} />
+      </div>
+    </div>
+
+    <div class="characteristics-table bm-char-grid bm-chars">
+      {{#each sheetCharacteristics}}
+        <div class="char-row bm-char {{#if this.showMoveValue}}move-row{{/if}} xp-count-{{this.xpCount}}{{#if this.xpProgressAnimate}} xp-progress-animate{{/if}}" data-key="{{this.key}}" style="--bm-xp-progress-start: {{this.xpProgressStart}};">
+          <div class="bm-char-reroll">
+            {{#if this.showReroll}}
+              <button type="button" class="char-reroll" data-key="{{this.key}}">{{localize "BLOODMAN.Common.Reroll"}}</button>
+              {{#if this.showRerollClear}}
+                <button type="button" class="char-reroll-clear" data-key="{{this.key}}" aria-label="{{localize 'BLOODMAN.Common.Delete'}}">&times;</button>
+              {{/if}}
+            {{/if}}
+          </div>
+          <div class="char-icon" data-tooltip="{{this.label}}"><i class="fa-solid {{this.icon}}" aria-hidden="true"></i></div>
+          <div class="bm-char-value-row">
+            <a class="char-roll bm-char-value{{#if (gt this.modifierTotal 0)}} is-positive{{/if}}{{#if (lt this.modifierTotal 0)}} is-negative{{/if}}" data-key="{{this.key}}" data-tooltip="{{this.label}}"><span class="char-effective">{{this.effective}}</span></a>
+            {{#if this.showMoveValue}}
+              <span class="move-slot" data-tooltip="{{localize 'BLOODMAN.Resources.MoveResetAction'}}">
+                <input type="number" class="move-box" value="{{this.moveValue}}" readonly aria-label="{{this.label}}" />
+                {{#if ../canResetMoveGauge}}
+                  <button type="button" class="move-reset-btn" aria-label="{{../moveResetLabel}}" data-tooltip="{{../moveResetLabel}}">
+                    <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+                  </button>
+                {{/if}}
+              </span>
+            {{/if}}
+          </div>
+          <a class="char-roll bm-char-name" data-key="{{this.key}}" data-tooltip="{{this.label}}">{{this.key}}</a>
+          <div class="char-base">
+            <input type="number" class="char-base-input {{#unless ../characteristicsEditEnabled}}is-locked{{/unless}}" name="system.characteristics.{{this.key}}.base" value="{{this.base}}" aria-label="{{this.label}}" {{#if ../characteristicBaseHasBounds}}min="{{../characteristicBaseMin}}" max="{{../characteristicBaseMax}}"{{/if}} {{#unless ../characteristicsEditEnabled}}readonly{{/unless}} />
+          </div>
+          {{#if ../isPlayerSheet}}
+            <div class="char-xp">
+              {{#each this.xp}}
+                <label class="xp-check">
+                  <input type="checkbox" name="system.characteristics.{{../key}}.xp.{{@index}}" data-index="{{@index}}" data-dtype="Boolean" {{checked this}} {{#unless ../../canEditXpChecks}}disabled{{/unless}} />
+                </label>
+              {{/each}}
+              {{#if this.xpReady}}
+                <button type="button" class="xp-roll" data-key="{{this.key}}" aria-label="{{localize 'BLOODMAN.Characteristics.GrowthAriaLabel'}}" data-tooltip="{{localize 'BLOODMAN.Characteristics.GrowthAriaLabel'}}">
+                  <i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i>
+                </button>
+              {{else}}
+                <span class="xp-text">{{localize "BLOODMAN.Characteristics.XP"}}</span>
+              {{/if}}
+            </div>
+          {{/if}}
+        </div>
+      {{/each}}
+      <div class="bm-char bm-char-total" data-tooltip="{{localize 'BLOODMAN.Common.Total'}}">
+        <div class="bm-char-reroll"></div>
+        <div class="char-icon"><i class="fa-solid fa-infinity" aria-hidden="true"></i></div>
+        <div class="bm-char-value-row"><span class="bm-char-value bm-char-total-value">{{totalPoints}}</span></div>
+        <span class="bm-char-name">{{localize "BLOODMAN.StateBar.All"}}</span>
+      </div>
+      {{#if isNpcSheet}}
+        <div class="bm-npc-quick-notes">
+          <label class="bm-field-label" for="bm-quick-notes-{{actor.id}}">{{localize "BLOODMAN.Npc.QuickNotesLabel"}}</label>
+          <textarea
+            id="bm-quick-notes-{{actor.id}}"
+            class="bm-autogrow-field"
+            name="system.profile.quickNotes"
+            rows="2"
+            data-autogrow="true"
+            data-autogrow-min-rows="2"
+            data-autogrow-max-rows="5"
+            placeholder="{{localize 'BLOODMAN.Npc.QuickNotesPlaceholder'}}"
+          >{{profile.quickNotes}}</textarea>
+        </div>
+      {{/if}}
+    </div>
+  </div>
+
+  {{> "systems/bloodman/templates/partials/actor-tabs.html"}}
+</header>

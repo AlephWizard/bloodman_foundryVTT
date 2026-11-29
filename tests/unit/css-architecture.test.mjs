@@ -90,15 +90,8 @@ function run() {
     "styles/dialogs/bloodman-dialog-overrides.css",
     "styles/ui/chaos-panel-final.css",
     "styles/dialogs/drop-decision.css",
-    "styles/actors/actor-personnage-core.css",
-    "styles/actors/actor-personnage-reference-layout.css",
-    "styles/actors/actor-personnage-characteristics-layout.css",
-    "styles/actors/actor-personnage-visual-pass.css",
-    "styles/actors/actor-personnage-window.css",
-    "styles/actors/actor-personnage-responsive.css",
-    "styles/actors/actor-personnage-ux.css",
-    "styles/actors/actor-personnage-dark-theme.css",
-    "styles/features/carried-items.css",
+    "styles/actors/actor-sheet.css",
+    "styles/actors/actor-sheet-lists.css",
     "styles/items/item-unified-core.css",
     "styles/items/item-unified-layout.css",
     "styles/items/item-unified-polish.css",
@@ -109,7 +102,6 @@ function run() {
     "./bloodman-base.css",
     "./dialogs/drop-decision.css",
     "./actor-personnage.css",
-    "./features/carried-items.css",
     "./item-unified.css",
     "./base/visual-refinements.css"
   ]);
@@ -130,14 +122,8 @@ function run() {
   ]);
 
   assert.deepEqual(parseCssImports(readText("styles/actor-personnage.css")), [
-    "./actors/actor-personnage-core.css",
-    "./actors/actor-personnage-reference-layout.css",
-    "./actors/actor-personnage-characteristics-layout.css",
-    "./actors/actor-personnage-visual-pass.css",
-    "./actors/actor-personnage-window.css",
-    "./actors/actor-personnage-responsive.css",
-    "./actors/actor-personnage-ux.css",
-    "./actors/actor-personnage-dark-theme.css"
+    "./actors/actor-sheet.css",
+    "./actors/actor-sheet-lists.css"
   ]);
 
   assert.deepEqual(parseCssImports(readText("styles/item-unified.css")), [

@@ -284,6 +284,11 @@ const ActorsCollection = getDocumentCollectionClass("Actors");
 const ItemsCollection = getDocumentCollectionClass("Items");
 
 const SIMPLE_ATTACK_REROLL_ID = "__bloodman-simple-attack__";
+// Default actor sheet window, sized for a 1080p screen with Foundry's interface around it.
+const ACTOR_SHEET_DEFAULT_WIDTH = 1120;
+const ACTOR_SHEET_DEFAULT_HEIGHT = 960;
+// Order of the always-visible characteristics strip on actor sheets (design mockup).
+const SHEET_CHARACTERISTIC_ORDER = Object.freeze(["MEL", "VIS", "PHY", "ESP", "MOU", "ADR", "PER", "SOC", "SAV"]);
 let zeroPvStatusController = null;
 let tokenImageController = null;
 let tokenNameController = null;
@@ -3934,7 +3939,7 @@ class BloodmanActorSheet extends BaseActorSheet {
       minimizable: true,
       resizable: true,
       submitOnChange: false,
-      tabs: [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "carac" }]
+      tabs: [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "equipement" }]
     });
   }
 
@@ -4047,6 +4052,8 @@ class BloodmanActorSheet extends BaseActorSheet {
   }
 
   async close(options = {}) {
+    // The characteristics lock is closed again every time the sheet is reopened.
+    this._characteristicsEditEnabled = false;
     this.clearRerollDisplayState();
     this.clearPowerUseState();
     this.clearDeferredSheetUiTasks();
@@ -5944,7 +5951,6 @@ class BloodmanActorSheet extends BaseActorSheet {
         : [false, false, false];
       const xpCount = getXpProgressCount(xp);
       const xpProgressAnimation = this.getXpProgressAnimationState(c.key, xpCount);
-      const hiddenRoll = toCheckboxBoolean(data.actor.system.characteristics?.[c.key]?.hiddenRoll, false);
       const flat = Number(modifiers.all || 0) + Number(modifiers[c.key] || 0);
       const itemBonus = Number(itemBonuses[c.key] || 0);
       const profileBonus = profileBonusCharacteristic === c.key && Number.isFinite(profileBonusValue)
@@ -5969,12 +5975,15 @@ class BloodmanActorSheet extends BaseActorSheet {
         xpProgressAnimate: xpProgressAnimation.animate,
         xpProgressStart: xpProgressAnimation.startPercent,
         xpReady,
-        hiddenRoll,
         showReroll,
         showRerollClear
       };
     });
     const totalPoints = characteristics.reduce((sum, c) => sum + Number(c.base || 0), 0);
+    const sheetCharacteristics = [
+      ...SHEET_CHARACTERISTIC_ORDER.map(key => characteristics.find(c => c.key === key)).filter(Boolean),
+      ...characteristics.filter(c => !SHEET_CHARACTERISTIC_ORDER.includes(c.key))
+    ];
 
     const getResourceCharacteristic = key => {
       const base = Number(data.actor.system.characteristics?.[key]?.base || 0);
@@ -6029,7 +6038,6 @@ class BloodmanActorSheet extends BaseActorSheet {
       moveChar.moveMax = moveMax;
       moveChar.showMoveValue = true;
     }
-    const npcCharacteristicHiddenRoll = isNpcActor && characteristics.some(c => c.hiddenRoll);
 
     const profile = foundry.utils.mergeObject(buildDefaultProfile(), data.actor.system.profile || {}, {
       inplace: false
@@ -6291,7 +6299,9 @@ class BloodmanActorSheet extends BaseActorSheet {
       showSimpleAttackReroll,
       characteristicsEditEnabled,
       characteristics,
-      npcCharacteristicHiddenRoll,
+      sheetCharacteristics,
+      isPlayerSheet: isPlayerActor,
+      isNpcSheet: isNpcActor,
       totalPoints,
       modifiers,
       canEditStatePresets: canEditRestrictedFields,
@@ -6422,7 +6432,7 @@ class BloodmanActorSheet extends BaseActorSheet {
   activateBloodmanActorListeners(html) {
     const basicPlayer = isBasicPlayerRole(game.user?.role);
     const activatePrimaryTab = tabId => {
-      const tab = String(tabId || this._bloodmanActivePrimaryTab || "carac").trim() || "carac";
+      const tab = String(tabId || this._bloodmanActivePrimaryTab || "equipement").trim() || "equipement";
       this._bloodmanActivePrimaryTab = tab;
       html.find(".sheet-tabs .item").removeClass("active");
       html.find(`.sheet-tabs .item[data-tab='${tab}']`).addClass("active");
@@ -6433,7 +6443,7 @@ class BloodmanActorSheet extends BaseActorSheet {
       html.find(".sheet-tabs .item.active").first().data("tab")
       || html.find(".sheet-body .tab.active").first().data("tab")
       || this._bloodmanActivePrimaryTab
-      || "carac"
+      || "equipement"
     ).trim();
     activatePrimaryTab(currentActiveTab);
     const forceEnableSheetUi = () => {
@@ -6580,12 +6590,12 @@ class BloodmanActorSheet extends BaseActorSheet {
     html.find(".char-icon").click(ev => {
       const row = ev.currentTarget.closest(".char-row");
       const key = row?.dataset?.key;
-      this.handleCharacteristicRoll(key, { hidden: this.isCharacteristicRollHidden(key) });
+      this.handleCharacteristicRoll(key);
     });
 
     html.find(".char-roll").click(ev => {
       const key = ev.currentTarget.dataset.key;
-      this.handleCharacteristicRoll(key, { hidden: this.isCharacteristicRollHidden(key) });
+      this.handleCharacteristicRoll(key);
     });
 
     html.find(".char-reroll").click(ev => {
@@ -7571,20 +7581,10 @@ class BloodmanActorSheet extends BaseActorSheet {
     });
   }
 
-  isCharacteristicRollHidden(key) {
-    if (this.actor?.type !== "personnage-non-joueur") return false;
-    const root = getSheetElementWrapper(this);
-    const checkbox = root?.find ? root.find(".npc-hidden-roll-global") : null;
-    if (checkbox?.length) return checkbox.first().is(":checked");
-    return CHARACTERISTICS.some(characteristic => (
-      toCheckboxBoolean(this.actor?.system?.characteristics?.[characteristic.key]?.hiddenRoll, false)
-    ));
-  }
-
-  async handleCharacteristicRoll(key, options = {}) {
+  async handleCharacteristicRoll(key) {
     if (!key) return;
     this.markCharacteristicReroll(key);
-    await doCharacteristicRoll(this.actor, key, { hidden: options?.hidden === true });
+    await doCharacteristicRoll(this.actor, key);
     if (this.actor.type === "personnage") {
       await this.markXpProgress(key);
     }
@@ -7604,7 +7604,6 @@ class BloodmanActorSheet extends BaseActorSheet {
       npcChaosCost: CHAOS_COST_NPC_REROLL
     });
     if (!plan.mode) return;
-    const hiddenRoll = this.isCharacteristicRollHidden(key);
 
     if (!plan.allowed) {
       if (plan.reason === "not-enough-pp") {
@@ -7621,7 +7620,7 @@ class BloodmanActorSheet extends BaseActorSheet {
         bloodmanAllowVitalResourceUpdate: true
       });
       if (!resourceUpdated) return;
-      await doCharacteristicRoll(this.actor, key, { hidden: hiddenRoll, reroll: true });
+      await doCharacteristicRoll(this.actor, key, { reroll: true });
       await requestChaosDelta(CHAOS_PER_PLAYER_REROLL, { actor: this.actor });
       this.markCharacteristicReroll(key);
       this.render(false);
@@ -7629,7 +7628,7 @@ class BloodmanActorSheet extends BaseActorSheet {
     }
 
     await applyChaosDelta({ getValue: getChaosValue, setValue: setChaosValue }, -CHAOS_COST_NPC_REROLL);
-    await doCharacteristicRoll(this.actor, key, { hidden: hiddenRoll, reroll: true });
+    await doCharacteristicRoll(this.actor, key, { reroll: true });
     this.markCharacteristicReroll(key);
     this.render(false);
   }
@@ -8369,14 +8368,6 @@ class BloodmanNpcSheet extends BloodmanActorSheet {
       this.applyActorUpdate({ "system.npcRole": nextRole });
     });
 
-    html.find(".npc-hidden-roll-global").change(ev => {
-      const hiddenRoll = Boolean(ev.currentTarget.checked);
-      const updateData = {};
-      for (const characteristic of CHARACTERISTICS) {
-        updateData[`system.characteristics.${characteristic.key}.hiddenRoll`] = hiddenRoll;
-      }
-      this.applyActorUpdate(updateData);
-    });
   }
 }
 
@@ -8398,11 +8389,11 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
 
   static DEFAULT_OPTIONS = foundry.utils.mergeObject(BloodmanActorSheetV2Base.DEFAULT_OPTIONS || {}, {
     id: "bloodman-actor-{id}",
-    classes: ["bloodman", "sheet", "actor"],
+    classes: ["bloodman", "sheet", "actor", "bm-actor-window"],
     tag: "div",
     position: {
-      width: 1195,
-      height: 670
+      width: ACTOR_SHEET_DEFAULT_WIDTH,
+      height: ACTOR_SHEET_DEFAULT_HEIGHT
     },
     window: {
       resizable: true,
@@ -8476,12 +8467,56 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     this._bloodmanElementWrapper = typeof jq === "function" ? jq(sheetRoot) : sheetRoot;
     this.ensureUsableActorSheetPosition();
     this.activateBloodmanActorListeners(this._bloodmanElementWrapper);
+    this.renderBloodmanWindowBrand();
     this._debugActorSheetRenderCount = Number(this._debugActorSheetRenderCount || 0) + 1;
     logSheetPerformance("actor-sheet-v2.render", {
       actorId: this.actor?.id || "",
       renderCount: this._debugActorSheetRenderCount,
       durationMs: Number(endPerfTimer(startedAt).toFixed(2))
     });
+  }
+
+  // The window header keeps Foundry's native controls; the brand and the characteristics
+  // lock live next to them. The lock sits outside the sheet form, so it gets its own listener.
+  renderBloodmanWindowBrand() {
+    const header = this.window?.header;
+    if (!(header instanceof HTMLElement)) return;
+    header.querySelector(":scope > .bm-window-brand")?.remove();
+    const brand = document.createElement("div");
+    brand.className = "bm-window-brand";
+    if (this.actor?.type === PLAYER_ACTOR_TYPE) {
+      const canToggle = canCurrentUserEditCharacteristics();
+      const unlocked = canToggle && Boolean(this._characteristicsEditEnabled);
+      const label = canToggle
+        ? t(unlocked ? "BLOODMAN.Sheet.LockCharacteristics" : "BLOODMAN.Sheet.UnlockCharacteristics")
+        : t("BLOODMAN.Sheet.CharacteristicsLocked");
+      const lock = document.createElement("button");
+      lock.type = "button";
+      lock.className = `header-control bm-sheet-lock ${unlocked ? "is-unlocked" : "is-locked"}`;
+      lock.disabled = !canToggle;
+      lock.dataset.tooltip = label;
+      lock.setAttribute("aria-label", label);
+      lock.setAttribute("aria-pressed", String(unlocked));
+      lock.innerHTML = `<span class="bm-sheet-lock-knob"><i class="fa-solid ${unlocked ? "fa-lock-open" : "fa-lock"}" aria-hidden="true"></i></span>`;
+      lock.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.toggleCharacteristicsEditLock();
+      });
+      brand.append(lock);
+    }
+    const logo = document.createElement("span");
+    logo.className = "bm-window-logo";
+    logo.textContent = "BLOODMAN";
+    brand.append(logo);
+    header.prepend(brand);
+  }
+
+  toggleCharacteristicsEditLock() {
+    if (!canCurrentUserEditCharacteristics()) return;
+    this._characteristicsEditEnabled = !this._characteristicsEditEnabled;
+    this.applyActorSheetInteractivePermissions(this._bloodmanElementWrapper || getSheetElementWrapper(this));
+    this.renderBloodmanWindowBrand();
   }
 
   resolveBloodmanSheetRenderRoot() {
@@ -8635,6 +8670,8 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
   }
 
   async close(options = {}) {
+    // The characteristics lock is closed again every time the sheet is reopened.
+    this._characteristicsEditEnabled = false;
     this.clearRerollDisplayState();
     this.clearPowerUseState();
     this.clearDeferredSheetUiTasks();
@@ -8686,8 +8723,8 @@ class BloodmanNpcSheetV2 extends BloodmanActorSheetV2 {
   static DEFAULT_OPTIONS = foundry.utils.mergeObject(BloodmanActorSheetV2.DEFAULT_OPTIONS, {
     id: "bloodman-npc-{id}",
     position: {
-      width: 1195,
-      height: 815
+      width: ACTOR_SHEET_DEFAULT_WIDTH,
+      height: ACTOR_SHEET_DEFAULT_HEIGHT
     }
   }, { inplace: false });
 

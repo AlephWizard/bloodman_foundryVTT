@@ -9,7 +9,6 @@ import { createActorModifierRules } from "../rules/actor-modifiers.mjs";
 import { CHARACTERISTICS } from "../config/actors.mjs";
 import {
   canUserProcessPrivilegedRequests,
-  getActiveGMUserIds,
   getActivePrivilegedOperatorIds,
   isCurrentUserPrimaryPrivilegedOperator
 } from "../core/privileged-users.mjs";
@@ -1576,10 +1575,6 @@ export async function doCharacteristicRoll(actor, key, options = {}) {
       </div>
     </div>`
     : buildCharacteristicSummaryFlavor({ outcome, characteristicLabel, rollTotal, success });
-  const shouldHideForGm = options?.hidden === true
-    && actor?.type === "personnage-non-joueur"
-    && game.user?.isGM === true;
-  const gmIds = shouldHideForGm ? getActiveGMUserIds() : [];
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor,
@@ -1588,23 +1583,8 @@ export async function doCharacteristicRoll(actor, key, options = {}) {
       options?.reroll === true ? { chatRollReroll: true } : null
     )
   };
-  if (shouldHideForGm && gmIds.length && typeof ChatMessage?.create === "function") {
-    const privateChatData = {
-      speaker: messageData.speaker,
-      content: messageData.flavor,
-      whisper: gmIds,
-      blind: false,
-      flags: messageData.flags
-    };
-    try {
-      await ChatMessage.create(privateChatData);
-    } catch (error) {
-      bmLog.error("characteristic:hidden chat create failed", { error });
-      // Do not fallback to Roll.toMessage here: leaking a placeholder to non-GM users is worse than no chat message.
-    }
-  } else {
-    await r.toMessage(messageData);
-  }
+  // Private rolls use Foundry's own roll modes (GM roll, blind roll).
+  await r.toMessage(messageData);
   return { roll: r, success, effective, critical };
 }
 

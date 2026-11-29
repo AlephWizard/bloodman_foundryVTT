@@ -59,7 +59,6 @@
     "Characteristics": {
       "Title": "CARACTÉRISTIQUES",
       "PointsHint": "410 points à répartir : 30 min / 65 max",
-      "HiddenRoll": "JET CACH\u00c9",
       "XP": "XP",
       "GrowthAriaLabel": "Jet d'expérience",
       "Keys": {
@@ -355,6 +354,12 @@
         "Heal": "Soin",
         "Luck": "Chance"
       }
+    },
+    "Sheet": {
+      "UnlockCharacteristics": "Déverrouiller les caractéristiques",
+      "LockCharacteristics": "Verrouiller les caractéristiques",
+      "CharacteristicsLocked": "Caractéristiques verrouillées",
+      "NotesPlaceholder": "NOTES"
     }
   },
   "TYPES.Actor.personnage": "Joueur",
