@@ -8559,7 +8559,9 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     if (!sheetRoot?.classList) return sheetRoot;
     const typeClass = this.actor?.type === NPC_ACTOR_TYPE ? "npc-sheet" : "pj-sheet";
     const otherTypeClass = typeClass === "npc-sheet" ? "pj-sheet" : "npc-sheet";
-    sheetRoot.classList.add("bloodman-sheet", typeClass);
+    // ApplicationV2 keeps only the children of a root template part: the sheet root is the
+    // window content, so the classes the CSS relies on are added here.
+    sheetRoot.classList.add("bloodman-sheet", "bm-sheet", typeClass);
     sheetRoot.classList.remove(otherTypeClass);
     return sheetRoot;
   }

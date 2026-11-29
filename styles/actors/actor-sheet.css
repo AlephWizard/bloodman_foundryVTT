@@ -136,11 +136,15 @@
   background: transparent;
 }
 
+/* In Foundry the sheet root is the window content itself (root template part). */
 .bm-sheet {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1 1 auto;
+  gap: 0;
   min-height: 0;
+  padding: 0;
+  background: var(--bm-sheet-bg-low);
   color: var(--bm-sheet-text);
   font-family: var(--bm-sheet-font);
 }
@@ -162,6 +166,10 @@
   font-family: var(--bm-sheet-font);
   font-size: 13px;
   box-shadow: none;
+}
+
+.bm-sheet :where(input, textarea)::placeholder {
+  color: var(--bm-sheet-faint);
 }
 
 .bm-sheet :where(input, textarea, select):focus-visible {
