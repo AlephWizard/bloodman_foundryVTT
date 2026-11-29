@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 
 import {
   ACTOR_ABILITIES_PARTIAL_PATH,
+  ACTOR_EQUIPMENT_PARTIAL_PATH,
   ACTOR_IDENTITY_PARTIAL_PATH,
+  ACTOR_ITEM_CHILDREN_PARTIAL_PATH,
   ACTOR_TABS_PARTIAL_PATH,
   ACTOR_TOP_PARTIAL_PATH,
   SYSTEM_ROOT_PATH,
@@ -33,7 +35,14 @@ function toRelativeSystemPath(systemPath) {
 async function run() {
   assert.deepEqual(
     SYSTEM_TEMPLATE_PARTIAL_PATHS,
-    [ACTOR_TABS_PARTIAL_PATH, ACTOR_TOP_PARTIAL_PATH, ACTOR_IDENTITY_PARTIAL_PATH, ACTOR_ABILITIES_PARTIAL_PATH],
+    [
+      ACTOR_TABS_PARTIAL_PATH,
+      ACTOR_TOP_PARTIAL_PATH,
+      ACTOR_IDENTITY_PARTIAL_PATH,
+      ACTOR_ABILITIES_PARTIAL_PATH,
+      ACTOR_EQUIPMENT_PARTIAL_PATH,
+      ACTOR_ITEM_CHILDREN_PARTIAL_PATH
+    ],
     "Template partial registry should list actor partials in preload order"
   );
 
@@ -62,6 +71,18 @@ async function run() {
       template.includes(`{{> "${ACTOR_ABILITIES_PARTIAL_PATH}"}}`),
       true,
       "Actor templates should use the shared abilities partial"
+    );
+    assert.equal(
+      template.includes(`{{> "${ACTOR_EQUIPMENT_PARTIAL_PATH}"}}`),
+      true,
+      "Actor templates should use the shared equipment partial"
+    );
+  }
+  for (const listPartial of ["templates/partials/actor-equipment.html", "templates/partials/actor-abilities.html"]) {
+    assert.equal(
+      readText(listPartial).includes(`{{> "${ACTOR_ITEM_CHILDREN_PARTIAL_PATH}" parent=this`),
+      true,
+      `${listPartial} should show "equipped with" children through the shared children partial`
     );
   }
   assert.equal(

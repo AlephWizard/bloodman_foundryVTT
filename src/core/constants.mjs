@@ -13,11 +13,15 @@ export const ACTOR_TABS_PARTIAL_PATH = `${SYSTEM_ROOT_PATH}/templates/partials/a
 export const ACTOR_TOP_PARTIAL_PATH = `${SYSTEM_ROOT_PATH}/templates/partials/actor-top.html`;
 export const ACTOR_IDENTITY_PARTIAL_PATH = `${SYSTEM_ROOT_PATH}/templates/partials/actor-identity.html`;
 export const ACTOR_ABILITIES_PARTIAL_PATH = `${SYSTEM_ROOT_PATH}/templates/partials/actor-abilities.html`;
+export const ACTOR_EQUIPMENT_PARTIAL_PATH = `${SYSTEM_ROOT_PATH}/templates/partials/actor-equipment.html`;
+export const ACTOR_ITEM_CHILDREN_PARTIAL_PATH = `${SYSTEM_ROOT_PATH}/templates/partials/actor-item-children.html`;
 export const SYSTEM_TEMPLATE_PARTIAL_PATHS = Object.freeze([
   ACTOR_TABS_PARTIAL_PATH,
   ACTOR_TOP_PARTIAL_PATH,
   ACTOR_IDENTITY_PARTIAL_PATH,
-  ACTOR_ABILITIES_PARTIAL_PATH
+  ACTOR_ABILITIES_PARTIAL_PATH,
+  ACTOR_EQUIPMENT_PARTIAL_PATH,
+  ACTOR_ITEM_CHILDREN_PARTIAL_PATH
 ]);
 
 export const SYSTEM_ITEM_TYPES = Object.freeze([

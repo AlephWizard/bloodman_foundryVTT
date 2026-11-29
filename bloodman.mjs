@@ -822,11 +822,10 @@ const CARRY_COLUMN_SET = new Set([
   CARRY_COLUMN_OBJECTS_TWO,
   CARRY_COLUMN_OBJECTS_THREE
 ]);
-const CARRY_OBJECT_COLUMNS = [
-  CARRY_COLUMN_OBJECTS_ONE,
-  CARRY_COLUMN_OBJECTS_TWO,
-  CARRY_COLUMN_OBJECTS_THREE
-];
+// The bag is shown as a single list. Items still flagged with the legacy columns objects-2 and
+// objects-3 are read as objects-1, so existing actors need no migration.
+const CARRY_OBJECT_COLUMNS = [CARRY_COLUMN_OBJECTS_ONE];
+const CARRY_LEGACY_OBJECT_COLUMNS = new Set([CARRY_COLUMN_OBJECTS_TWO, CARRY_COLUMN_OBJECTS_THREE]);
 const CARRY_COLUMN_CAPACITY = Object.freeze({});
 const CARRY_COLUMN_FULL_REASON = "colonne pleine";
 const CHARACTERISTIC_BONUS_ITEM_TYPES = new Set(["arme", "objet", "protection", "aptitude", "pouvoir"]);
@@ -4869,7 +4868,8 @@ class BloodmanActorSheet extends BaseActorSheet {
   getExplicitItemCarryColumn(item) {
     if (!item) return "";
     const flaggedValue = item?.getFlag?.(SYSTEM_ID, CARRY_COLUMN_FLAG_KEY);
-    return this.normalizeCarryColumn(flaggedValue);
+    const column = this.normalizeCarryColumn(flaggedValue);
+    return CARRY_LEGACY_OBJECT_COLUMNS.has(column) ? CARRY_COLUMN_OBJECTS_ONE : column;
   }
 
   getItemCarryColumn(item, options = {}) {
@@ -6271,9 +6271,7 @@ class BloodmanActorSheet extends BaseActorSheet {
         Object.assign(protection, buildEquiperAvecDisplayData(this.actor, item, childDisplayOptions));
         return protection;
       });
-    const objectColumnOneItems = (carriedColumnState.columns[CARRY_COLUMN_OBJECTS_ONE] || []).map(buildCarryDisplayItem);
-    const objectColumnTwoItems = (carriedColumnState.columns[CARRY_COLUMN_OBJECTS_TWO] || []).map(buildCarryDisplayItem);
-    const objectColumnThreeItems = (carriedColumnState.columns[CARRY_COLUMN_OBJECTS_THREE] || []).map(buildCarryDisplayItem);
+    const objectItems = (carriedColumnState.columns[CARRY_COLUMN_OBJECTS_ONE] || []).map(buildCarryDisplayItem);
     const carriedItemsCount = sumCarriedItemInventorySlots(
       carriedItems.filter(item => isCarriedItemCountedForCarry(item, this.actor))
     );
@@ -6321,9 +6319,7 @@ class BloodmanActorSheet extends BaseActorSheet {
       carriedItemsLimit,
       weapons,
       protections,
-      objectColumnOneItems,
-      objectColumnTwoItems,
-      objectColumnThreeItems,
+      objectItems,
       aptitudes,
       pouvoirs,
       itemLinkAcceptedTypes: ITEM_LINK_EQUIPER_AVEC_ACCEPTED_TYPES,

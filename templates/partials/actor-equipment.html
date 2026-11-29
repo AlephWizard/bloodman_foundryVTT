@@ -1,0 +1,251 @@
+{{!-- Equipment tab shared by player and NPC sheets. Left column: what is active on the character
+     (weapons, ammunition, protections) plus currencies and transports. Right column: the bag, one list.
+     Equipped weapons and protections are not repeated in the bag but still count in the carried total. --}}
+<section class="tab bm-tab-equipment" data-group="primary" data-tab="equipement">
+  <div class="bm-equipment-layout">
+    <div class="bm-equipment-column bm-equipment-active">
+
+      <section class="equip-block bm-list-section" data-item-list-drop-target="true">
+        <h2 class="bm-panel-title equip-title equip-title-row equip-title-weapons">
+          <span class="bm-panel-title-label"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Weapons"}}</span>
+          <span class="weapon-header-actions bm-panel-title-actions">
+            {{#if showSimpleAttackReroll}}
+              <button type="button" class="item-reroll bm-chip-reroll" data-item-id="{{simpleAttackRerollId}}">{{localize "BLOODMAN.Common.Reroll"}}</button>
+              <button type="button" class="item-reroll-clear bm-chip-clear" data-item-id="{{simpleAttackRerollId}}" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
+            {{/if}}
+            <button type="button" class="weapon-simple-attack">{{localize "BLOODMAN.Common.Attack"}}</button>
+          </span>
+        </h2>
+        <textarea
+          class="bm-autogrow-field bm-list-note equip-autogrow-field"
+          name="system.equipment.armes"
+          rows="1"
+          data-autogrow="true"
+          data-autogrow-min-rows="1"
+          data-autogrow-max-rows="6"
+          aria-label="{{localize 'BLOODMAN.Equipment.Weapons'}}"
+        >{{equipment.armes}}</textarea>
+        <ol class="item-list bm-item-list weapon-list" data-carry-column="equipment" data-reorder-scope="carry-column" data-accepted-types="arme">
+          {{#each weapons}}
+            <li class="item bm-item-row weapon-item" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}" data-item-type="{{this.type}}">
+              <div class="bm-item-main">
+                <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
+                <div class="item-body bm-item-text">
+                  <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
+                  {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
+                </div>
+                <div class="item-actions bm-item-actions">
+                  {{#if this.protectionLabel}}<span class="item-chip item-meta bm-btn-armor">{{this.protectionLabel}}</span>{{/if}}
+                  {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
+                  {{#if this.showAmmoState}}<span class="weapon-ammo">{{this.ammoMagazine}} / {{this.ammoCapacityDisplay}}</span>{{/if}}
+                  {{#if this.showReloadButton}}<button type="button" class="weapon-reload {{#if this.reloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
+                  {{#if this.showItemReroll}}
+                    <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
+                    <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
+                  {{/if}}
+                  <span class="weapon-roll bm-btn-damage">{{this.displayDamageFormula}}</span>
+                  {{#if ../canOpenItemSheets}}
+                    <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                  {{/if}}
+                  <button type="button" class="item-delete bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Delete'}}" data-tooltip="{{localize 'BLOODMAN.Common.Delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                </div>
+              </div>
+              {{#if this.equiperAvecVisible}}
+                {{> "systems/bloodman/templates/partials/actor-item-children.html" parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
+              {{/if}}
+            </li>
+          {{/each}}
+        </ol>
+      </section>
+
+      <section class="equip-block equip-block-ammo bm-list-section">
+        <h2 class="bm-panel-title equip-title equip-title-row equip-title-ammo">
+          <span class="bm-panel-title-label"><i class="fa-solid fa-bullseye" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Ammunition"}}</span>
+          {{#if canManageAmmoLines}}
+            <span class="ammo-line-toolbar bm-panel-title-actions">
+              <button type="button" class="ammo-line-toolbar-button ammo-line-add" aria-label="{{localize 'BLOODMAN.Equipment.AmmoAddLine'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.AmmoAddLine'}}"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i></button>
+              <button type="button" class="ammo-line-toolbar-button ammo-line-remove" aria-label="{{localize 'BLOODMAN.Equipment.AmmoRemoveLine'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.AmmoRemoveLine'}}" {{#unless canRemoveAmmoLine}}disabled{{/unless}}><i class="fa-solid fa-circle-minus" aria-hidden="true"></i></button>
+            </span>
+          {{/if}}
+        </h2>
+        <div class="ammo-lines bm-ammo-lines">
+          {{#each ammoLines}}
+            <div class="ammo-row ammo-line {{#if this.isActive}}is-active{{/if}} {{#if this.showEmptyState}}is-empty{{/if}}">
+              <button
+                type="button"
+                class="ammo-line-select {{#if this.isActive}}is-active{{/if}}"
+                data-index="{{this.index}}"
+                aria-label="{{localize 'BLOODMAN.Equipment.AmmoActiveLine'}}"
+                aria-pressed="{{#if this.isActive}}true{{else}}false{{/if}}"
+                data-tooltip="{{localize 'BLOODMAN.Equipment.AmmoActiveLine'}}"
+                {{#unless ../canManageAmmoLines}}disabled{{/unless}}
+              ></button>
+              <textarea
+                class="bm-autogrow-field equip-autogrow-field bm-ammo-type"
+                name="system.ammoPool.{{this.index}}.type"
+                rows="1"
+                data-autogrow="true"
+                data-autogrow-min-rows="1"
+                data-autogrow-max-rows="4"
+                placeholder="{{localize 'BLOODMAN.Equipment.AmmoTypePlaceholder'}}"
+                aria-label="{{localize 'BLOODMAN.Equipment.AmmoTypePlaceholder'}}"
+                {{#unless ../canEditAmmoType}}readonly{{/unless}}
+              >{{this.type}}</textarea>
+              <span class="ammo-inline-label">{{localize "BLOODMAN.Equipment.AmmoStockLabel"}}</span>
+              <input
+                class="bm-ammo-stock"
+                type="number"
+                name="system.ammoPool.{{this.index}}.stock"
+                min="0"
+                step="1"
+                value="{{this.stock}}"
+                placeholder="{{localize 'BLOODMAN.Equipment.AmmoStockPlaceholder'}}"
+                aria-label="{{localize 'BLOODMAN.Equipment.AmmoStockLabel'}}"
+                {{#if ../ammoStockDecreaseOnly}}max="{{this.stockInputMax}}"{{/if}}
+                {{#unless ../canEditAmmoStock}}readonly{{/unless}}
+              />
+            </div>
+            {{#if this.showEmptyState}}
+              <div class="ammo-line-empty">{{localize "BLOODMAN.Equipment.AmmoEmptyActive"}}</div>
+            {{/if}}
+          {{/each}}
+        </div>
+      </section>
+
+      <section class="equip-block bm-list-section" data-item-list-drop-target="true">
+        <h2 class="bm-panel-title equip-title"><span class="bm-panel-title-label"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Protections"}}</span></h2>
+        <textarea
+          class="bm-autogrow-field bm-list-note equip-autogrow-field"
+          name="system.equipment.protections"
+          rows="1"
+          data-autogrow="true"
+          data-autogrow-min-rows="1"
+          data-autogrow-max-rows="6"
+          aria-label="{{localize 'BLOODMAN.Equipment.Protections'}}"
+        >{{equipment.protections}}</textarea>
+        <ol class="item-list bm-item-list" data-carry-column="equipment" data-reorder-scope="carry-column" data-accepted-types="protection">
+          {{#each protections}}
+            <li class="item bm-item-row" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}" data-item-type="{{this.type}}">
+              <div class="bm-item-main">
+                <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
+                <div class="item-body bm-item-text">
+                  <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
+                  {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
+                </div>
+                <div class="item-actions bm-item-actions">
+                  <span class="item-chip item-meta bm-btn-armor">{{#if this.system.pa}}PA {{this.system.pa}}{{else}}PA 0{{/if}}</span>
+                  {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
+                  {{#if ../canOpenItemSheets}}
+                    <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                  {{/if}}
+                  <button type="button" class="item-delete bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Delete'}}" data-tooltip="{{localize 'BLOODMAN.Common.Delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                </div>
+              </div>
+              {{#if this.equiperAvecVisible}}
+                {{> "systems/bloodman/templates/partials/actor-item-children.html" parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
+              {{/if}}
+            </li>
+          {{/each}}
+        </ol>
+      </section>
+
+      <section class="equip-block bm-list-section">
+        <h2 class="bm-panel-title equip-title"><span class="bm-panel-title-label"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Currencies"}}</span></h2>
+        <div class="currency-row bm-currency-row">
+          <textarea
+            class="bm-autogrow-field equip-autogrow-field bm-currency-type"
+            name="system.equipment.monnaies"
+            rows="1"
+            data-autogrow="true"
+            data-autogrow-min-rows="1"
+            data-autogrow-max-rows="4"
+            aria-label="{{localize 'BLOODMAN.Equipment.Currencies'}}"
+          >{{equipment.monnaies}}</textarea>
+          <span class="currency-current-label">{{localize "BLOODMAN.Equipment.CurrencyCurrentLabel"}}</span>
+          <input class="bm-currency-amount" type="text" name="system.equipment.monnaiesActuel" value="{{equipment.monnaiesActuel}}" aria-label="{{localize 'BLOODMAN.Equipment.CurrencyCurrentLabel'}}" />
+        </div>
+      </section>
+
+      <section class="equip-block bm-list-section" data-transport-drop>
+        <h2 class="bm-panel-title equip-title"><span class="bm-panel-title-label"><i class="fa-solid fa-truck" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Transports"}}</span></h2>
+        <textarea
+          class="bm-autogrow-field bm-list-note equip-autogrow-field"
+          name="system.equipment.transports"
+          rows="1"
+          data-autogrow="true"
+          data-autogrow-min-rows="1"
+          data-autogrow-max-rows="6"
+          aria-label="{{localize 'BLOODMAN.Equipment.Transports'}}"
+        >{{equipment.transports}}</textarea>
+        <ol class="item-list bm-item-list bm-transport-list">
+          {{#each transportNpcs}}
+            <li class="item bm-item-row" data-transport-npc-ref="{{this.ref}}">
+              <div class="bm-item-main">
+                <img class="item-icon bm-item-image transport-npc-open" src="{{this.img}}" alt="" />
+                <div class="bm-item-text">
+                  <span class="item-name bm-item-title transport-npc-open">{{this.name}}</span>
+                  <span class="item-meta bm-item-description">{{this.typeLabel}}</span>
+                </div>
+                <div class="bm-item-actions">
+                  <button type="button" class="transport-npc-delete bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Delete'}}" data-tooltip="{{localize 'BLOODMAN.Common.Delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                </div>
+              </div>
+            </li>
+          {{/each}}
+        </ol>
+      </section>
+    </div>
+
+    <div class="bm-equipment-column bm-equipment-bag">
+      <section class="equip-block equip-block-objects bm-list-section" data-item-list-drop-target="true">
+        <h2 class="bm-panel-title equip-title equip-title-row">
+          <span class="bm-panel-title-label"><i class="fa-solid fa-box-open" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Objects"}}</span>
+          <span class="carry-slots-indicator" data-tooltip="{{localize 'BLOODMAN.Equipment.Objects'}}"><span>{{carriedItemsCount}}</span><span>/</span>{{#if canEditCarriedItemsLimit}}<input type="number" name="system.equipment.carriedItemsMax" class="carried-items-limit-input" value="{{carriedItemsLimit}}" min="0" step="1" aria-label="{{localize 'BLOODMAN.Equipment.Objects'}} max" />{{else}}<span>{{carriedItemsLimit}}</span>{{/if}}</span>
+        </h2>
+        <textarea
+          class="bm-autogrow-field bm-list-note equip-autogrow-field"
+          name="system.equipment.objets"
+          rows="1"
+          data-autogrow="true"
+          data-autogrow-min-rows="1"
+          data-autogrow-max-rows="6"
+          placeholder="{{localize 'BLOODMAN.Sheet.FreeNotesPlaceholder'}}"
+          aria-label="{{localize 'BLOODMAN.Equipment.Objects'}}"
+        >{{equipment.objets}}</textarea>
+        <ol class="item-list bm-item-list objects-column-list" data-carry-column="objects-1" data-reorder-scope="carry-column" data-accepted-types="arme,objet,protection,ration,soin">
+          {{#each objectItems}}
+            <li class="item bm-item-row" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}" data-item-type="{{this.type}}">
+              <div class="bm-item-main">
+                <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
+                <div class="item-body bm-item-text">
+                  <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
+                  {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
+                </div>
+                <div class="item-actions bm-item-actions">
+                  {{#if this.system.mark}}<span class="{{this.carryMarkClass}}">{{this.system.mark}}</span>{{/if}}
+                  {{#if this.system.noteSmall}}<span class="{{this.carryNoteSmallClass}}">{{this.system.noteSmall}}</span>{{/if}}
+                  {{#if this.carryProtectionLabel}}<span class="{{this.carryProtectionClass}}">{{this.carryProtectionLabel}}</span>{{/if}}
+                  {{#if this.carryShowSingleUseCount}}<span class="{{this.carrySingleUseCountClass}}">{{this.carrySingleUseCountLabel}}</span>{{/if}}
+                  {{#if this.carryShowAmmoState}}<span class="weapon-ammo">{{this.carryAmmoMagazine}} / {{this.carryAmmoCapacityDisplay}}</span>{{/if}}
+                  {{#if this.carryShowReloadButton}}<button type="button" class="weapon-reload {{#if this.carryReloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
+                  {{#if this.showItemReroll}}
+                    <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
+                    <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
+                  {{/if}}
+                  {{#if this.carryActionLabel}}<span class="{{this.carryActionClass}}">{{this.carryActionLabel}}</span>{{/if}}
+                  {{#if ../canOpenItemSheets}}
+                    <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                  {{/if}}
+                  <button type="button" class="item-delete bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Delete'}}" data-tooltip="{{localize 'BLOODMAN.Common.Delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                </div>
+              </div>
+              {{#if this.equiperAvecVisible}}
+                {{> "systems/bloodman/templates/partials/actor-item-children.html" parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
+              {{/if}}
+            </li>
+          {{/each}}
+        </ol>
+      </section>
+    </div>
+  </div>
+</section>

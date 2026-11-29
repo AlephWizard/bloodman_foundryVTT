@@ -121,20 +121,29 @@ async function run() {
   for (const templateName of ["actor-joueur.html", "actor-non-joueur.html"]) {
     const template = readFileSync(new URL(`../../templates/${templateName}`, import.meta.url), "utf8");
     assert.equal(template.includes("state-modifiers-reset"), false);
-    assert.equal(template.includes("{{#if this.equiperAvecEnabled}}"), false);
-    assert.equal(template.includes("{{#if this.equiperAvecVisible}}"), true);
-    assert.equal(template.includes('class="equip-title equip-title-row equip-title-weapons"'), true);
-    assert.equal(template.includes('{{localize "BLOODMAN.Common.Attack"}}'), true);
-    assert.equal(template.includes('{{localize "BLOODMAN.Common.SimpleAttack"}}'), false);
-    assert.equal(template.indexOf('class="weapon-simple-attack"') < template.indexOf('name="system.equipment.armes"'), true);
-    assert.equal(template.includes('class="equip-title equip-title-row equip-title-ammo"'), true);
-    assert.equal(template.includes('class="ammo-controls-row"'), false);
-    assert.equal(template.indexOf('class="ammo-line-toolbar"') < template.indexOf('class="ammo-lines"'), true);
-    assert.equal((template.match(/class="weapon-simple-attack"/g) || []).length, 1);
-    assert.equal((template.match(/ammo-line-add/g) || []).length, 1);
-    assert.equal((template.match(/ammo-line-remove/g) || []).length, 1);
-    assert.equal((template.match(/ammo-line-select/g) || []).length, 1);
+    assert.equal(template.includes('{{> "systems/bloodman/templates/partials/actor-equipment.html"}}'), true);
   }
+
+  // The equipment tab is shared by both sheets.
+  const equipment = readFileSync(new URL("../../templates/partials/actor-equipment.html", import.meta.url), "utf8");
+  assert.equal(equipment.includes("{{#if this.equiperAvecEnabled}}"), false);
+  assert.equal(equipment.includes("{{#if this.equiperAvecVisible}}"), true);
+  assert.equal(equipment.includes("equip-title equip-title-row equip-title-weapons"), true);
+  assert.equal(equipment.includes('{{localize "BLOODMAN.Common.Attack"}}'), true);
+  assert.equal(equipment.includes('{{localize "BLOODMAN.Common.SimpleAttack"}}'), false);
+  assert.equal(equipment.indexOf('class="weapon-simple-attack"') < equipment.indexOf('name="system.equipment.armes"'), true);
+  assert.equal(equipment.includes("equip-title equip-title-row equip-title-ammo"), true);
+  assert.equal(equipment.includes('class="ammo-controls-row"'), false);
+  assert.equal(equipment.indexOf('class="ammo-line-toolbar') < equipment.indexOf('class="ammo-lines'), true);
+  assert.equal((equipment.match(/class="weapon-simple-attack"/g) || []).length, 1);
+  assert.equal((equipment.match(/ammo-line-add/g) || []).length, 1);
+  assert.equal((equipment.match(/ammo-line-remove/g) || []).length, 1);
+  assert.equal((equipment.match(/ammo-line-select/g) || []).length, 1);
+  // Currencies and transports sit in the left column, under the protections, before the bag.
+  const bagIndex = equipment.indexOf("bm-equipment-bag");
+  assert.equal(equipment.indexOf('name="system.equipment.monnaies"') < bagIndex, true);
+  assert.equal(equipment.indexOf("data-transport-drop") < bagIndex, true);
+  assert.equal(equipment.indexOf('name="system.equipment.protections"') < equipment.indexOf('name="system.equipment.monnaies"'), true);
 }
 
 run()

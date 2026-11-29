@@ -145,25 +145,22 @@ function assertAbilitiesPowersDropScopes(templateText, label) {
   );
 }
 
-function assertEquipmentObjectColumns(templateText, label) {
+function assertEquipmentObjectList(templateText, label) {
   assert.equal(
-    templateText.includes('<div class="equip-block" data-item-list-drop-target="true">')
-      && templateText.includes('<div class="equip-block equip-block-objects" data-item-list-drop-target="true">'),
+    (templateText.match(/class="equip-block[^"]*" data-item-list-drop-target="true"/g) || []).length >= 3
+      && templateText.includes('class="equip-block equip-block-objects bm-list-section" data-item-list-drop-target="true"'),
     true,
     `${label} actor sheet should make equipment blocks broad item drop targets`
   );
-  for (const [column, contextName] of [
-    ["objects-1", "objectColumnOneItems"],
-    ["objects-2", "objectColumnTwoItems"],
-    ["objects-3", "objectColumnThreeItems"]
-  ]) {
-    assert.equal(
-      templateText.includes(`data-carry-column="${column}"`)
-        && templateText.includes(`{{#each ${contextName}}}`),
-      true,
-      `${label} actor sheet should expose object carry column ${column}`
-    );
-  }
+  // The bag is a single list; legacy columns objects-2 and objects-3 are read as objects-1.
+  assert.equal(
+    templateText.includes('data-carry-column="objects-1"')
+      && templateText.includes("{{#each objectItems}}")
+      && !templateText.includes('data-carry-column="objects-2"')
+      && !templateText.includes('data-carry-column="objects-3"'),
+    true,
+    `${label} actor sheet should expose a single object carry list`
+  );
 }
 
 function assertTransportDropSupport(templateText, runtimeSource, label) {
@@ -217,6 +214,7 @@ function run() {
   const itemSheetCss = readText("styles/item-unified.css");
   const playerSheetTemplate = readText("templates/actor-joueur.html");
   const npcSheetTemplate = readText("templates/actor-non-joueur.html");
+  const equipmentPartialTemplate = readText("templates/partials/actor-equipment.html");
   const itemSheetTemplate = readText("templates/item-unified.html");
 
   const declaredActorTypes = new Set(Object.keys(systemJson?.documentTypes?.Actor || {}));
@@ -289,28 +287,29 @@ function run() {
 
   const carriedLimitInputPattern = /name="system\.equipment\.carriedItemsMax"[^>]*class="carried-items-limit-input"/;
   assert.equal(
-    carriedLimitInputPattern.test(playerSheetTemplate),
+    carriedLimitInputPattern.test(equipmentPartialTemplate),
     true,
-    "Player actor sheet should expose the GM-editable carried item maximum"
+    "The shared equipment tab should expose the GM-editable carried item maximum"
   );
-  assert.equal(
-    carriedLimitInputPattern.test(npcSheetTemplate),
-    true,
-    "NPC actor sheet should expose the GM-editable carried item maximum"
-  );
+  for (const [template, label] of [[playerSheetTemplate, "Player"], [npcSheetTemplate, "NPC"]]) {
+    assert.equal(
+      template.includes('{{> "systems/bloodman/templates/partials/actor-equipment.html"}}'),
+      true,
+      `${label} actor sheet should use the shared equipment tab`
+    );
+  }
 
   assertAbilitiesPowersDropScopes(playerSheetTemplate, "Player");
   assertAbilitiesPowersDropScopes(npcSheetTemplate, "NPC");
-  assertEquipmentObjectColumns(playerSheetTemplate, "Player");
-  assertEquipmentObjectColumns(npcSheetTemplate, "NPC");
-  assertTransportDropSupport(playerSheetTemplate, runtimeSource, "Player");
-  assertTransportDropSupport(npcSheetTemplate, runtimeSource, "NPC");
+  assertEquipmentObjectList(equipmentPartialTemplate, "Shared equipment");
+  assertTransportDropSupport(equipmentPartialTemplate, runtimeSource, "Shared equipment");
 
   assert.equal(
-    runtimeSource.includes('const CARRY_COLUMN_OBJECTS_THREE = "objects-3"')
-      && runtimeSource.includes("objectColumnThreeItems"),
+    runtimeSource.includes("const CARRY_LEGACY_OBJECT_COLUMNS = new Set([CARRY_COLUMN_OBJECTS_TWO, CARRY_COLUMN_OBJECTS_THREE]);")
+      && runtimeSource.includes("CARRY_LEGACY_OBJECT_COLUMNS.has(column) ? CARRY_COLUMN_OBJECTS_ONE : column")
+      && runtimeSource.includes("objectItems,"),
     true,
-    "Actor sheet data should prepare the third object carry column"
+    "Actor sheet data should merge the legacy object carry columns into one list"
   );
 
   const manifestCssFiles = systemJson.styles || [];
