@@ -328,7 +328,7 @@ function run() {
 
   assert.equal(
     runtimeSource.includes("ensureBloodmanSheetRootClasses(this.resolveBloodmanSheetRenderRoot())")
-      && runtimeSource.includes('sheetRoot.classList.add("bloodman-sheet", typeClass)'),
+      && runtimeSource.includes('sheetRoot.classList.add("bloodman-sheet", "bm-sheet", typeClass)'),
     true,
     "ActorSheetV2 should restore actor sheet root classes when the template root is flattened"
   );
