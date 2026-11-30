@@ -37,7 +37,7 @@ function collectFiles(rootRelativePath, predicate) {
 }
 
 function collectModuleFiles() {
-  const roots = ["bloodman.mjs", "rollHelpers.mjs", "src", "utils", "tests/unit"];
+  const roots = ["bloodman.mjs", "src", "tests/unit"];
   const files = [];
   for (const root of roots) {
     const absoluteRoot = path.join(SYSTEM_ROOT, root);
