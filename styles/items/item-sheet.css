@@ -83,13 +83,40 @@
 
 /* ---------- Type colours ---------- */
 
+.application.bm-item-window:has(.bm-item-form.item-arme),
 .bm-item-form.item-arme { --bm-item-accent: #d74d46; }
+.application.bm-item-window:has(.bm-item-form.item-aptitude),
 .bm-item-form.item-aptitude { --bm-item-accent: #e08a32; }
+.application.bm-item-window:has(.bm-item-form.item-objet),
 .bm-item-form.item-objet { --bm-item-accent: #8fa2b9; }
+.application.bm-item-window:has(.bm-item-form.item-pouvoir),
 .bm-item-form.item-pouvoir { --bm-item-accent: #a06cf0; }
+.application.bm-item-window:has(.bm-item-form.item-protection),
 .bm-item-form.item-protection { --bm-item-accent: #c28b52; }
+.application.bm-item-window:has(.bm-item-form.item-ration),
 .bm-item-form.item-ration { --bm-item-accent: #c8b04f; }
+.application.bm-item-window:has(.bm-item-form.item-soin),
 .bm-item-form.item-soin { --bm-item-accent: #5cc777; }
+
+/* The whole window takes a light wash of the type colour, stronger at the top. */
+.application.bm-item-window {
+  background:
+    radial-gradient(120% 65% at 0% 0%, color-mix(in srgb, var(--bm-item-accent) 28%, transparent) 0%, transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bm-item-accent) 16%, var(--bm-sheet-bg-low)) 0%, color-mix(in srgb, var(--bm-item-accent) 6%, var(--bm-sheet-bg-low)) 100%);
+}
+
+.application.bm-item-window > .window-header {
+  background: transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--bm-item-accent) 30%, transparent);
+}
+
+.application.bloodman.bm-item-window > .window-content {
+  background: transparent;
+}
+
+.bm-item-form .bm-item-panel {
+  background: color-mix(in srgb, var(--bm-item-accent) 8%, transparent);
+}
 
 /* ---------- Base ---------- */
 
