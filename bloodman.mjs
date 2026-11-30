@@ -59,12 +59,6 @@ import {
 } from "./src/sheets/sheet-dom.mjs";
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "./src/rules/item-bonus-toggles.mjs";
 import {
-  BLOODMAN_TOKEN_ACTOR_TYPES,
-  TOKEN_RESOURCE_BAR_ATTRIBUTES,
-  computeCurrentMaxBarUpdate,
-  resolveCurrentMaxBar
-} from "./src/rules/token-resource-bars.mjs";
-import {
   getDocumentUuidOrId,
   isFoundryDocumentLike,
   sanitizeRenderOptions
@@ -2973,40 +2967,10 @@ Hooks.on("canvasReady", tokenHudLifecycleHooks.onCanvasReady);
 Hooks.on("controlToken", tokenHudLifecycleHooks.onControlToken);
 Hooks.once("ready", tokenHudLifecycleHooks.onReadyTokenHudPatches);
 
-// PV and PP as token bars. They are stored as { current, max }, which Foundry does not read as a
-// bar: the token document translates them, and HUD edits are written back to "current".
-function registerTokenResourceBars() {
-  const trackable = { bar: [...TOKEN_RESOURCE_BAR_ATTRIBUTES], value: [] };
-  CONFIG.Actor.trackableAttributes = Object.assign(CONFIG.Actor.trackableAttributes || {},
-    Object.fromEntries(BLOODMAN_TOKEN_ACTOR_TYPES.map(type => [type, foundry.utils.deepClone(trackable)])));
-
-  const BaseTokenDocument = CONFIG.Token?.documentClass;
-  if (typeof BaseTokenDocument === "function") {
-    CONFIG.Token.documentClass = class BloodmanTokenDocument extends BaseTokenDocument {
-      getBarAttribute(barName, options = {}) {
-        const attribute = options?.alternative || this[barName]?.attribute;
-        const system = this.actor?.system;
-        const bar = attribute && system ? resolveCurrentMaxBar(foundry.utils.getProperty(system, attribute), attribute) : null;
-        return bar || super.getBarAttribute(barName, options);
-      }
-    };
-  }
-
-  Hooks.on("modifyTokenAttribute", ({ attribute, value, isDelta, isBar }, updates, actor) => {
-    if (!isBar || !actor?.system) return true;
-    const next = computeCurrentMaxBarUpdate(foundry.utils.getProperty(actor.system, attribute), value, isDelta);
-    if (next === null) return true;
-    for (const key of Object.keys(updates)) delete updates[key];
-    updates[`system.${attribute}.current`] = next;
-    return true;
-  });
-}
-
 Hooks.once("init", () => {
   // Public helpers for the bm-* modules: their dialogs get the Bloodman look and the current
   // window framework (DialogV2) from the same converter as the system's own dialogs.
   game.bloodman = Object.assign(game.bloodman || {}, { createDialog: createBloodmanDialog });
-  registerTokenResourceBars();
   registerCreateTypeIconRenderHooks();
   registerBloodmanCoreSettings();
   registerBloodmanMigrationSettings();
@@ -4005,6 +3969,10 @@ Hooks.on("deleteActor", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 Hooks.on("createScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 Hooks.on("updateScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 Hooks.on("deleteScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
+
+// Durations of the gauge flash and of the characteristic pulse (they match styles/actors/actor-sheet.css).
+const GAUGE_FLASH_MS = 720;
+const CHARACTERISTIC_PULSE_MS = 900;
 
 // Behaviour of the character sheet. This class is no longer a Foundry window: its methods are
 // copied onto the ApplicationV2 sheets (BloodmanActorSheetV2) by copyActorSheetBehaviorToV2.
@@ -6427,7 +6395,7 @@ class BloodmanActorSheet {
       this.captureActorSheetNumericFocus(ev);
     });
     this.queueActorSheetNumericFocusRestore(html);
-    this.refreshResourceVisuals(html);
+    this.refreshResourceVisuals(html, { fromRender: true });
     this.animateCharacteristicModifierChanges(html);
     this.queueResourceGaugeRefresh(html);
     this.refreshAutoGrowTextareas(html);
@@ -6979,20 +6947,30 @@ class BloodmanActorSheet {
   animateCharacteristicModifierChanges(htmlLike = null) {
     const root = getHTMLElementFromHtmlLike(htmlLike) || getSheetHTMLElement(this);
     if (!root) return;
+    const now = Date.now();
     const previous = this._bmCharacteristicModifiers || null;
+    // A change often brings several renders in a row (effect, then actor update): the pulse is
+    // remembered for its whole duration and resumed on each new display, where it left off.
+    const pulses = this._bmCharacteristicPulses || (this._bmCharacteristicPulses = {});
     const next = {};
     for (const valueElement of root.querySelectorAll(".bm-char-value[data-modifier]")) {
       const key = String(valueElement.dataset.key || "");
       const modifier = Number(valueElement.dataset.modifier) || 0;
       next[key] = modifier;
-      if (!previous || !(key in previous) || previous[key] === modifier) continue;
+      if (previous && (key in previous) && previous[key] !== modifier) {
+        pulses[key] = { className: modifier > previous[key] ? "bm-char-pulse-up" : "bm-char-pulse-down", startedAt: now };
+      }
+      const pulse = pulses[key];
+      const elapsed = pulse ? now - pulse.startedAt : Infinity;
+      if (!(elapsed < CHARACTERISTIC_PULSE_MS)) continue;
       valueElement.classList.remove("bm-char-pulse-up", "bm-char-pulse-down");
-      void valueElement.offsetWidth;
-      valueElement.classList.add(modifier > previous[key] ? "bm-char-pulse-up" : "bm-char-pulse-down");
-      setTimeout(() => valueElement.classList.remove("bm-char-pulse-up", "bm-char-pulse-down"), 950);
+      valueElement.style.setProperty("--bm-anim-offset", `${-elapsed}ms`);
+      valueElement.classList.add(pulse.className);
+      setTimeout(() => valueElement.classList.remove(pulse.className), CHARACTERISTIC_PULSE_MS - elapsed + 50);
     }
     this._bmCharacteristicModifiers = next;
   }
+
 
   // The newly chosen tab fades in. Called for a click only, never for a render.
   playSheetTabEntry(htmlLike, tabId) {
@@ -7007,7 +6985,7 @@ class BloodmanActorSheet {
     this._bmTabEnterTimer = setTimeout(() => panel.classList.remove("bm-tab-enter"), 320);
   }
 
-  refreshResourceVisuals(html) {
+  refreshResourceVisuals(html, { fromRender = false } = {}) {
     const root = html?.find ? html : getSheetElementWrapper(this);
     if (!root?.length) return;
     const updateGauge = (kind, currentPath, maxPath) => {
@@ -7025,21 +7003,42 @@ class BloodmanActorSheet {
 
       const gauge = resolveResourceGaugeState(normalizedCurrent, normalizedMax, { useUnitMaxWhenZero: true });
       const ratioKey = `data-${kind}-ratio`;
-      // The last level is kept on the sheet, because a render rebuilds the gauge.
-      // The first display of the sheet does not animate.
-      const lastRatios = this._bmGaugeRatios || (this._bmGaugeRatios = {});
-      const previousRatio = Number(lastRatios[kind]);
+      // The last displayed level is kept on the sheet and only renders update it: typing in the
+      // field must not use up the change before the render that follows the save. The first
+      // display of the sheet does not animate. A flash survives the renders in a row.
       const ratio = gauge.ratio;
-      lastRatios[kind] = ratio;
-      const changed = Number.isFinite(previousRatio) && Math.abs(previousRatio - ratio) >= 0.001;
       const circleElement = circle.get(0);
+      let flash = null;
+      let glideFrom = null;
+      if (fromRender) {
+        const lastRatios = this._bmGaugeRatios || (this._bmGaugeRatios = {});
+        const flashes = this._bmGaugeFlashes || (this._bmGaugeFlashes = {});
+        const previousRatio = Number(lastRatios[kind]);
+        lastRatios[kind] = ratio;
+        if (Number.isFinite(previousRatio) && Math.abs(previousRatio - ratio) >= 0.001) {
+          flashes[kind] = {
+            from: previousRatio,
+            to: ratio,
+            className: ratio > previousRatio ? "is-rising" : "is-falling",
+            startedAt: Date.now()
+          };
+        }
+        const pending = flashes[kind];
+        const elapsed = pending ? Date.now() - pending.startedAt : Infinity;
+        if (elapsed < GAUGE_FLASH_MS && Math.abs(pending.to - ratio) < 0.001) {
+          flash = { ...pending, elapsed };
+          // The bar glides only on the first displays; later it would jump back visibly.
+          if (elapsed < 200) glideFrom = pending.from;
+        }
+      }
+      const changed = Boolean(flash);
 
       circle.css(`--${kind}-fill`, gauge.fill);
       circle.css(`--${kind}-steps`, String(gauge.steps));
       circle.attr(ratioKey, ratio.toFixed(4));
-      if (changed && circleElement instanceof HTMLElement) {
+      if (glideFrom !== null && circleElement instanceof HTMLElement) {
         // The bar starts from the old level, then glides to the new one.
-        circleElement.style.setProperty(`--${kind}-ratio`, previousRatio.toFixed(4));
+        circleElement.style.setProperty(`--${kind}-ratio`, glideFrom.toFixed(4));
         void circleElement.offsetHeight;
       }
       circle.css(`--${kind}-ratio`, ratio.toFixed(4));
@@ -7050,15 +7049,15 @@ class BloodmanActorSheet {
 
       if (changed) {
         // Red flash when points are lost, green when they come back.
-        const directionClass = ratio > previousRatio ? "is-rising" : "is-falling";
         const timerKey = kind === "pv" ? "_pvGaugePulseTimer" : "_ppGaugePulseTimer";
         circle.removeClass("is-rising is-falling");
+        circleElement?.style?.setProperty?.("--bm-anim-offset", `${-flash.elapsed}ms`);
         void circleElement?.offsetWidth;
-        circle.addClass(directionClass);
+        circle.addClass(flash.className);
         if (this[timerKey]) clearTimeout(this[timerKey]);
         this[timerKey] = setTimeout(() => {
           circle.removeClass("is-rising is-falling");
-        }, 760);
+        }, GAUGE_FLASH_MS - flash.elapsed + 50);
       }
     };
 

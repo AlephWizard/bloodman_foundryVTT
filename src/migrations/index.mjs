@@ -1,5 +1,5 @@
 import { bmLog } from "../core/logger.mjs";
-import { BLOODMAN_TOKEN_ACTOR_TYPES, computeTokenBarsMigrationData } from "../rules/token-resource-bars.mjs";
+import { BLOODMAN_TOKEN_ACTOR_TYPES, computeTokenBarsRevertData } from "../rules/token-resource-bars.mjs";
 import { SYSTEM_ID } from "../core/constants.mjs";
 import {
   INCLUDE_COMPENDIUMS_SETTING_KEY,
@@ -517,15 +517,15 @@ async function migrationStepNormalizeActorStructure({ includeCompendiums = false
   };
 }
 
-// PV on bar 1 and PP on bar 2 for the existing tokens (actor prototype tokens and tokens placed on
-// scenes) whose bars are empty. Bars chosen by hand are kept.
-async function migrationStepTokenResourceBars() {
+// Token bars (0.16.0) withdrawn: the PV/PP bars the 0.16.0 migration put on prototype tokens and
+// placed tokens are removed. Step 4 now does the same, so a world that never ran it is left as is.
+async function migrationStepRemoveTokenResourceBars() {
   const isBloodmanActorType = type => BLOODMAN_TOKEN_ACTOR_TYPES.includes(String(type || ""));
   let updated = 0;
   let failedUpdates = 0;
   for (const actor of Array.from(game?.actors || [])) {
     if (!isBloodmanActorType(actor?.type)) continue;
-    const data = computeTokenBarsMigrationData(actor.prototypeToken);
+    const data = computeTokenBarsRevertData(actor.prototypeToken);
     if (!data) continue;
     const update = Object.fromEntries(Object.entries(data).map(([key, value]) => [`prototypeToken.${key}`, value]));
     try {
@@ -541,7 +541,7 @@ async function migrationStepTokenResourceBars() {
     for (const token of Array.from(scene?.tokens || [])) {
       const type = token?.actor?.type || game?.actors?.get?.(token?.actorId)?.type;
       if (!isBloodmanActorType(type)) continue;
-      const data = computeTokenBarsMigrationData(token);
+      const data = computeTokenBarsRevertData(token);
       if (data) updates.push({ _id: token.id, ...data });
     }
     if (!updates.length) continue;
@@ -575,7 +575,12 @@ const MIGRATION_STEPS = Object.freeze([
   {
     version: 4,
     id: "token-resource-bars",
-    run: migrationStepTokenResourceBars
+    run: migrationStepRemoveTokenResourceBars
+  },
+  {
+    version: 5,
+    id: "remove-token-resource-bars",
+    run: migrationStepRemoveTokenResourceBars
   }
 ]);
 
