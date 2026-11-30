@@ -52,10 +52,12 @@ import {
   buildActorSheetBaseData,
   callPrototypeMethod,
   getHandlebarsActorSheetV2Base,
+  getHandlebarsItemSheetV2Base,
   getHTMLElementFromHtmlLike,
   getSheetElementWrapper,
   getSheetHTMLElement
 } from "./src/sheets/sheet-dom.mjs";
+import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "./src/rules/item-bonus-toggles.mjs";
 import {
   getDocumentUuidOrId,
   isFoundryDocumentLike,
@@ -279,7 +281,6 @@ import { t, tl } from "./src/core/localization.mjs";
 const LegacyActorSheet = getLegacyApplicationClass("ActorSheet");
 const LegacyItemSheet = getLegacyApplicationClass("ItemSheet");
 const BaseActorSheet = LegacyActorSheet || class {};
-const BaseItemSheet = LegacyItemSheet || class {};
 const ActorsCollection = getDocumentCollectionClass("Actors");
 const ItemsCollection = getDocumentCollectionClass("Items");
 
@@ -8771,28 +8772,19 @@ function copyActorSheetBehaviorToV2() {
 
 copyActorSheetBehaviorToV2();
 
-class BloodmanItemSheet extends BaseItemSheet {
-  get template() {
-    return ITEM_SHEET_TEMPLATE_PATH;
-  }
-
-  static getResponsiveSheetSize() {
-    return itemSheetLayoutController.getResponsiveSheetSize();
-  }
-
-  async getData(options) {
-    const data = await super.getData(options);
-    const itemType = String(this.item.type || "").trim().toLowerCase();
+// Display data of the item sheet. data.item is a plain copy of the item, safe to adjust for display.
+function prepareBloodmanItemSheetData(sheet, data) {
+    const itemType = String(sheet.item.type || "").trim().toLowerCase();
     if (!data.item.system) data.item.system = {};
 
     const supportsWeapon = itemType === "arme";
     const supportsPrice = isPriceManagedItemType(itemType);
 
     const systemData = data.item.system;
-    systemData.audioFile = String(this.item.system?.audioFile ?? "").trim();
-    const linkData = resolveItemLinkState(this.item);
-    const isLinkedChild = Boolean(getLinkedParentItemId(this.item, this.item?.actor || this.item?.parent || null));
-    const keepTemplateSourceReference = !this.item?.actor;
+    systemData.audioFile = String(sheet.item.system?.audioFile ?? "").trim();
+    const linkData = resolveItemLinkState(sheet.item);
+    const isLinkedChild = Boolean(getLinkedParentItemId(sheet.item, sheet.item?.actor || sheet.item?.parent || null));
+    const keepTemplateSourceReference = !sheet.item?.actor;
     const supportsEquiperAvec = isItemLinkSupportedType(itemType) && !isLinkedChild;
     const supportsCarryCount = CARRIED_ITEM_TYPES.has(itemType);
     systemData.link = systemData.link && typeof systemData.link === "object"
@@ -8809,12 +8801,12 @@ class BloodmanItemSheet extends BaseItemSheet {
       ? Boolean(linkData.containerCountsForCarry)
       : true;
     const templateEntries = supportsEquiperAvec
-      ? normalizeItemLinkTemplateEntries(this.item.system?.link?.equiperAvecTemplates, { keepSourceReference: keepTemplateSourceReference })
+      ? normalizeItemLinkTemplateEntries(sheet.item.system?.link?.equiperAvecTemplates, { keepSourceReference: keepTemplateSourceReference })
       : [];
-    const actorLinkedChildren = supportsEquiperAvec && this.item?.actor
-      ? getEquiperAvecChildItemsForParent(this.item.actor, this.item)
+    const actorLinkedChildren = supportsEquiperAvec && sheet.item?.actor
+      ? getEquiperAvecChildItemsForParent(sheet.item.actor, sheet.item)
       : [];
-    const displayedLinkEntries = this.item?.actor
+    const displayedLinkEntries = sheet.item?.actor
       ? actorLinkedChildren.map((childItem, index) => buildActorLinkedItemSheetDisplayData(childItem, index))
       : templateEntries.map((entry, index) => buildItemLinkTemplateDisplayData(entry, index));
     systemData.link.equiperAvecTemplates = templateEntries;
@@ -8828,36 +8820,36 @@ class BloodmanItemSheet extends BaseItemSheet {
 
     const usableFieldPath = itemType === "pouvoir" ? "system.usableEnabled" : "system.useEnabled";
     let usableValue = false;
-    if (itemType === "pouvoir") usableValue = isPowerUsableEnabled(this.item.system?.usableEnabled);
-    else if (itemType === "protection") usableValue = toCheckboxBoolean(this.item.system?.useEnabled, true);
-    else usableValue = toCheckboxBoolean(this.item.system?.useEnabled, false);
+    if (itemType === "pouvoir") usableValue = isPowerUsableEnabled(sheet.item.system?.usableEnabled);
+    else if (itemType === "protection") usableValue = toCheckboxBoolean(sheet.item.system?.useEnabled, true);
+    else usableValue = toCheckboxBoolean(sheet.item.system?.useEnabled, false);
     if (itemType === "pouvoir") systemData.usableEnabled = usableValue;
     else systemData.useEnabled = usableValue;
 
     if (supportsWeapon) {
       // Weapons predate the damageEnabled flag; treat missing as enabled for backward compatibility.
-      systemData.damageEnabled = this.item.system?.damageEnabled !== false;
+      systemData.damageEnabled = sheet.item.system?.damageEnabled !== false;
     } else {
-      systemData.damageEnabled = toCheckboxBoolean(this.item.system?.damageEnabled, false);
+      systemData.damageEnabled = toCheckboxBoolean(sheet.item.system?.damageEnabled, false);
     }
-    systemData.damageDie = String(this.item.system?.damageDie ?? "").trim();
-    systemData.ignoreArmor = toCheckboxBoolean(this.item.system?.ignoreArmor, false);
+    systemData.damageDie = String(sheet.item.system?.damageDie ?? "").trim();
+    systemData.ignoreArmor = toCheckboxBoolean(sheet.item.system?.ignoreArmor, false);
 
     if (itemType === "soin") {
       systemData.healEnabled = true;
     } else {
-      systemData.healEnabled = toCheckboxBoolean(this.item.system?.healEnabled, false);
+      systemData.healEnabled = toCheckboxBoolean(sheet.item.system?.healEnabled, false);
     }
-    systemData.healDie = String(this.item.system?.healDie ?? "").trim();
+    systemData.healDie = String(sheet.item.system?.healDie ?? "").trim();
 
-    const rawWeaponType = normalizeWeaponType(this.item.system?.weaponType);
+    const rawWeaponType = normalizeWeaponType(sheet.item.system?.weaponType);
     const weaponType = rawWeaponType === "corps"
       ? "corps"
       : (rawWeaponType === "distance" ? "distance" : (supportsWeapon ? "distance" : ""));
-    const magazineCapacity = normalizeNonNegativeInteger(this.item.system?.magazineCapacity, 0);
-    const infiniteAmmo = toCheckboxBoolean(this.item.system?.infiniteAmmo, false);
+    const magazineCapacity = normalizeNonNegativeInteger(sheet.item.system?.magazineCapacity, 0);
+    const infiniteAmmo = toCheckboxBoolean(sheet.item.system?.infiniteAmmo, false);
     const consumesAmmo = weaponType === "distance" && !infiniteAmmo;
-    const loadedAmmo = normalizeWeaponLoadedAmmoValue(this.item.system?.loadedAmmo, 0, consumesAmmo ? magazineCapacity : 0);
+    const loadedAmmo = normalizeWeaponLoadedAmmoValue(sheet.item.system?.loadedAmmo, 0, consumesAmmo ? magazineCapacity : 0);
     data.weaponTypeDistance = weaponType === "distance";
     data.weaponTypeMelee = weaponType === "corps";
     systemData.infiniteAmmo = infiniteAmmo;
@@ -8867,39 +8859,39 @@ class BloodmanItemSheet extends BaseItemSheet {
     data.weaponUsesMagazine = consumesAmmo && magazineCapacity > 0;
     data.canEditMagazineCapacity = supportsWeapon && isAssistantOrHigherRole(game.user?.role);
 
-    systemData.xpVoyageCost = normalizeNonNegativeInteger(this.item.system?.xpVoyageCost, 0);
-    systemData.powerCostEnabled = toCheckboxBoolean(this.item.system?.powerCostEnabled, false);
-    systemData.powerCost = normalizeNonNegativeInteger(this.item.system?.powerCost, 0);
-    systemData.singleUseEnabled = toCheckboxBoolean(this.item.system?.singleUseEnabled, false);
-    systemData.singleUseCount = normalizeSingleUseCountValue(this.item.system?.singleUseCount, {
+    systemData.xpVoyageCost = normalizeNonNegativeInteger(sheet.item.system?.xpVoyageCost, 0);
+    systemData.powerCostEnabled = toCheckboxBoolean(sheet.item.system?.powerCostEnabled, false);
+    systemData.powerCost = normalizeNonNegativeInteger(sheet.item.system?.powerCost, 0);
+    systemData.singleUseEnabled = toCheckboxBoolean(sheet.item.system?.singleUseEnabled, false);
+    systemData.singleUseCount = normalizeSingleUseCountValue(sheet.item.system?.singleUseCount, {
       enabled: systemData.singleUseEnabled,
       fallbackEnabled: 1
     });
-    systemData.inventorySlots = normalizeCarriedItemInventorySlots(this.item.system?.inventorySlots, 1);
+    systemData.inventorySlots = normalizeCarriedItemInventorySlots(sheet.item.system?.inventorySlots, 1);
     data.singleUseCountInputDisabled = !systemData.singleUseEnabled;
 
-    systemData.rawBonusEnabled = toCheckboxBoolean(this.item.system?.rawBonusEnabled, false);
+    systemData.rawBonusEnabled = toCheckboxBoolean(sheet.item.system?.rawBonusEnabled, false);
     systemData.rawBonuses = {
-      pv: toFiniteNumber(this.item.system?.rawBonuses?.pv, 0),
-      pp: toFiniteNumber(this.item.system?.rawBonuses?.pp, 0)
+      pv: toFiniteNumber(sheet.item.system?.rawBonuses?.pv, 0),
+      pp: toFiniteNumber(sheet.item.system?.rawBonuses?.pp, 0)
     };
 
-    systemData.characteristicBonusEnabled = toCheckboxBoolean(this.item.system?.characteristicBonusEnabled, false);
+    systemData.characteristicBonusEnabled = toCheckboxBoolean(sheet.item.system?.characteristicBonusEnabled, false);
     const characteristicBonuses = {};
     for (const characteristic of CHARACTERISTICS) {
       characteristicBonuses[characteristic.key] = toFiniteNumber(
-        this.item.system?.characteristicBonuses?.[characteristic.key],
+        sheet.item.system?.characteristicBonuses?.[characteristic.key],
         0
       );
     }
     systemData.characteristicBonuses = characteristicBonuses;
 
-    systemData.pa = toFiniteNumber(this.item.system?.pa, 0);
+    systemData.pa = toFiniteNumber(sheet.item.system?.pa, 0);
     const defaultProtectionEnabled = itemType === "protection" || Number(systemData.pa || 0) !== 0;
-    systemData.protectionEnabled = toCheckboxBoolean(this.item.system?.protectionEnabled, defaultProtectionEnabled);
+    systemData.protectionEnabled = toCheckboxBoolean(sheet.item.system?.protectionEnabled, defaultProtectionEnabled);
 
-    systemData.price = String(this.item.system?.price ?? "").trim();
-    systemData.salePrice = String(this.item.system?.salePrice ?? "").trim();
+    systemData.price = String(sheet.item.system?.price ?? "").trim();
+    systemData.salePrice = String(sheet.item.system?.salePrice ?? "").trim();
     data.itemComputedSellPrice = "";
     data.itemPriceError = "";
     if (supportsPrice) {
@@ -8909,11 +8901,11 @@ class BloodmanItemSheet extends BaseItemSheet {
       systemData.salePrice = preview.salePrice;
     }
 
-    const currentError = String(this.item.system?.erreur ?? "").trim();
+    const currentError = String(sheet.item.system?.erreur ?? "").trim();
     systemData.erreur = currentError || null;
 
     data.itemNoteFieldPath = "system.note";
-    data.itemNoteValue = String(this.item.system?.note ?? this.item.system?.notes ?? "");
+    data.itemNoteValue = String(sheet.item.system?.note ?? sheet.item.system?.notes ?? "");
     data.itemUsableFieldPath = usableFieldPath;
     data.itemUsableValue = usableValue;
 
@@ -8924,73 +8916,150 @@ class BloodmanItemSheet extends BaseItemSheet {
     data.characteristicBonusInputDisabled = !systemData.characteristicBonusEnabled;
     data.healInputDisabled = !systemData.healEnabled;
     return data;
-  }
+}
 
-  static get defaultOptions() {
-    const responsiveSize = this.getResponsiveSheetSize();
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      classes: ["bloodman", "sheet", "item"],
-      width: responsiveSize.width,
-      height: responsiveSize.height,
-      resizable: true,
-      submitOnChange: true
-    });
-  }
+const ITEM_SHEET_DEFAULT_WIDTH = 860;
+const ITEM_SHEET_DEFAULT_HEIGHT = 720;
+const ITEM_SHEET_LOCKED_BONUS_KEYS = Object.freeze(["pv", "pp"]);
+const ResolvedBloodmanItemSheetV2Base = getHandlebarsItemSheetV2Base();
+const BloodmanItemSheetV2Base = ResolvedBloodmanItemSheetV2Base || class {};
 
-  render(force, options = {}) {
-    const now = Number(globalThis?.performance?.now?.() ?? Date.now());
-    const suppressUntil = Number(this._suppressItemSheetRenderUntil || 0);
-    if (!force && suppressUntil > now) {
-      this.updateResponsiveSheetScale();
-      return this;
+// Item sheet on Foundry's ApplicationV2. The form saves on every change; values whose lock is
+// off are disabled inputs, so they are not sent and keep their stored value.
+class BloodmanItemSheet extends BloodmanItemSheetV2Base {
+  static DEFAULT_OPTIONS = foundry.utils.mergeObject(BloodmanItemSheetV2Base.DEFAULT_OPTIONS || {}, {
+    classes: ["bloodman", "sheet", "item", "bm-item-window"],
+    position: {
+      width: ITEM_SHEET_DEFAULT_WIDTH,
+      height: ITEM_SHEET_DEFAULT_HEIGHT
+    },
+    window: {
+      resizable: true
+    },
+    form: {
+      submitOnChange: true,
+      closeOnSubmit: false
     }
-    return super.render(force, options);
+  }, { inplace: false });
+
+  static PARTS = {
+    sheet: {
+      template: ITEM_SHEET_TEMPLATE_PATH
+    }
+  };
+
+  get item() {
+    return this.document;
   }
 
-  setPosition(options = {}) {
-    const nextPosition = itemSheetLayoutController.resolvePositionOptions(this, options);
-    const position = super.setPosition(nextPosition);
-    this.updateResponsiveSheetScale();
-    return position;
+  async _prepareContext(options = {}) {
+    registerBloodmanHandlebarsHelpers();
+    const context = typeof super._prepareContext === "function"
+      ? await super._prepareContext(options)
+      : {};
+    const data = prepareBloodmanItemSheetData(this, {
+      ...context,
+      item: this.item.toObject(false),
+      editable: this.isEditable
+    });
+    const systemData = data.item.system;
+    const itemType = String(this.item.type || "").trim().toLowerCase();
+
+    // One lock per value: PV and PP bonuses, and each characteristic bonus.
+    systemData.rawBonusToggles = {};
+    for (const key of ITEM_SHEET_LOCKED_BONUS_KEYS) {
+      systemData.rawBonusToggles[key] = isItemRawBonusEnabled(this.item.system, key);
+    }
+    data.rawBonusPvDisabled = !systemData.rawBonusToggles.pv;
+    data.rawBonusPpDisabled = !systemData.rawBonusToggles.pp;
+    data.characteristicBonusRows = SHEET_CHARACTERISTIC_ORDER
+      .map(key => CHARACTERISTICS.find(characteristic => characteristic.key === key))
+      .filter(Boolean)
+      .map(characteristic => {
+        const enabled = isItemCharacteristicBonusEnabled(this.item.system, characteristic.key);
+        return {
+          key: characteristic.key,
+          icon: characteristic.icon,
+          label: t(characteristic.labelKey),
+          value: systemData.characteristicBonuses?.[characteristic.key] ?? 0,
+          enabled,
+          disabled: !enabled
+        };
+      });
+
+    // The MUN lock says whether the weapon uses ammunition: it is the opposite of "infinite ammo".
+    data.weaponConsumesAmmo = !systemData.infiniteAmmo;
+    data.isHealItem = itemType === "soin";
+    data.itemTypeLabel = t(`TYPES.Item.${itemType}`);
+    return data;
+  }
+
+  _processFormData(event, form, formData) {
+    const data = super._processFormData(event, form, formData);
+    if (data && Object.prototype.hasOwnProperty.call(data, "bmUsesAmmo")) {
+      const usesAmmo = Boolean(data.bmUsesAmmo);
+      delete data.bmUsesAmmo;
+      data.system = data.system && typeof data.system === "object" ? data.system : {};
+      data.system.infiniteAmmo = !usesAmmo;
+    }
+    return data;
+  }
+
+  async _onRender(context, options) {
+    if (typeof super._onRender === "function") await super._onRender(context, options);
+    const sheetRoot = this.element?.querySelector?.(".bm-item-form") || this.element;
+    const jq = globalThis.jQuery || globalThis.$;
+    // Listeners go on the rendered part, which is replaced at each render: nothing piles up.
+    const html = typeof jq === "function" ? jq(sheetRoot) : sheetRoot;
+    this._bloodmanElementWrapper = html;
+    itemSheetControlsController.activateAudioFilePickerListeners(this, html);
+    this.activatePricePreviewListeners(html);
+    this.refreshItemSheetAutoGrowTextareas(html);
+    this.queueItemSheetAutoGrowTextareaRefresh(html);
+    itemSheetEquipWithController.activateItemSheetEquiperAvecListeners(this, html);
+    html.on?.("input change", "textarea[data-autogrow='true']", ev => {
+      this.resizeItemSheetAutoGrowTextarea(ev.currentTarget);
+    });
+    this.fitItemSheetStatText(sheetRoot);
+    sheetRoot?.addEventListener?.("input", event => {
+      if (event.target?.matches?.("[data-fit-text]")) this.fitItemSheetStatText(sheetRoot, event.target);
+    });
+    this.renderBloodmanItemWindowBrand();
+  }
+
+  // Dice formulas live in round fields: the text shrinks when it gets long, then the circle
+  // stretches into a pill so that a formula like 2d6+3 stays readable.
+  fitItemSheetStatText(root, onlyField = null) {
+    const fields = onlyField ? [onlyField] : Array.from(root?.querySelectorAll?.("[data-fit-text]") || []);
+    for (const field of fields) {
+      const length = String(field.value || field.placeholder || "").trim().length;
+      field.classList.toggle("is-long", length >= 5 && length < 7);
+      field.classList.toggle("is-pill", length >= 7);
+    }
+  }
+
+  renderBloodmanItemWindowBrand() {
+    const header = this.window?.header;
+    if (!(header instanceof HTMLElement)) return;
+    header.querySelector(":scope > .bm-window-brand")?.remove();
+    const brand = document.createElement("div");
+    brand.className = "bm-window-brand";
+    const logo = document.createElement("span");
+    logo.className = "bm-window-logo";
+    logo.textContent = "BLOODMAN";
+    brand.append(logo);
+    header.prepend(brand);
   }
 
   async close(options = {}) {
     this.clearQueuedPricePreviewRefresh();
     this.clearQueuedItemSheetAutoGrowRefresh();
-    this.disconnectResponsiveSheetScaleObserver();
+    this._bloodmanElementWrapper = null;
     return super.close(options);
   }
 
   openItemAudioFilePicker() {
     return itemSheetControlsController.openItemAudioFilePicker(this);
-  }
-
-  getResponsiveSheetScaleTarget(rootLike = null) {
-    return itemSheetLayoutController.getResponsiveSheetScaleTarget(this, rootLike);
-  }
-
-  getResponsiveSheetObserverTarget(rootLike = null) {
-    return itemSheetLayoutController.getResponsiveSheetObserverTarget(this, rootLike);
-  }
-
-  resolveResponsiveItemSheetLayoutState(width = 0, height = 0) {
-    return itemSheetLayoutController.resolveResponsiveItemSheetLayoutState(width, height);
-  }
-
-  applyResponsiveItemSheetLayoutState(rootLike = null, metrics = {}) {
-    return itemSheetLayoutController.applyResponsiveItemSheetLayoutState(this, rootLike, metrics);
-  }
-
-  updateResponsiveSheetScale(rootLike = null) {
-    return itemSheetLayoutController.updateResponsiveSheetScale(this, rootLike);
-  }
-
-  connectResponsiveSheetScaleObserver(html) {
-    return itemSheetLayoutController.connectResponsiveSheetScaleObserver(this, html);
-  }
-
-  disconnectResponsiveSheetScaleObserver() {
-    return itemSheetLayoutController.disconnectResponsiveSheetScaleObserver(this);
   }
 
   clearQueuedItemSheetAutoGrowRefresh() {
@@ -9021,21 +9090,6 @@ class BloodmanItemSheet extends BaseItemSheet {
     return itemSheetControlsController.syncPricePreviewSaleManualState(this, htmlLike);
   }
 
-  activateListeners(html) {
-    super.activateListeners(html);
-    itemSheetControlsController.activateAudioFilePickerListeners(this, html);
-    this.activatePricePreviewListeners(html);
-    this.connectResponsiveSheetScaleObserver(html);
-    this.refreshItemSheetAutoGrowTextareas(html);
-    this.queueItemSheetAutoGrowTextareaRefresh(html);
-    itemSheetEquipWithController.activateItemSheetEquiperAvecListeners(this, html);
-
-    html.on("input change", "textarea[data-autogrow='true']", ev => {
-      this.resizeItemSheetAutoGrowTextarea(ev.currentTarget);
-    });
-
-  }
-
   buildItemSheetDragPayload() {
     return itemSheetEquipWithController.buildItemSheetDragPayload(this);
   }
@@ -9046,39 +9100,6 @@ class BloodmanItemSheet extends BaseItemSheet {
 
   onItemSheetDragStart(eventLike) {
     return itemSheetEquipWithController.onItemSheetDragStart(this, eventLike);
-  }
-
-  async _onChangeInput(event) {
-    const target = event?.currentTarget instanceof HTMLElement
-      ? event.currentTarget
-      : (event?.target instanceof HTMLElement ? event.target : null);
-    if (!(target instanceof HTMLInputElement) || !target.classList.contains("bm-switch-input")) {
-      return super._onChangeInput(event);
-    }
-
-    const fieldName = String(target.name || "").trim();
-    if (!fieldName) return;
-
-    event?.preventDefault?.();
-    event?.stopPropagation?.();
-
-    const nextValue = Boolean(target.checked);
-    let updateData = { [fieldName]: nextValue };
-    try {
-      if (typeof this._getSubmitData === "function") {
-        const fullSubmitData = this._getSubmitData({ [fieldName]: nextValue });
-        if (fullSubmitData && typeof fullSubmitData === "object") {
-          updateData = fullSubmitData;
-        }
-      }
-    } catch (_error) {
-      // Fallback to the switch-only update when submit data extraction fails.
-    }
-    this._suppressItemSheetRenderUntil = Number(globalThis?.performance?.now?.() ?? Date.now()) + 400;
-
-    await this.item.update(updateData, { render: false });
-    this.syncItemSheetSwitchDependentUi(fieldName, nextValue);
-    this.updateResponsiveSheetScale();
   }
 
   syncItemSheetSwitchDependentUi(changedField = "", nextValue = false, htmlLike = null) {

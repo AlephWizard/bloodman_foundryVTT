@@ -5,6 +5,13 @@ export function getHandlebarsActorSheetV2Base() {
   return handlebarsMixin(actorSheetV2);
 }
 
+export function getHandlebarsItemSheetV2Base() {
+  const itemSheetV2 = globalThis.foundry?.applications?.sheets?.ItemSheetV2;
+  const handlebarsMixin = globalThis.foundry?.applications?.api?.HandlebarsApplicationMixin;
+  if (typeof itemSheetV2 !== "function" || typeof handlebarsMixin !== "function") return null;
+  return handlebarsMixin(itemSheetV2);
+}
+
 export function getSheetElementWrapper(sheet) {
   const element = sheet?._bloodmanElementWrapper || sheet?.element || null;
   if (element?.find) return element;

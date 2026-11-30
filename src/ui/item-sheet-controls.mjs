@@ -1,5 +1,6 @@
+import { getSheetElementWrapper } from "../sheets/sheet-dom.mjs";
 function getSheetRoot(sheet, htmlLike = null) {
-  return htmlLike?.find ? htmlLike : sheet?.element;
+  return htmlLike?.find ? htmlLike : getSheetElementWrapper(sheet);
 }
 
 export function createItemSheetControlsController({
@@ -82,7 +83,7 @@ export function createItemSheetControlsController({
     if (sheet._pricePreviewRefreshTaskId != null) return;
     sheet._pricePreviewRefreshTaskId = queueUiMicrotask(() => {
       sheet._pricePreviewRefreshTaskId = null;
-      const root = sheet._queuedPricePreviewRoot?.find ? sheet._queuedPricePreviewRoot : sheet.element;
+      const root = sheet._queuedPricePreviewRoot?.find ? sheet._queuedPricePreviewRoot : getSheetElementWrapper(sheet);
       sheet._queuedPricePreviewRoot = null;
       refreshPricePreview(sheet, root);
     });

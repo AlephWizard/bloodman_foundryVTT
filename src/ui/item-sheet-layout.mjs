@@ -1,3 +1,4 @@
+import { getSheetElementWrapper } from "../sheets/sheet-dom.mjs";
 function defaultGetWindow() {
   return globalThis;
 }
@@ -260,7 +261,7 @@ export function createItemSheetLayoutController({
   }
 
   function refreshItemSheetAutoGrowTextareas(sheet, htmlLike = null) {
-    const root = htmlLike?.find ? htmlLike : sheet?.element;
+    const root = htmlLike?.find ? htmlLike : getSheetElementWrapper(sheet);
     if (!root?.length) return;
     const fields = root.find("textarea[data-autogrow='true']");
     if (!fields.length) return;
@@ -274,7 +275,7 @@ export function createItemSheetLayoutController({
     if (sheet._itemSheetAutoGrowRefreshTaskId != null) return;
     sheet._itemSheetAutoGrowRefreshTaskId = queueUiMicrotask(() => {
       sheet._itemSheetAutoGrowRefreshTaskId = null;
-      const root = sheet._queuedItemSheetAutoGrowRoot?.find ? sheet._queuedItemSheetAutoGrowRoot : sheet.element;
+      const root = sheet._queuedItemSheetAutoGrowRoot?.find ? sheet._queuedItemSheetAutoGrowRoot : getSheetElementWrapper(sheet);
       sheet._queuedItemSheetAutoGrowRoot = null;
       refreshItemSheetAutoGrowTextareas(sheet, root);
     });

@@ -85,16 +85,13 @@ function run() {
     "styles/dialogs/bloodman-dialog-responsive.css",
     "styles/chat.css",
     "styles/ui/token-hud.css",
-    "styles/base/item-sheet-shared-overrides.css",
     "styles/ui/chaos-panel-overrides.css",
     "styles/dialogs/bloodman-dialog-overrides.css",
     "styles/ui/chaos-panel-final.css",
     "styles/dialogs/drop-decision.css",
     "styles/actors/actor-sheet.css",
     "styles/actors/actor-sheet-lists.css",
-    "styles/items/item-unified-core.css",
-    "styles/items/item-unified-layout.css",
-    "styles/items/item-unified-polish.css",
+    "styles/items/item-sheet.css",
     "styles/base/visual-refinements.css"
   ], "System manifest should load leaf styles directly in facade cascade order");
 
@@ -115,7 +112,6 @@ function run() {
     "./dialogs/bloodman-dialog-responsive.css",
     "./chat.css",
     "./ui/token-hud.css",
-    "./base/item-sheet-shared-overrides.css",
     "./ui/chaos-panel-overrides.css",
     "./dialogs/bloodman-dialog-overrides.css",
     "./ui/chaos-panel-final.css"
@@ -127,9 +123,7 @@ function run() {
   ]);
 
   assert.deepEqual(parseCssImports(readText("styles/item-unified.css")), [
-    "./items/item-unified-core.css",
-    "./items/item-unified-layout.css",
-    "./items/item-unified-polish.css"
+    "./items/item-sheet.css"
   ]);
 
   assertCssImportsAreAcyclic("styles/bloodman.css");
@@ -154,10 +148,10 @@ function run() {
     assert.equal(cssText.includes("#bm-chaos-dice"), false, `${cssPath} should not style the chaos panel`);
   }
 
-  const itemPolishCss = readText("styles/items/item-unified-polish.css");
+  const itemSheetCss = readText("styles/items/item-sheet.css");
   for (const itemType of ["aptitude", "arme", "objet", "pouvoir", "protection", "ration", "soin"]) {
     assert.equal(
-      itemPolishCss.includes(`.bloodman-item.bm-item-sheet.bm-item-unified.item-${itemType}`),
+      itemSheetCss.includes(`.bm-item-form.item-${itemType} { --bm-item-accent:`),
       true,
       `Unified item sheet should define a visual identity for item type: ${itemType}`
     );

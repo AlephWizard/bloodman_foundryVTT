@@ -1,0 +1,696 @@
+/* Item sheet (all item types), dark design shared with the actor sheet (mockup "fiche objet").
+   Every rule is scoped to the item window. The type colour (--bm-item-accent) tints the panels,
+   the circles and the "equipped with" bar; locks stay green (off) and red (on). */
+
+.application.bm-item-window {
+  --bm-sheet-font: "Oswald", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --bm-sheet-bg-top: #101114;
+  --bm-sheet-bg-low: #0e0f11;
+  --bm-sheet-panel: #101317;
+  --bm-sheet-field: #242527;
+  --bm-sheet-box: #101317;
+  --bm-sheet-border: #393d43;
+  --bm-sheet-row-line: #44484d;
+  --bm-sheet-text: #ececec;
+  --bm-sheet-label: #bfc5cc;
+  --bm-sheet-muted: #a0a3a9;
+  --bm-sheet-faint: #6c6f76;
+  --bm-sheet-red: #b32229;
+  --bm-sheet-red-soft: #d24a42;
+  --bm-sheet-green: #3aa655;
+  --bm-sheet-radius: 6px;
+  --bm-item-accent: #8fa2b9;
+  --bm-item-edge: color-mix(in srgb, var(--bm-item-accent) 55%, var(--bm-sheet-border));
+
+  background: var(--bm-sheet-bg-low);
+  color: var(--bm-sheet-text);
+  border: 1px solid #000;
+}
+
+/* ---------- Window frame ---------- */
+
+.application.bm-item-window > .window-header {
+  flex: 0 0 50px;
+  height: 50px;
+  min-height: 0;
+  padding: 10px 14px 0 25px;
+  gap: 6px;
+  background: var(--bm-sheet-bg-top);
+  border: 0;
+  color: var(--bm-sheet-text);
+}
+
+.application.bm-item-window > .window-header .window-title,
+.application.bm-item-window > .window-header .window-icon {
+  display: none;
+}
+
+.application.bm-item-window.minimized > .window-header .window-title {
+  display: block;
+}
+
+.application.bm-item-window.minimized .bm-window-brand {
+  display: none;
+}
+
+.application.bm-item-window > .window-header .header-control {
+  color: var(--bm-sheet-text);
+  background: transparent;
+  border: 0;
+}
+
+.application.bm-item-window .bm-window-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-right: auto;
+}
+
+.application.bm-item-window .bm-window-logo {
+  font-family: "Montserrat", "Arial Black", var(--bm-sheet-font);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+
+/* Stronger than the old generic ".bloodman.sheet.item .window-content" rule of the base styles. */
+.application.bloodman.bm-item-window > .window-content {
+  padding: 0;
+  overflow-y: auto;
+  background: var(--bm-sheet-bg-low);
+}
+
+/* ---------- Type colours ---------- */
+
+.bm-item-form.item-arme { --bm-item-accent: #d74d46; }
+.bm-item-form.item-aptitude { --bm-item-accent: #e08a32; }
+.bm-item-form.item-objet { --bm-item-accent: #8fa2b9; }
+.bm-item-form.item-pouvoir { --bm-item-accent: #a06cf0; }
+.bm-item-form.item-protection { --bm-item-accent: #c28b52; }
+.bm-item-form.item-ration { --bm-item-accent: #c8b04f; }
+.bm-item-form.item-soin { --bm-item-accent: #5cc777; }
+
+/* ---------- Base ---------- */
+
+.bm-item-form {
+  --bm-item-edge: color-mix(in srgb, var(--bm-item-accent) 55%, var(--bm-sheet-border));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 25px 22px;
+  font-family: var(--bm-sheet-font);
+  color: var(--bm-sheet-text);
+}
+
+.bm-item-form *,
+.bm-item-form *::before,
+.bm-item-form *::after {
+  box-sizing: border-box;
+}
+
+.bm-item-form :where(input[type="text"], input[type="number"], textarea, select) {
+  min-height: 0;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--bm-sheet-radius);
+  background: var(--bm-sheet-field);
+  color: var(--bm-sheet-text);
+  font-family: var(--bm-sheet-font);
+  font-size: 13px;
+  box-shadow: none;
+}
+
+.bm-item-form :where(input, textarea)::placeholder {
+  color: var(--bm-sheet-faint);
+}
+
+.bm-item-form :where(input, textarea, select):focus-visible {
+  outline: 1px solid var(--bm-item-accent);
+  outline-offset: 0;
+}
+
+.bm-item-form :where(input[type="number"]) {
+  -moz-appearance: textfield;
+  text-align: center;
+}
+
+.bm-item-form input[type="number"]::-webkit-outer-spin-button,
+.bm-item-form input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.bm-item-form :where(input:disabled, textarea:disabled) {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.bm-item-form .bm-item-label {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bm-sheet-label);
+}
+
+/* A field box with its label inside, like the identity tab of the actor sheet. */
+.bm-item-form .bm-item-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 9px;
+  border-radius: var(--bm-sheet-radius);
+  background: var(--bm-sheet-field);
+  cursor: text;
+}
+
+.bm-item-form .bm-item-field:focus-within {
+  outline: 1px solid var(--bm-item-accent);
+}
+
+.bm-item-form .bm-item-field :is(input, textarea) {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+.bm-item-form .bm-item-field input[type="number"] {
+  text-align: left;
+}
+
+.bm-item-form .bm-item-icon-btn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.bm-item-form .bm-item-icon-btn:hover,
+.bm-item-form .bm-item-icon-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* ---------- Top: portrait, name, sound, notes, economy ---------- */
+
+.bm-item-form .bm-item-top {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 13px;
+}
+
+.bm-item-form .bm-item-portrait {
+  position: relative;
+  min-height: 222px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #20242b;
+}
+
+.bm-item-form .bm-item-img-el {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: cover;
+}
+
+.bm-item-form .bm-item-img-el[data-action] {
+  cursor: pointer;
+}
+
+.bm-item-form .bm-item-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bm-item-form .bm-item-name {
+  height: 30px;
+  padding: 0 8px;
+  font-family: "Montserrat", "Arial Black", var(--bm-sheet-font);
+  font-size: 24px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.bm-item-form .bm-item-audio-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bm-item-form .bm-item-audio-field .bm-item-field {
+  flex: 1 1 auto;
+}
+
+.bm-item-form .bm-item-notes {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 5px 9px;
+}
+
+.bm-item-form .bm-item-notes textarea {
+  height: auto;
+  min-height: 52px;
+  line-height: 1.4;
+  resize: none;
+}
+
+.bm-item-form .bm-item-economy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 25px;
+}
+
+.bm-item-form .bm-price-error {
+  margin: -4px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bm-sheet-red-soft);
+}
+
+.bm-item-form .bm-price-error:empty {
+  display: none;
+}
+
+/* ---------- Panels and round values ---------- */
+
+.bm-item-form .bm-item-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 360fr) minmax(0, 255fr) minmax(0, 165fr);
+  gap: 9px;
+}
+
+.bm-item-form .bm-item-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 11px 10px;
+  border: 1px solid var(--bm-item-edge);
+  border-radius: 10px;
+}
+
+.bm-item-form .bm-item-panel-resources {
+  justify-content: space-between;
+}
+
+.bm-item-form .bm-item-panel-characteristics {
+  justify-content: space-between;
+  padding-inline: 20px;
+}
+
+.bm-item-form .bm-item-stat {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 40px;
+}
+
+.bm-item-form .bm-item-stat-icon {
+  height: 12px;
+  margin-bottom: 1px;
+  font-size: 12px;
+  color: #fff;
+}
+
+.bm-item-form .bm-item-circle {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--bm-item-edge);
+  border-radius: 50%;
+  background: var(--bm-sheet-box);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.bm-item-form .bm-item-circle.is-long {
+  font-size: 11px;
+}
+
+/* Long formulas: the circle stretches into a pill so the text stays readable. */
+.bm-item-form .bm-item-circle.is-pill {
+  width: auto;
+  min-width: 46px;
+  max-width: 96px;
+  padding: 0 8px;
+  border-radius: 18px;
+  font-size: 11px;
+  field-sizing: content;
+}
+
+.bm-item-form .bm-item-stat-label {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #c3c7cc;
+}
+
+/* Weapon panel: type boxes and magazine. */
+
+.bm-item-form .bm-item-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: flex-start;
+  min-width: 0;
+}
+
+.bm-item-form .bm-item-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #d2d4d7;
+  cursor: pointer;
+}
+
+.bm-item-form .bm-item-check input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid var(--bm-sheet-border);
+  border-radius: 3px;
+  background: #0b0b0c;
+  appearance: none;
+  cursor: pointer;
+}
+
+.bm-item-form .bm-item-check input::before,
+.bm-item-form .bm-item-check input::after {
+  content: none;
+  display: none;
+}
+
+.bm-item-form .bm-item-check input:checked {
+  border-color: var(--bm-sheet-red-soft);
+  background: var(--bm-sheet-red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.2l2.2 2.2 4.6-4.8' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat;
+}
+
+.bm-item-form .bm-item-inline-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.bm-item-form .bm-item-inline-field input {
+  width: 60px;
+  height: 22px;
+}
+
+/* Usage panel. */
+
+.bm-item-form .bm-item-panel-usage {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+}
+
+.bm-item-form .bm-item-usage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+.bm-item-form .bm-item-usage-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 7px;
+  border-radius: var(--bm-sheet-radius);
+  background: #2a2c30;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #d2d4d7;
+}
+
+.bm-item-form .bm-item-usage-count input {
+  flex: none;
+  width: 34px;
+  height: 22px;
+  padding: 0;
+}
+
+/* ---------- Locks ---------- */
+
+.bm-item-form .bm-item-lock {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 31px;
+  height: 16px;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--bm-sheet-green);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.bm-item-form .bm-item-lock input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bm-item-form .bm-item-lock-knob {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #d9d9d9;
+  color: #000;
+  font-size: 8px;
+  pointer-events: none;
+  transition: left 140ms ease;
+}
+
+.bm-item-form .bm-item-lock-on {
+  display: none;
+}
+
+.bm-item-form .bm-item-lock:has(input:checked) {
+  background: var(--bm-sheet-red);
+}
+
+.bm-item-form .bm-item-lock:has(input:checked) .bm-item-lock-knob {
+  left: 15px;
+}
+
+.bm-item-form .bm-item-lock:has(input:checked) .bm-item-lock-on {
+  display: block;
+}
+
+.bm-item-form .bm-item-lock:has(input:checked) .bm-item-lock-off {
+  display: none;
+}
+
+.bm-item-form .bm-item-lock:has(input:disabled) {
+  cursor: default;
+  filter: saturate(0.6) brightness(0.85);
+}
+
+.bm-item-form .bm-item-lock:has(input:focus-visible) {
+  outline: 1px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- Equipped with ---------- */
+
+.bm-item-form .bm-item-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 25px;
+  margin: 0 0 8px;
+  padding: 0 10px;
+  border: 1px solid var(--bm-item-edge);
+  border-radius: var(--bm-sheet-radius);
+  background: var(--bm-sheet-panel);
+  font-family: var(--bm-sheet-font);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #e0e4e9;
+}
+
+.bm-item-form .bm-item-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.bm-item-form .bm-item-bar-option {
+  font-size: 11px;
+  color: var(--bm-sheet-label);
+}
+
+.bm-item-form .bm-item-equiper-avec-builder.is-disabled {
+  opacity: 0.5;
+}
+
+.bm-item-form .bm-item-equiper-avec-builder.is-drop-target {
+  outline: 1px dashed var(--bm-item-accent);
+  outline-offset: 2px;
+}
+
+.bm-item-form .bm-item-equiper-avec-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bm-item-form .bm-item-equiper-avec-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--bm-sheet-row-line);
+}
+
+.bm-item-form .bm-item-equiper-avec-icon {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  object-fit: cover;
+  background: #d8d8d8;
+}
+
+.bm-item-form .bm-item-equiper-avec-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bm-item-form .bm-item-equiper-avec-name {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.bm-item-form .bm-item-equiper-avec-name.bm-item-equiper-avec-open {
+  cursor: pointer;
+}
+
+.bm-item-form .bm-item-equiper-avec-note {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bm-sheet-muted);
+}
+
+.bm-item-form .bm-item-equiper-avec-note :is(p, div) {
+  display: inline;
+  margin: 0;
+}
+
+.bm-item-form .bm-item-equiper-avec-type {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid var(--bm-item-edge);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--bm-sheet-label);
+}
+
+.bm-item-form .bm-item-equiper-avec-empty,
+.bm-item-form .bm-item-hint {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--bm-sheet-faint);
+}
+
+/* ---------- Narrow windows ---------- */
+
+.application.bm-item-window > .window-content {
+  container-type: inline-size;
+}
+
+@container (max-width: 760px) {
+  .bm-item-form .bm-item-top {
+    grid-template-columns: 140px minmax(0, 1fr);
+  }
+
+  .bm-item-form .bm-item-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bm-item-form .bm-item-panel-characteristics {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-item-form .bm-item-lock,
+  .bm-item-form .bm-item-lock-knob {
+    transition: none;
+  }
+}
