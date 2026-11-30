@@ -23,3 +23,8 @@ Les changements de chaque version sont décrits dans [CHANGELOG.md](CHANGELOG.md
 ## Signaler un problème
 
 Ouvrez un ticket sur la page [Issues](https://github.com/AlephWizard/bloodman_foundryVTT/issues) du projet.
+
+## Licence
+
+© 2026 Abel Guillouet. Système libre d'utilisation à des fins non commerciales, sous licence
+[CC BY-NC 4.0](LICENSE). Toute utilisation commerciale demande l'accord écrit de l'auteur.

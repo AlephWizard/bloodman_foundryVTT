@@ -9,6 +9,7 @@
   "bugs": "https://github.com/AlephWizard/bloodman_foundryVTT/issues",
   "readme": "https://github.com/AlephWizard/bloodman_foundryVTT/blob/master/README.md",
   "changelog": "https://github.com/AlephWizard/bloodman_foundryVTT/blob/master/CHANGELOG.md",
+  "license": "https://github.com/AlephWizard/bloodman_foundryVTT/blob/master/LICENSE",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371",
