@@ -1095,6 +1095,57 @@
   text-shadow: none;
 }
 
+/* ---------- Folding panel ---------- */
+
+.bm-sheet .bm-top {
+  position: relative;
+}
+
+/* Round button on the separator line, under the middle of the top area. */
+.bm-sheet .bm-sheet-fold {
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--bm-sheet-bg-low);
+  border-radius: 50%;
+  background: #d9d9d9;
+  color: #000;
+  font-size: 11px;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.bm-sheet .bm-sheet-fold:hover,
+.bm-sheet .bm-sheet-fold:focus-visible {
+  background: #fff;
+}
+
+.bm-sheet .bm-sheet-fold-down,
+.bm-sheet.is-folded .bm-sheet-fold-up {
+  display: none;
+}
+
+.bm-sheet.is-folded .bm-sheet-fold-down {
+  display: inline;
+}
+
+.bm-sheet.is-folded .sheet-body {
+  display: none;
+}
+
+/* Room under the line so the button stays whole when the window is folded. */
+.bm-sheet.is-folded .bm-top {
+  margin-bottom: 14px;
+}
+
 /* ---------- Lower area ---------- */
 
 .bm-sheet .sheet-body {

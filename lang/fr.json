@@ -394,7 +394,8 @@
       "UnlockCharacteristics": "Déverrouiller les caractéristiques",
       "LockCharacteristics": "Verrouiller les caractéristiques",
       "CharacteristicsLocked": "Caractéristiques verrouillées",
-      "FreeNotesPlaceholder": "Notes libres…"
+      "FreeNotesPlaceholder": "Notes libres…",
+      "FoldToggle": "Replier ou déplier le bas de la fiche"
     }
   },
   "TYPES.Actor.personnage": "Joueur",

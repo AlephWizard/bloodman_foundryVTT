@@ -6435,6 +6435,10 @@ class BloodmanActorSheet extends BaseActorSheet {
   }
 
   activateBloodmanActorListeners(html) {
+    html.find(".bm-sheet-fold").off("click.bmFold").on("click.bmFold", ev => {
+      ev.preventDefault();
+      this.toggleSheetFold();
+    });
     const basicPlayer = isBasicPlayerRole(game.user?.role);
     const activatePrimaryTab = tabId => {
       const tab = String(tabId || this._bloodmanActivePrimaryTab || "equipement").trim() || "equipement";
@@ -8474,6 +8478,7 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     this._bloodmanElementWrapper = typeof jq === "function" ? jq(sheetRoot) : sheetRoot;
     this.ensureUsableActorSheetPosition();
     this.activateBloodmanActorListeners(this._bloodmanElementWrapper);
+    this.applySheetFoldState(this._bloodmanElementWrapper);
     this.renderBloodmanWindowBrand();
     this._debugActorSheetRenderCount = Number(this._debugActorSheetRenderCount || 0) + 1;
     logSheetPerformance("actor-sheet-v2.render", {
@@ -8599,8 +8604,65 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     };
   }
 
+  // Folding panel: the lower part of the sheet (tabs) can be folded away. The choice is kept per
+  // actor in this browser, so the sheet reopens as it was left.
+  getSheetFoldStorageKey() {
+    return `bloodman.sheetFolded.${this.actor?.uuid || this.actor?.id || ""}`;
+  }
+
+  isSheetFolded() {
+    try {
+      return globalThis.localStorage?.getItem(this.getSheetFoldStorageKey()) === "1";
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  storeSheetFolded(folded) {
+    try {
+      globalThis.localStorage?.setItem(this.getSheetFoldStorageKey(), folded ? "1" : "0");
+    } catch (_error) {
+      // Private browsing or full storage: the panel still folds, it is just not remembered.
+    }
+  }
+
+  applySheetFoldState(rootLike = null) {
+    const wrapper = rootLike || this._bloodmanElementWrapper || getSheetElementWrapper(this);
+    const sheetRoot = wrapper?.get?.(0) || wrapper?.[0] || wrapper;
+    if (!(sheetRoot instanceof HTMLElement)) return;
+    const folded = this.isSheetFolded();
+    sheetRoot.classList.toggle("is-folded", folded);
+    if (this._minimized || this.minimized) return;
+    if (folded) {
+      // Remember the unfolded height once, before shrinking the window to the top area.
+      if (!this._bmSheetFoldApplied) {
+        const currentHeight = Math.ceil(Number(this.position?.height) || 0);
+        if (currentHeight > 0) this._bmExpandedSheetHeight = currentHeight;
+      }
+      this._bmSheetFoldApplied = true;
+      const headerHeight = Math.ceil(this.window?.header?.offsetHeight || 50);
+      const topHeight = Math.ceil(sheetRoot.querySelector(".bm-top")?.offsetHeight || 0);
+      if (topHeight > 0) this.setPosition({ height: headerHeight + topHeight + 18 });
+      return;
+    }
+    if (this._bmSheetFoldApplied) {
+      this._bmSheetFoldApplied = false;
+      const configuredHeight = Number(this.options?.position?.height) || ACTOR_SHEET_DEFAULT_HEIGHT;
+      this.setPosition({ height: this._bmExpandedSheetHeight || configuredHeight });
+    }
+  }
+
+  toggleSheetFold() {
+    const folded = !this.isSheetFolded();
+    this.storeSheetFolded(folded);
+    if (!folded && !this._bmSheetFoldApplied) this._bmSheetFoldApplied = true;
+    this.applySheetFoldState();
+  }
+
   ensureUsableActorSheetPosition() {
     if (this._minimized || this.minimized) return;
+    // A folded sheet is meant to be short: no minimum height then.
+    if (this.isSheetFolded()) return;
     const size = this.getMinimumUsableSheetSize();
     const rect = this.element?.getBoundingClientRect?.();
     const currentWidth = Math.ceil(Number(this.position?.width) || Number(rect?.width) || 0);
