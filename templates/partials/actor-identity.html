@@ -1,14 +1,15 @@
-{{!-- Identity tab shared by player and NPC sheets. Values typed here feed the summary of the top area. --}}
+{{!-- Identity tab shared by player and NPC sheets. Values typed here feed the summary of the top area.
+     Each label sits inside its field box and stays visible once the field is filled. --}}
 <section class="tab bm-tab-identity" data-group="primary" data-tab="identite">
-  <h2 class="bm-panel-title"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> {{localize "BLOODMAN.Identity.Title"}}</h2>
+  <h2 class="bm-panel-title"><i class="fa-solid fa-dna" aria-hidden="true"></i> {{localize "BLOODMAN.Identity.Title"}}</h2>
   <div class="bm-identity-layout">
     <div class="bm-identity-fields">
       <label class="bm-identity-row">
-        <span class="bm-field-label">{{localize "BLOODMAN.Identity.Fields.Name"}}</span>
+        <span class="bm-identity-label">{{localize "BLOODMAN.Identity.Fields.Name"}}</span>
         <input type="text" name="name" value="{{actor.name}}" />
       </label>
       <label class="bm-identity-row">
-        <span class="bm-field-label">{{localize "BLOODMAN.Identity.Fields.Origin"}}</span>
+        <span class="bm-identity-label">{{localize "BLOODMAN.Identity.Fields.Origin"}}</span>
         <textarea
           class="bm-autogrow-field bm-autogrow-origin"
           name="system.profile.origine"
@@ -19,40 +20,40 @@
         >{{profile.origine}}</textarea>
       </label>
       <label class="bm-identity-row">
-        <span class="bm-field-label">{{localize "BLOODMAN.Identity.Fields.Vice"}}</span>
+        <span class="bm-identity-label">{{localize "BLOODMAN.Identity.Fields.Vice"}}</span>
         <input type="text" name="system.profile.vice" value="{{profile.vice}}" />
       </label>
-      <div class="bm-identity-row archetype-field">
-        <label class="bm-field-label" for="bm-archetype-{{actor.id}}">{{localize "BLOODMAN.Identity.Fields.Archetype"}}</label>
-        <div class="archetype-row">
-          <input id="bm-archetype-{{actor.id}}" type="text" class="archetype-text" name="system.profile.archetype" value="{{profile.archetype}}" />
-          <input
-            type="number"
-            class="archetype-bonus-value"
-            name="system.profile.archetypeBonusValue"
-            value="{{profile.archetypeBonusValue}}"
-            step="1"
-            data-dtype="Number"
-            aria-label="{{localize 'BLOODMAN.Identity.Fields.Archetype'}} +"
-          />
-          <select class="archetype-bonus-key" name="system.profile.archetypeBonusCharacteristic" aria-label="{{localize 'BLOODMAN.Identity.Fields.Archetype'}}">
-            <option value=""></option>
-            {{#each archetypeCharacteristicOptions}}
-              <option value="{{this.key}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
-            {{/each}}
-          </select>
-        </div>
+      <div class="bm-identity-archetype">
+        <label class="bm-identity-row">
+          <span class="bm-identity-label">{{localize "BLOODMAN.Identity.Fields.Archetype"}}</span>
+          <input type="text" class="archetype-text" name="system.profile.archetype" value="{{profile.archetype}}" />
+        </label>
+        <input
+          type="number"
+          class="archetype-bonus-value"
+          name="system.profile.archetypeBonusValue"
+          value="{{profile.archetypeBonusValue}}"
+          step="1"
+          data-dtype="Number"
+          aria-label="{{localize 'BLOODMAN.Identity.Fields.Archetype'}} +"
+        />
+        <select class="archetype-bonus-key" name="system.profile.archetypeBonusCharacteristic" aria-label="{{localize 'BLOODMAN.Identity.Fields.Archetype'}}">
+          <option value=""></option>
+          {{#each archetypeCharacteristicOptions}}
+            <option value="{{this.key}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+          {{/each}}
+        </select>
       </div>
       <label class="bm-identity-row">
-        <span class="bm-field-label">{{localize "BLOODMAN.Identity.Fields.Weight"}}</span>
+        <span class="bm-identity-label">{{localize "BLOODMAN.Identity.Fields.Weight"}}</span>
         <input type="text" name="system.profile.poids" value="{{profile.poids}}" />
       </label>
       <label class="bm-identity-row">
-        <span class="bm-field-label">{{localize "BLOODMAN.Identity.Fields.Height"}}</span>
+        <span class="bm-identity-label">{{localize "BLOODMAN.Identity.Fields.Height"}}</span>
         <input type="text" name="system.profile.taille" value="{{profile.taille}}" />
       </label>
       <label class="bm-identity-row">
-        <span class="bm-field-label">{{localize "BLOODMAN.Identity.Fields.Age"}}</span>
+        <span class="bm-identity-label">{{localize "BLOODMAN.Identity.Fields.Age"}}</span>
         <input type="text" name="system.profile.age" value="{{profile.age}}" />
       </label>
     </div>
@@ -63,15 +64,14 @@
       aria-label="{{localize 'BLOODMAN.Notes.Title'}}"
     >{{profile.notes}}</textarea>
   </div>
-  <label class="bm-identity-history">
-    <span class="bm-field-label">{{localize "BLOODMAN.Identity.Fields.History"}}</span>
-    <textarea
-      class="bm-autogrow-field bm-autogrow-history"
-      name="system.profile.historique"
-      rows="5"
-      data-autogrow="true"
-      data-autogrow-min-rows="5"
-      data-autogrow-max-rows="32"
-    >{{profile.historique}}</textarea>
-  </label>
+  <textarea
+    class="bm-autogrow-field bm-autogrow-history bm-identity-history"
+    name="system.profile.historique"
+    rows="10"
+    data-autogrow="true"
+    data-autogrow-min-rows="10"
+    data-autogrow-max-rows="40"
+    placeholder="{{localize 'BLOODMAN.Identity.Fields.History'}}"
+    aria-label="{{localize 'BLOODMAN.Identity.Fields.History'}}"
+  >{{profile.historique}}</textarea>
 </section>

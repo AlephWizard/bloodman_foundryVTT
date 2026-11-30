@@ -29,7 +29,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--bm-sheet-border-soft);
+  border-bottom: 1px solid var(--bm-sheet-row-line);
   background: transparent;
 }
 
@@ -127,9 +127,9 @@
 }
 
 .bm-sheet .bm-item-row .bm-btn-damage {
-  border-color: #c4473f;
-  background: #7a2c27;
-  color: #f6d9d5;
+  border-color: #d08e80;
+  background: #b66257;
+  color: #211716;
 }
 
 .bm-sheet .bm-item-row .bm-btn-heal {
@@ -214,7 +214,7 @@
 
 .bm-sheet .bm-child-row {
   padding-left: 0;
-  border-top: 1px solid var(--bm-sheet-border-soft);
+  border-top: 1px solid var(--bm-sheet-row-line);
 }
 
 .bm-sheet .bm-child-marker {
@@ -294,9 +294,7 @@
 }
 
 .bm-sheet .bm-tab-equipment .bm-panel-title {
-  min-height: 30px;
   margin-bottom: 10px;
-  padding-block: 3px;
 }
 
 .bm-sheet .bm-panel-title-label {
@@ -326,13 +324,13 @@
   flex: 0 0 auto;
   align-items: center;
   width: auto;
-  height: 20px;
+  height: 17px;
   margin: 0;
-  padding: 0 8px;
-  border: 1px solid var(--bm-sheet-red-soft);
-  border-radius: 3px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 2px;
   background: var(--bm-sheet-red);
-  color: #fff;
+  color: #000;
   font-family: var(--bm-sheet-font);
   font-size: 10px;
   font-weight: 700;
@@ -342,8 +340,9 @@
 }
 
 .bm-sheet .bm-panel-title .item-reroll {
-  border-color: var(--bm-sheet-purple-soft);
+  border: 1px solid #c0a6d9;
   background: var(--bm-sheet-purple);
+  color: #dcd3e5;
 }
 
 .bm-sheet .bm-panel-title :is(.weapon-simple-attack, .item-reroll):hover {
@@ -377,13 +376,13 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #fff;
+  color: #bfc3c8;
   font-size: 15px;
   cursor: pointer;
 }
 
 .bm-sheet .ammo-line-toolbar-button:hover {
-  color: var(--bm-sheet-purple-soft);
+  color: #fff;
 }
 
 .bm-sheet .ammo-line-toolbar-button:disabled {
