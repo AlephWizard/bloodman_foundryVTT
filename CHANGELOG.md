@@ -2,7 +2,7 @@
 
 ## En préparation (branche developpement)
 
-- Notes cachées : un œil dans la case NOTES de la fiche d'objet cache la note aux joueurs. Le MJ et les assistants la voient toujours.
+- Notes cachées : un œil dans la case NOTES de la fiche d'objet cache la note sur les fiches de personnage et de PNJ, pour tout le monde. Elle reste lisible dans la fiche de l'objet.
 - Animations : les jauges PV et PP glissent vers leur nouvelle valeur avec un éclat rouge (perte) ou vert (gain).
 - Animations : une réussite critique arrive dans le chat avec un balayage lumineux, un échec critique avec une secousse et un flash rouge. Seulement à l'arrivée du message.
 - Animations : repli et dépli de la fiche en douceur, fondu au changement d'onglet, cadenas qui glisse avec un petit rebond et bref éclat des valeurs déverrouillées.

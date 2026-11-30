@@ -377,8 +377,8 @@
       "EquipWith": "ÉQUIPER AVEC",
       "CountForCarry": "COMPTE DANS LE SAC",
       "Activate": "Activer ou désactiver",
-      "NoteHiddenLabel": "cachées aux joueurs",
-      "NoteHiddenTooltip": "Cacher ou montrer ces notes aux joueurs"
+      "NoteHiddenLabel": "cachées sur les fiches",
+      "NoteHiddenTooltip": "Cacher ou montrer ces notes sur les fiches de personnage et de PNJ"
     },
     "Sheet": {
       "UnlockCharacteristics": "Déverrouiller les caractéristiques",

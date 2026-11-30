@@ -418,13 +418,13 @@ function canCurrentUserOpenItemSheets() {
   return canUserRoleOpenItemSheets(game.user?.role);
 }
 
-// A note marked hidden (eye of the item sheet) is only shown to the GM and the assistants,
-// the users who can open item sheets. Players see the item without its note.
+// A note marked hidden (eye of the item sheet) is never shown on the character and NPC sheets,
+// for anyone: it stays readable in the item sheet only.
 function resolveVisibleItemNote(itemLike) {
   const system = itemLike?.system || {};
   const note = String(system.note ?? system.notes ?? "");
   if (!note) return "";
-  if (toCheckboxBoolean(system.noteHidden, false) && !canCurrentUserOpenItemSheets()) return "";
+  if (toCheckboxBoolean(system.noteHidden, false)) return "";
   return note;
 }
 
@@ -1888,8 +1888,7 @@ function buildItemLinkTemplateDisplayData(entry, index = 0) {
   const type = String(entry?.type || "").trim().toLowerCase();
   const note = String(
     entry?.system?.noteSmall
-    || entry?.system?.note
-    || entry?.system?.notes
+    || resolveVisibleItemNote(entry)
     || ""
   ).trim();
   return {
