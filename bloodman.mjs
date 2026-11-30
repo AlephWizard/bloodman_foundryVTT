@@ -3593,6 +3593,28 @@ Hooks.on("createItem", itemLifecycleHooks.onCreateItem);
 Hooks.on("preCreateItem", itemLifecycleHooks.onPreCreateItem);
 Hooks.on("preUpdateItem", itemLifecycleHooks.onPreUpdateItem);
 
+// Critical rolls animate once, when they arrive: a reloaded chat log stays still. A message counts
+// as new for a few seconds after its creation hook, whichever comes first, the hook or its display.
+const FRESH_CHAT_MESSAGE_MS = 10000;
+const FRESH_CHAT_ROLL_SELECTOR = ".bm-chat-roll--crit-success, .bm-chat-roll--crit-failure";
+const freshChatMessageIds = new Set();
+
+function markFreshChatRollElement(element) {
+  if (element instanceof HTMLElement && element.matches(FRESH_CHAT_ROLL_SELECTOR)) {
+    element.classList.add("bm-chat-roll--fresh");
+  }
+}
+
+function rememberFreshChatMessage(message) {
+  const id = String(message?.id || "");
+  if (!id) return;
+  freshChatMessageIds.add(id);
+  setTimeout(() => freshChatMessageIds.delete(id), FRESH_CHAT_MESSAGE_MS);
+  for (const element of document.querySelectorAll(`.chat-message[data-message-id="${id}"]`)) {
+    markFreshChatRollElement(element);
+  }
+}
+
 const chatMessageRoutingHooks = buildChatMessageRoutingHooks({
   getProperty: foundry.utils.getProperty,
   handleDamageConfigPopupMessage,
@@ -3613,6 +3635,7 @@ const chatMessageRoutingHooks = buildChatMessageRoutingHooks({
   decorateBloodmanChatRollMessage: (message, html) => {
     const startedAt = startPerfTimer();
     const result = decorateBloodmanChatRollMessage(message, html);
+    if (freshChatMessageIds.has(String(message?.id || ""))) markFreshChatRollElement(html?.[0] || html);
     logSheetPerformance("chat.decorate", {
       messageId: message?.id || "",
       durationMs: Number(endPerfTimer(startedAt).toFixed(2))
@@ -3623,6 +3646,7 @@ const chatMessageRoutingHooks = buildChatMessageRoutingHooks({
 });
 
 Hooks.on("createChatMessage", async (message, options, userId) => {
+  rememberFreshChatMessage(message);
   await chatMessageRoutingHooks.onCreateChatMessage(message, options, userId);
 });
 
@@ -6468,13 +6492,15 @@ class BloodmanActorSheet extends BaseActorSheet {
       if (this.isSheetFolded()) this.toggleSheetFold();
     });
     const basicPlayer = isBasicPlayerRole(game.user?.role);
-    const activatePrimaryTab = tabId => {
+    const activatePrimaryTab = (tabId, { animate = false } = {}) => {
       const tab = String(tabId || this._bloodmanActivePrimaryTab || "equipement").trim() || "equipement";
+      const changed = tab !== this._bloodmanActivePrimaryTab;
       this._bloodmanActivePrimaryTab = tab;
       html.find(".sheet-tabs .item").removeClass("active");
       html.find(`.sheet-tabs .item[data-tab='${tab}']`).addClass("active");
       html.find(".sheet-body .tab").removeClass("active");
       html.find(`.sheet-body .tab[data-tab='${tab}']`).addClass("active");
+      if (animate && changed) this.playSheetTabEntry(html, tab);
     };
     const currentActiveTab = String(
       html.find(".sheet-tabs .item.active").first().data("tab")
@@ -6495,6 +6521,7 @@ class BloodmanActorSheet extends BaseActorSheet {
     });
     this.queueActorSheetNumericFocusRestore(html);
     this.refreshResourceVisuals(html);
+    this.animateCharacteristicModifierChanges(html);
     this.queueResourceGaugeRefresh(html);
     this.refreshAutoGrowTextareas(html);
     this.queueAutoGrowTextareaRefresh(html);
@@ -6503,7 +6530,7 @@ class BloodmanActorSheet extends BaseActorSheet {
 
     html.find(".sheet-tabs .item").on("click", ev => {
       const tabId = String(ev?.currentTarget?.dataset?.tab || "").trim();
-      if (tabId) activatePrimaryTab(tabId);
+      if (tabId) activatePrimaryTab(tabId, { animate: true });
       queueUiMicrotask(() => this.applyResponsiveActorSheetLayoutState(html));
       this.queueAutoGrowTextareaRefresh(html);
       this.queueAutoResizeToContent(true);
@@ -6924,23 +6951,23 @@ class BloodmanActorSheet extends BaseActorSheet {
     if (kind === "pp") {
       return {
         count: 14,
-        minSize: 1.6,
-        maxSize: 4.2,
+        minSize: 1.8,
+        maxSize: 4.6,
         minDuration: 2.9,
         maxDuration: 8.9,
-        minOpacity: 0.3,
-        maxOpacity: 0.72,
+        minOpacity: 0.38,
+        maxOpacity: 0.86,
         maxDrift: 2.6
       };
     }
     return {
       count: 14,
-      minSize: 1.6,
-      maxSize: 4.4,
+      minSize: 1.8,
+      maxSize: 4.8,
       minDuration: 2.7,
       maxDuration: 8.4,
-      minOpacity: 0.32,
-      maxOpacity: 0.78,
+      minOpacity: 0.4,
+      maxOpacity: 0.9,
       maxDrift: 2.8
     };
   }
@@ -7050,6 +7077,39 @@ class BloodmanActorSheet extends BaseActorSheet {
     }
   }
 
+  // A characteristic whose modifier changes (state, item, archetype) pulses once: green when it
+  // goes up, red when it goes down. The first display of the sheet stays still.
+  animateCharacteristicModifierChanges(htmlLike = null) {
+    const root = getHTMLElementFromHtmlLike(htmlLike) || getSheetHTMLElement(this);
+    if (!root) return;
+    const previous = this._bmCharacteristicModifiers || null;
+    const next = {};
+    for (const valueElement of root.querySelectorAll(".bm-char-value[data-modifier]")) {
+      const key = String(valueElement.dataset.key || "");
+      const modifier = Number(valueElement.dataset.modifier) || 0;
+      next[key] = modifier;
+      if (!previous || !(key in previous) || previous[key] === modifier) continue;
+      valueElement.classList.remove("bm-char-pulse-up", "bm-char-pulse-down");
+      void valueElement.offsetWidth;
+      valueElement.classList.add(modifier > previous[key] ? "bm-char-pulse-up" : "bm-char-pulse-down");
+      setTimeout(() => valueElement.classList.remove("bm-char-pulse-up", "bm-char-pulse-down"), 950);
+    }
+    this._bmCharacteristicModifiers = next;
+  }
+
+  // The newly chosen tab fades in. Called for a click only, never for a render.
+  playSheetTabEntry(htmlLike, tabId) {
+    const root = getHTMLElementFromHtmlLike(htmlLike) || getSheetHTMLElement(this);
+    const safeTab = globalThis.CSS?.escape ? CSS.escape(String(tabId)) : String(tabId);
+    const panel = root?.querySelector?.(`.sheet-body > .tab[data-tab="${safeTab}"]`);
+    if (!(panel instanceof HTMLElement)) return;
+    panel.classList.remove("bm-tab-enter");
+    void panel.offsetWidth;
+    panel.classList.add("bm-tab-enter");
+    clearTimeout(this._bmTabEnterTimer);
+    this._bmTabEnterTimer = setTimeout(() => panel.classList.remove("bm-tab-enter"), 320);
+  }
+
   refreshResourceVisuals(html) {
     const root = html?.find ? html : getSheetElementWrapper(this);
     if (!root?.length) return;
@@ -7068,27 +7128,40 @@ class BloodmanActorSheet extends BaseActorSheet {
 
       const gauge = resolveResourceGaugeState(normalizedCurrent, normalizedMax, { useUnitMaxWhenZero: true });
       const ratioKey = `data-${kind}-ratio`;
-      const previousRatio = Number(circle.attr(ratioKey));
+      // The last level is kept on the sheet, because a render rebuilds the gauge.
+      // The first display of the sheet does not animate.
+      const lastRatios = this._bmGaugeRatios || (this._bmGaugeRatios = {});
+      const previousRatio = Number(lastRatios[kind]);
       const ratio = gauge.ratio;
+      lastRatios[kind] = ratio;
+      const changed = Number.isFinite(previousRatio) && Math.abs(previousRatio - ratio) >= 0.001;
+      const circleElement = circle.get(0);
 
       circle.css(`--${kind}-fill`, gauge.fill);
-      circle.css(`--${kind}-ratio`, ratio.toFixed(4));
       circle.css(`--${kind}-steps`, String(gauge.steps));
       circle.attr(ratioKey, ratio.toFixed(4));
+      if (changed && circleElement instanceof HTMLElement) {
+        // The bar starts from the old level, then glides to the new one.
+        circleElement.style.setProperty(`--${kind}-ratio`, previousRatio.toFixed(4));
+        void circleElement.offsetHeight;
+      }
+      circle.css(`--${kind}-ratio`, ratio.toFixed(4));
 
       circle.removeClass("is-empty is-critical is-warning is-healthy");
       circle.addClass(gauge.stateClass);
       this.ensureResourceBubbleLayer(circle, kind, ratio);
 
-      if (Number.isFinite(previousRatio) && Math.abs(previousRatio - ratio) >= 0.001) {
+      if (changed) {
+        // Red flash when points are lost, green when they come back.
         const directionClass = ratio > previousRatio ? "is-rising" : "is-falling";
         const timerKey = kind === "pv" ? "_pvGaugePulseTimer" : "_ppGaugePulseTimer";
         circle.removeClass("is-rising is-falling");
+        void circleElement?.offsetWidth;
         circle.addClass(directionClass);
         if (this[timerKey]) clearTimeout(this[timerKey]);
         this[timerKey] = setTimeout(() => {
           circle.removeClass("is-rising is-falling");
-        }, 380);
+        }, 760);
       }
     };
 
@@ -8525,24 +8598,16 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     const brand = document.createElement("div");
     brand.className = "bm-window-brand";
     if (this.actor?.type === PLAYER_ACTOR_TYPE) {
-      const canToggle = canCurrentUserEditCharacteristics();
-      const unlocked = canToggle && Boolean(this._characteristicsEditEnabled);
-      const label = canToggle
-        ? t(unlocked ? "BLOODMAN.Sheet.LockCharacteristics" : "BLOODMAN.Sheet.UnlockCharacteristics")
-        : t("BLOODMAN.Sheet.CharacteristicsLocked");
       const lock = document.createElement("button");
       lock.type = "button";
-      lock.className = `header-control bm-sheet-lock ${unlocked ? "is-unlocked" : "is-locked"}`;
-      lock.disabled = !canToggle;
-      lock.dataset.tooltip = label;
-      lock.setAttribute("aria-label", label);
-      lock.setAttribute("aria-pressed", String(unlocked));
-      lock.innerHTML = `<span class="bm-sheet-lock-knob"><i class="fa-solid ${unlocked ? "fa-lock-open" : "fa-lock"}" aria-hidden="true"></i></span>`;
+      lock.className = "header-control bm-sheet-lock";
+      lock.innerHTML = `<span class="bm-sheet-lock-knob"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>`;
       lock.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
         this.toggleCharacteristicsEditLock();
       });
+      this.applyBloodmanWindowLockState(lock);
       brand.append(lock);
     }
     const logo = document.createElement("span");
@@ -8552,11 +8617,49 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     header.prepend(brand);
   }
 
+  // The lock button is updated in place, so its knob slides instead of jumping.
+  applyBloodmanWindowLockState(lock = this.window?.header?.querySelector?.(".bm-sheet-lock")) {
+    if (!(lock instanceof HTMLElement)) return;
+    const canToggle = canCurrentUserEditCharacteristics();
+    const unlocked = canToggle && Boolean(this._characteristicsEditEnabled);
+    const label = canToggle
+      ? t(unlocked ? "BLOODMAN.Sheet.LockCharacteristics" : "BLOODMAN.Sheet.UnlockCharacteristics")
+      : t("BLOODMAN.Sheet.CharacteristicsLocked");
+    lock.classList.toggle("is-unlocked", unlocked);
+    lock.classList.toggle("is-locked", !unlocked);
+    lock.disabled = !canToggle;
+    lock.dataset.tooltip = label;
+    lock.setAttribute("aria-label", label);
+    lock.setAttribute("aria-pressed", String(unlocked));
+    const icon = lock.querySelector(".bm-sheet-lock-knob i");
+    if (icon) icon.className = `fa-solid ${unlocked ? "fa-lock-open" : "fa-lock"}`;
+  }
+
   toggleCharacteristicsEditLock() {
     if (!canCurrentUserEditCharacteristics()) return;
     this._characteristicsEditEnabled = !this._characteristicsEditEnabled;
-    this.applyActorSheetInteractivePermissions(this._bloodmanElementWrapper || getSheetElementWrapper(this));
-    this.renderBloodmanWindowBrand();
+    const root = this._bloodmanElementWrapper || getSheetElementWrapper(this);
+    this.applyActorSheetInteractivePermissions(root);
+    if (this.window?.header?.querySelector?.(".bm-sheet-lock")) this.applyBloodmanWindowLockState();
+    else this.renderBloodmanWindowBrand();
+    if (this._characteristicsEditEnabled) this.flashUnlockedCharacteristicInputs(root);
+  }
+
+  // Unlocking lights up the base values for a moment, one after the other.
+  flashUnlockedCharacteristicInputs(rootLike = null) {
+    const root = getHTMLElementFromHtmlLike(rootLike) || getSheetHTMLElement(this);
+    if (!root) return;
+    const inputs = Array.from(root.querySelectorAll(CHARACTERISTIC_BASE_INPUT_SELECTOR));
+    inputs.forEach((input, index) => {
+      input.classList.remove("bm-unlock-flash");
+      input.style.setProperty("--bm-unlock-delay", `${index * 35}ms`);
+      void input.offsetWidth;
+      input.classList.add("bm-unlock-flash");
+    });
+    clearTimeout(this._bmUnlockFlashTimer);
+    this._bmUnlockFlashTimer = setTimeout(() => {
+      for (const input of inputs) input.classList.remove("bm-unlock-flash");
+    }, 1200);
   }
 
   resolveBloodmanSheetRenderRoot() {
@@ -8681,10 +8784,24 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     }
   }
 
+  // Folding and unfolding glide: the window height follows a short transition and the lower part
+  // fades. Only for a click on the button or a tab: renders keep the sheet still.
+  startSheetFoldAnimation(folding) {
+    const app = this.element?.[0] || this.element;
+    if (!(app instanceof HTMLElement) || this._minimized || this.minimized) return;
+    clearTimeout(this._bmSheetFoldAnimationTimer);
+    app.classList.add("bm-sheet-fold-animating");
+    app.classList.toggle("bm-sheet-unfolding", !folding);
+    this._bmSheetFoldAnimationTimer = setTimeout(() => {
+      app.classList.remove("bm-sheet-fold-animating", "bm-sheet-unfolding");
+    }, 340);
+  }
+
   toggleSheetFold() {
     const folded = !this.isSheetFolded();
     this.storeSheetFolded(folded);
     if (!folded && !this._bmSheetFoldApplied) this._bmSheetFoldApplied = true;
+    this.startSheetFoldAnimation(folded);
     this.applySheetFoldState();
     // Text areas hidden while folded are sized once they show again.
     if (!folded) this.queueAutoGrowTextareaRefresh();

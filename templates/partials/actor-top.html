@@ -122,7 +122,7 @@
           </div>
           <div class="char-icon" data-tooltip="{{this.label}}"><i class="fa-solid {{this.icon}}" aria-hidden="true"></i></div>
           <div class="bm-char-value-row">
-            <a class="char-roll bm-char-value{{#if (gt this.modifierTotal 0)}} is-positive{{/if}}{{#if (lt this.modifierTotal 0)}} is-negative{{/if}}" data-key="{{this.key}}" data-tooltip="{{this.label}}"><span class="char-effective">{{this.effective}}</span></a>
+            <a class="char-roll bm-char-value{{#if (gt this.modifierTotal 0)}} is-positive{{/if}}{{#if (lt this.modifierTotal 0)}} is-negative{{/if}}" data-key="{{this.key}}" data-modifier="{{this.modifierTotal}}" data-tooltip="{{this.label}}"><span class="char-effective">{{this.effective}}</span></a>
             {{#if this.showMoveValue}}
               <span class="move-slot" data-tooltip="{{localize 'BLOODMAN.Resources.MoveResetAction'}}">
                 <input type="number" class="move-box" value="{{this.moveValue}}" readonly aria-label="{{this.label}}" />

@@ -105,7 +105,7 @@
   background: var(--bm-sheet-red);
   opacity: 1;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color 220ms ease;
 }
 
 .application.bm-actor-window > .window-header .bm-sheet-lock.is-unlocked {
@@ -129,7 +129,7 @@
   background: #d9d9d9;
   color: #000;
   font-size: 8px;
-  transition: left 140ms ease;
+  transition: left 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .application.bm-actor-window > .window-header .bm-sheet-lock.is-unlocked .bm-sheet-lock-knob {
@@ -681,7 +681,7 @@
   right: 0;
   bottom: 0;
   border-radius: 3px;
-  transition: height 260ms ease;
+  transition: height 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .bm-sheet .bm-gauge.pv .bm-gauge-fill {
@@ -703,7 +703,7 @@
   height: calc(var(--pv-ratio, 1) * 100%);
   overflow: hidden;
   pointer-events: none;
-  transition: height 260ms ease;
+  transition: height 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .bm-sheet .bm-gauge.pp .resource-bubble-layer {
@@ -719,8 +719,8 @@
   border-radius: 999px;
   background: radial-gradient(
     circle at 32% 28%,
-    rgba(255, 255, 255, 0.6) 0 30%,
-    rgba(255, 255, 255, 0.22) 48%,
+    rgba(255, 255, 255, 0.72) 0 30%,
+    rgba(255, 255, 255, 0.28) 48%,
     rgba(255, 255, 255, 0) 82%
   );
   opacity: 0;
@@ -757,11 +757,47 @@
 }
 
 .bm-sheet .bm-gauge.is-rising .bm-gauge-track {
-  animation: bm-resource-gain 380ms ease both;
+  animation: bm-gauge-flash-gain 720ms ease-out;
 }
 
 .bm-sheet .bm-gauge.is-falling .bm-gauge-track {
-  animation: bm-resource-loss 380ms ease both;
+  animation: bm-gauge-flash-loss 720ms ease-out;
+}
+
+.bm-sheet .bm-gauge.is-rising .bm-gauge-current {
+  animation: bm-gauge-value-gain 720ms ease-out;
+}
+
+.bm-sheet .bm-gauge.is-falling .bm-gauge-current {
+  animation: bm-gauge-value-loss 720ms ease-out;
+}
+
+@keyframes bm-gauge-flash-gain {
+  22% {
+    box-shadow: 0 0 0 2px rgba(89, 241, 132, 0.95), 0 0 14px 3px rgba(89, 241, 132, 0.55);
+    filter: brightness(1.25);
+  }
+}
+
+@keyframes bm-gauge-flash-loss {
+  22% {
+    box-shadow: 0 0 0 2px rgba(255, 72, 72, 0.95), 0 0 14px 3px rgba(255, 72, 72, 0.6);
+    filter: brightness(1.35);
+  }
+}
+
+@keyframes bm-gauge-value-gain {
+  22% {
+    color: #59f184;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes bm-gauge-value-loss {
+  22% {
+    color: #ff5a5a;
+    transform: scale(1.2);
+  }
 }
 
 /* Characteristics: one column each, aligned with the states line. */
@@ -847,6 +883,42 @@
   border-color: var(--bm-sheet-text);
 }
 
+.bm-sheet .bm-char-value.bm-char-pulse-up {
+  animation: bm-char-pulse-up 900ms ease-out;
+}
+
+.bm-sheet .bm-char-value.bm-char-pulse-down {
+  animation: bm-char-pulse-down 900ms ease-out;
+}
+
+@keyframes bm-char-pulse-up {
+  28% {
+    transform: scale(1.22);
+    border-color: var(--bm-sheet-positive);
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--bm-sheet-positive) 35%, transparent),
+      0 0 14px color-mix(in srgb, var(--bm-sheet-positive) 50%, transparent);
+  }
+
+  58% {
+    transform: scale(0.96);
+  }
+}
+
+@keyframes bm-char-pulse-down {
+  28% {
+    transform: scale(1.22);
+    border-color: var(--bm-sheet-negative);
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--bm-sheet-negative) 35%, transparent),
+      0 0 14px color-mix(in srgb, var(--bm-sheet-negative) 50%, transparent);
+  }
+
+  58% {
+    transform: scale(0.96);
+  }
+}
+
 .bm-sheet .bm-char-value.is-positive {
   color: var(--bm-sheet-positive);
 }
@@ -927,6 +999,19 @@
 .bm-sheet .char-base-input:not(.is-locked) {
   border-color: var(--bm-sheet-green);
   color: #fff;
+}
+
+.bm-sheet .char-base-input.bm-unlock-flash {
+  animation: bm-unlock-flash 700ms ease-out var(--bm-unlock-delay, 0ms);
+}
+
+@keyframes bm-unlock-flash {
+  30% {
+    background-color: color-mix(in srgb, var(--bm-sheet-green) 38%, var(--bm-sheet-box));
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--bm-sheet-green) 70%, transparent),
+      0 0 10px color-mix(in srgb, var(--bm-sheet-green) 55%, transparent);
+  }
 }
 
 .bm-sheet .char-xp {
@@ -1194,6 +1279,55 @@
   font-size: 11px;
 }
 
+/* Folding and unfolding glide. The classes are set for a click only, never for a render. */
+.application.bm-actor-window.bm-sheet-fold-animating {
+  transition: height 280ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.application.bm-actor-window.bm-sheet-fold-animating,
+.application.bm-actor-window.bm-sheet-fold-animating > .window-content,
+.application.bm-actor-window.bm-sheet-fold-animating .bm-sheet .sheet-body {
+  overflow: hidden;
+}
+
+/* While the window closes up, the lower part stays in place and fades out under the edge. */
+.application.bm-actor-window.bm-sheet-fold-animating .bm-sheet.is-folded .sheet-body {
+  display: block;
+  animation: bm-sheet-body-out 280ms ease both;
+}
+
+.application.bm-actor-window.bm-sheet-unfolding .bm-sheet .sheet-body {
+  animation: bm-sheet-body-in 320ms ease both;
+}
+
+.application.bm-actor-window.bm-sheet-fold-animating .bm-sheet .bm-tabs {
+  transition: transform 280ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.bm-sheet .sheet-body > .tab.bm-tab-enter {
+  animation: bm-tab-enter 240ms ease-out both;
+}
+
+@keyframes bm-sheet-body-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes bm-sheet-body-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes bm-tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
 /* ---------- Lower area ---------- */
 
 .bm-sheet .sheet-body {
@@ -1359,14 +1493,26 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bm-sheet .bm-gauge-fill,
+  .bm-sheet .bm-gauge .resource-bubble-layer,
   .application.bm-actor-window > .window-header .bm-sheet-lock,
-  .application.bm-actor-window > .window-header .bm-sheet-lock-knob {
+  .application.bm-actor-window > .window-header .bm-sheet-lock-knob,
+  .application.bm-actor-window.bm-sheet-fold-animating,
+  .application.bm-actor-window.bm-sheet-fold-animating .bm-sheet .bm-tabs {
     transition: none;
   }
 
-  .bm-sheet .bm-gauge.is-rising .bm-gauge-track,
-  .bm-sheet .bm-gauge.is-falling .bm-gauge-track {
+  .bm-sheet .bm-gauge.is-rising :is(.bm-gauge-track, .bm-gauge-current),
+  .bm-sheet .bm-gauge.is-falling :is(.bm-gauge-track, .bm-gauge-current),
+  .bm-sheet .bm-char-value.bm-char-pulse-up,
+  .bm-sheet .bm-char-value.bm-char-pulse-down,
+  .bm-sheet .char-base-input.bm-unlock-flash,
+  .bm-sheet .sheet-body > .tab.bm-tab-enter,
+  .application.bm-actor-window.bm-sheet-unfolding .bm-sheet .sheet-body {
     animation: none;
+  }
+
+  .application.bm-actor-window.bm-sheet-fold-animating .bm-sheet.is-folded .sheet-body {
+    display: none;
   }
 
   .bm-sheet .bm-gauge .resource-bubble {

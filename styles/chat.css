@@ -370,10 +370,173 @@
   }
 }
 
+/* A critical roll that just arrived plays once: a light sweep and a green glow for a success,
+   a shake and a red flash for a failure. Reloading the chat log does not replay it. */
+.chat-message.bm-chat-roll.bm-chat-roll--fresh.bm-chat-roll--crit-success {
+  animation:
+    bm-chat-card-enter var(--bm-motion-slow, 220ms) var(--bm-ease-standard, ease) both,
+    bm-chat-crit-glow-success 1400ms ease-out 200ms both;
+}
+
+.chat-message.bm-chat-roll.bm-chat-roll--fresh.bm-chat-roll--crit-failure {
+  animation:
+    bm-chat-card-enter var(--bm-motion-slow, 220ms) var(--bm-ease-standard, ease) both,
+    bm-chat-crit-shake 560ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 220ms,
+    bm-chat-crit-glow-failure 1200ms ease-out 200ms both;
+}
+
+.chat-message.bm-chat-roll.bm-chat-roll--fresh:is(.bm-chat-roll--crit-success, .bm-chat-roll--crit-failure)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.chat-message.bm-chat-roll.bm-chat-roll--fresh.bm-chat-roll--crit-success::after {
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    rgba(190, 255, 210, 0.22) 45%,
+    rgba(255, 255, 255, 0.42) 50%,
+    rgba(190, 255, 210, 0.22) 55%,
+    transparent 68%
+  );
+  transform: translateX(-100%);
+  animation: bm-chat-crit-sweep 1000ms ease-out 260ms both;
+}
+
+.chat-message.bm-chat-roll.bm-chat-roll--fresh.bm-chat-roll--crit-failure::after {
+  background: radial-gradient(ellipse at center, rgba(245, 86, 86, 0.18), rgba(245, 86, 86, 0.42));
+  opacity: 0;
+  animation: bm-chat-crit-flash 760ms ease-out 220ms both;
+}
+
+.chat-message.bm-chat-roll.bm-chat-roll--fresh .bm-chat-roll-outcome.bm-char-roll-title--crit-success {
+  animation:
+    bm-chat-crit-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 180ms both,
+    bm-chat-status-success 1.8s ease-in-out 700ms infinite;
+}
+
+.chat-message.bm-chat-roll.bm-chat-roll--fresh .bm-chat-roll-outcome.bm-char-roll-title--crit-failure {
+  animation:
+    bm-chat-crit-slam 460ms cubic-bezier(0.22, 0.61, 0.36, 1) 180ms both,
+    bm-chat-status-failure 1.8s ease-in-out 700ms infinite;
+}
+
+@keyframes bm-chat-crit-glow-success {
+  0% {
+    box-shadow: inset 0 0 0 1px rgba(89, 241, 132, 0);
+  }
+
+  25% {
+    box-shadow: inset 0 0 0 1px rgba(89, 241, 132, 0.9), inset 0 0 24px rgba(89, 241, 132, 0.35);
+  }
+
+  100% {
+    box-shadow: inset 0 0 0 1px rgba(89, 241, 132, 0);
+  }
+}
+
+@keyframes bm-chat-crit-glow-failure {
+  0% {
+    box-shadow: inset 0 0 0 1px rgba(245, 86, 86, 0);
+  }
+
+  20% {
+    box-shadow: inset 0 0 0 1px rgba(245, 86, 86, 0.95), inset 0 0 24px rgba(245, 86, 86, 0.4);
+  }
+
+  100% {
+    box-shadow: inset 0 0 0 1px rgba(245, 86, 86, 0);
+  }
+}
+
+@keyframes bm-chat-crit-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes bm-chat-crit-flash {
+  0% {
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes bm-chat-crit-shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+
+  20%,
+  80% {
+    transform: translateX(3px);
+  }
+
+  30%,
+  50%,
+  70% {
+    transform: translateX(-5px);
+  }
+
+  40%,
+  60% {
+    transform: translateX(5px);
+  }
+}
+
+@keyframes bm-chat-crit-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes bm-chat-crit-slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+
+  60% {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chat-message.bm-chat-roll,
   .chat-message.bm-chat-roll .bm-chat-roll-outcome {
     animation: none !important;
+  }
+
+  .chat-message.bm-chat-roll.bm-chat-roll--fresh::after {
+    display: none;
   }
 }
 

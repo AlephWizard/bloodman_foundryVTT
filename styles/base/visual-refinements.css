@@ -47,40 +47,6 @@
   animation: bm-chaos-ready var(--bm-motion-slow) var(--bm-ease-feedback) both;
 }
 
-@keyframes bm-resource-gain {
-  0% {
-    filter: brightness(1);
-    transform: scale(1);
-  }
-
-  46% {
-    filter: brightness(1.16);
-    transform: scale(1.025);
-  }
-
-  100% {
-    filter: brightness(1);
-    transform: scale(1);
-  }
-}
-
-@keyframes bm-resource-loss {
-  0% {
-    filter: brightness(1);
-    transform: scale(1);
-  }
-
-  38% {
-    filter: brightness(0.86) saturate(1.18);
-    transform: scale(0.982);
-  }
-
-  100% {
-    filter: brightness(1);
-    transform: scale(1);
-  }
-}
-
 @keyframes bm-chaos-ready {
   0% {
     transform: scale(1);
