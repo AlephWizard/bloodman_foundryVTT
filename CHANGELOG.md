@@ -2,7 +2,8 @@
 
 ## En préparation (branche developpement)
 
-- Fiche PNJ : le bloc des notes rapides a son libellé à l'intérieur et s'aligne sur les ronds des caractéristiques (de MEL à ALL).
+- Fiche PNJ : fond teinté lie-de-vin pour la distinguer d'un coup d'œil d'une fiche de personnage joueur.
+- Fiche PNJ : le bloc des notes rapides s'aligne sur les ronds des caractéristiques (de MEL à ALL), garde un espace avant les onglets, et son libellé (à l'intérieur) disparaît dès qu'il contient du texte.
 - Notes des objets : une note longue garde la hauteur normale de la ligne (une ligne terminée par « … ») ; une petite flèche au bout de la ligne la déplie et la replie. La note reste dépliée tant que la fiche est ouverte.
 
 ## 0.16.1 (30 novembre 2026)

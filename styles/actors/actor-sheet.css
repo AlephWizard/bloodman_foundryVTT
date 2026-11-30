@@ -136,6 +136,14 @@
   left: 0;
 }
 
+/* NPC sheet: a wine-tinted background, so an NPC is told apart from a player character at a
+   glance. The NPC class is on the window content, the variables on the window itself. */
+.application.bm-actor-window:has(> .window-content.npc-sheet) {
+  --bm-sheet-bg-top: #1d1215;
+  --bm-sheet-bg-top-end: #10090b;
+  --bm-sheet-bg-low: #171013;
+}
+
 /* ---------- Content frame ---------- */
 
 .application.bm-actor-window > .window-content {
@@ -1142,7 +1150,12 @@
 .bm-sheet .bm-npc-quick-notes.bm-identity-box {
   grid-column: 1 / -1;
   min-height: 0;
-  margin: 14px calc((10% - 36px) / 2) 0;
+  margin: 14px calc((10% - 36px) / 2) 16px;
+}
+
+/* The label is only a hint for an empty box: it goes away once something is written. */
+.bm-sheet .bm-npc-quick-notes:has(textarea:not(:placeholder-shown)) .bm-identity-label {
+  display: none;
 }
 
 .bm-sheet .bm-npc-quick-notes textarea {
