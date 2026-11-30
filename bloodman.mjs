@@ -1082,7 +1082,8 @@ function endPerfTimer(startedAt) {
 
 function logSheetPerformance(label, details = {}) {
   if (!isSheetPerformanceDebugEnabled()) return;
-  bmLog.info(`perf:${label}`, details);
+  // Straight to the console: the system log only lets errors through by default.
+  globalThis.console?.info?.(`[Bloodman] perf:${label}`, details);
 }
 
 function registerBloodmanRuntimeSettings() {
@@ -1141,8 +1142,8 @@ function registerBloodmanRuntimeSettings() {
   });
 
   registerSettingIfMissing(SHEET_PERFORMANCE_DEBUG_SETTING, {
-    name: "Bloodman debug sheet performance",
-    hint: "Logs actor sheet render and drop timings in the console.",
+    name: "Bloodman : mesurer les performances",
+    hint: "Affiche dans la console (F12) le temps de préparation et d'affichage des fiches, du glisser-déposer et des messages du chat.",
     scope: "client",
     config: true,
     type: Boolean,
@@ -3599,7 +3600,15 @@ const chatMessageRoutingHooks = buildChatMessageRoutingHooks({
   scheduleTransientChatMessageDeletion,
   isTransportRelayChatMessage,
   hideTransientRelayChatMessage,
-  decorateBloodmanChatRollMessage,
+  decorateBloodmanChatRollMessage: (message, html) => {
+    const startedAt = startPerfTimer();
+    const result = decorateBloodmanChatRollMessage(message, html);
+    logSheetPerformance("chat.decorate", {
+      messageId: message?.id || "",
+      durationMs: Number(endPerfTimer(startedAt).toFixed(2))
+    });
+    return result;
+  },
   logWarn: (...args) => bmLog.warn(...args)
 });
 
@@ -9020,6 +9029,7 @@ class BloodmanItemSheet extends BloodmanItemSheetV2Base {
   }
 
   async _prepareContext(options = {}) {
+    const startedAt = startPerfTimer();
     registerBloodmanHandlebarsHelpers();
     const context = typeof super._prepareContext === "function"
       ? await super._prepareContext(options)
@@ -9058,6 +9068,11 @@ class BloodmanItemSheet extends BloodmanItemSheetV2Base {
     data.weaponConsumesAmmo = !systemData.infiniteAmmo;
     data.isHealItem = itemType === "soin";
     data.itemTypeLabel = t(`TYPES.Item.${itemType}`);
+    logSheetPerformance("item-sheet.prepareContext", {
+      itemId: this.item?.id || "",
+      itemType,
+      durationMs: Number(endPerfTimer(startedAt).toFixed(2))
+    });
     return data;
   }
 
@@ -9073,6 +9088,7 @@ class BloodmanItemSheet extends BloodmanItemSheetV2Base {
   }
 
   async _onRender(context, options) {
+    const renderStartedAt = startPerfTimer();
     if (typeof super._onRender === "function") await super._onRender(context, options);
     const sheetRoot = this.element?.querySelector?.(".bm-item-form") || this.element;
     const jq = globalThis.jQuery || globalThis.$;
@@ -9092,6 +9108,10 @@ class BloodmanItemSheet extends BloodmanItemSheetV2Base {
       if (event.target?.matches?.("[data-fit-text]")) this.fitItemSheetStatText(sheetRoot, event.target);
     });
     this.renderBloodmanItemWindowBrand();
+    logSheetPerformance("item-sheet.render", {
+      itemId: this.item?.id || "",
+      durationMs: Number(endPerfTimer(renderStartedAt).toFixed(2))
+    });
   }
 
   // Dice formulas live in round fields: the text shrinks when it gets long, then the circle
