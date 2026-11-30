@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.16.1 (30 novembre 2026)
 
 - Barres de PV et PP sur les jetons retirées ; celles posées par la version 0.16.0 sont enlevées au lancement du monde.
 - Combat : le rond et l'étoile des actions deviennent deux petites roues dentées sur le bord en haut à droite du jeton (verte pour l'action simple, rouge pour l'action complexe) ; un clic les retire comme avant.
