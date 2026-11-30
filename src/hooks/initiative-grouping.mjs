@@ -55,6 +55,33 @@ export function buildInitiativeGroupingHooks({
     return message?.speaker?.alias || message?.alias || "Combattant";
   }
 
+  // Combatant of an initiative message: by id when the speaker has one, else by token or actor
+  // (Foundry 14 speakers only carry token and actor ids).
+  function resolveMessageCombatant(message, combat) {
+    const speaker = message?.speaker || {};
+    const direct = speaker.combatant ? combat?.combatants?.get?.(speaker.combatant) : null;
+    if (direct) return direct;
+    const all = Array.from(combat?.combatants?.values?.() || combat?.combatants || []);
+    if (speaker.token) {
+      const byToken = all.find(combatant => String(combatant.tokenId || combatant.token?.id || "") === String(speaker.token));
+      if (byToken) return byToken;
+    }
+    if (speaker.actor) return all.find(combatant => String(combatant.actorId || combatant.actor?.id || "") === String(speaker.actor)) || null;
+    return null;
+  }
+
+  // The latest initiative summary of a combat, among the recent chat messages.
+  function findInitiativeSummary(gameRef, combatId) {
+    const contents = gameRef?.messages?.contents;
+    if (!Array.isArray(contents) || !combatId) return null;
+    for (let index = contents.length - 1, seen = 0; index >= 0 && seen < 200; index -= 1, seen += 1) {
+      const message = contents[index];
+      if (!readProperty(message, "flags.bloodman.initiativeGroupSummary")) continue;
+      if (String(readProperty(message, "flags.bloodman.initiativeCombatId") || "") === combatId) return message;
+    }
+    return null;
+  }
+
   function canGroupPublicInitiative(message, combat) {
     if (message?.blind || message?.whisper?.length) return false;
     const direct = combat?.combatants?.get(message?.speaker?.combatant);
@@ -77,12 +104,35 @@ export function buildInitiativeGroupingHooks({
     const gameRef = resolveGame();
     const combat = gameRef?.combats?.get(entry.combatId) || gameRef?.combat || null;
     const messages = entry.messages.filter(message => message && !message.deleted && canGroupPublicInitiative(message, combat));
-    if (messages.length <= 1) return;
-    const rows = messages.map(message => ({
-      name: getInitiativeNameFromMessage(message, combat),
-      total: getInitiativeRollTotalFromMessage(message, combat)
-    }));
-    rows.sort((a, b) => Number(b.total) - Number(a.total));
+    if (!messages.length) return;
+    // One summary per combat. The rows of the previous summary are kept (minus combatants that left
+    // or became hidden), a combatant who rolls again replaces its row, and the new summary takes the
+    // previous one's place at the bottom of the chat.
+    const combatId = String(combat?.id || entry.combatId || "");
+    const previous = findInitiativeSummary(gameRef, combatId);
+    const rowsByKey = new Map();
+    const previousRows = readProperty(previous, "flags.bloodman.initiativeRows");
+    for (const row of Array.isArray(previousRows) ? previousRows : []) {
+      if (!row?.key) continue;
+      if (row.combatantId) {
+        const combatant = combat?.combatants?.get?.(row.combatantId);
+        if (!combatant || combatant.hidden) continue;
+      }
+      rowsByKey.set(row.key, row);
+    }
+    for (const message of messages) {
+      const combatant = resolveMessageCombatant(message, combat);
+      const name = getInitiativeNameFromMessage(message, combat);
+      const speaker = message?.speaker || {};
+      const key = combatant?.id ? `c:${combatant.id}` : `s:${speaker.token || ""}:${speaker.actor || ""}:${name}`;
+      rowsByKey.set(key, {
+        key,
+        combatantId: String(combatant?.id || ""),
+        name,
+        total: getInitiativeRollTotalFromMessage(message, combat)
+      });
+    }
+    const rows = [...rowsByKey.values()].sort((a, b) => Number(b.total) - Number(a.total));
 
     const contentRows = rows
       .map(row => {
@@ -93,10 +143,14 @@ export function buildInitiativeGroupingHooks({
       .join("");
     const summary = await writeChatMessage({
       speaker: { alias: combat?.name || "Initiative" },
-      content: `<div class="bm-initiative-group"><p><b>Initiatives (Lancer pour tous)</b></p><ul>${contentRows}</ul></div>`,
-      flags: { bloodman: { initiativeGroupSummary: true } }
+      content: `<div class="bm-initiative-group"><p><b>Initiative</b></p><ul>${contentRows}</ul></div>`,
+      flags: { bloodman: { initiativeGroupSummary: true, initiativeCombatId: combatId, initiativeRows: rows } }
     }).catch(() => null);
     if (!summary) return;
+
+    if (previous?.id && previous.isOwner && typeof previous.delete === "function") {
+      await previous.delete().catch(() => null);
+    }
 
     for (const message of messages) {
       if (!message?.id || !message.isOwner) continue;

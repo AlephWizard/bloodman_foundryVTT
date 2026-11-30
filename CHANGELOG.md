@@ -7,6 +7,11 @@
 - Trèfle du jet de chance : il monte et respire tant que la souris reste dessus.
 - Jet d'expérience réussi : la valeur de la caractéristique fait un petit saut avec un anneau doré.
 - XP de voyage : lueur dorée et tour de boussole quand des points sont ajoutés.
+- PV sous un quart : la barre bat comme un pouls, de plus en plus vite quand elle se vide, et la valeur bat avec elle.
+- PP sous un quart : la barre violette vacille comme une ampoule fatiguée et ses bulles ralentissent.
+- Jauge vide : barre grise et immobile, chiffres éteints.
+- XP de voyage : la valeur actuelle est dorée (même taille, même place).
+- Initiative : un seul résumé par combat. Chaque nouveau jet visible s'y ajoute (ou remplace celui du même combattant), le résumé redescend en bas du chat et les messages séparés sont effacés.
 - Sac : icône de sac à dos devant le compteur, chiffres alignés, bulle d'aide qui indique que la capacité se modifie.
 
 ## 0.16.2 (30 novembre 2026)

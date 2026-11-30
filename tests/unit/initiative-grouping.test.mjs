@@ -90,14 +90,40 @@ async function run() {
   hooks.queueInitiativeRollMessage(m1);
   hooks.queueInitiativeRollMessage(m2);
   await hooks.flushInitiativeGroupBuffer("c1:u1");
-  assert.equal(created.length, 1, "A hidden combatant cannot enter a public summary");
-  assert.equal(deleted.length, 2, "Original rolls are preserved if fewer than two public visible rows remain");
+  assert.equal(created.length, 2, "A single visible roll also goes into the summary");
+  assert.equal(created[1].content.includes("Bravo"), false, "A hidden combatant cannot enter a public summary");
+  assert.deepEqual(deleted.slice(2), ["m1"], "Only the visible roll message is replaced by the summary");
 
   combat.combatants.get("cb2").tokenId = "hidden-token";
   hooks.queueInitiativeRollMessage(m1);
   hooks.queueInitiativeRollMessage({ ...m2, speaker: { combat: "c1", token: "hidden-token", actor: "hidden-actor" } });
   await hooks.flushInitiativeGroupBuffer("c1:u1");
-  assert.equal(created.length, 1, "Core v14 token/actor speakers also respect hidden combatants");
+  assert.equal(created.length, 3);
+  assert.equal(created[2].content.includes("Bravo"), false, "Core v14 token/actor speakers also respect hidden combatants");
+
+  // A later roll joins the existing summary of the combat, which is replaced at the bottom of the chat.
+  combat.combatants.get("cb2").hidden = false;
+  const previousSummary = {
+    id: "s0",
+    isOwner: true,
+    flags: { bloodman: { initiativeGroupSummary: true, initiativeCombatId: "c1", initiativeRows: [
+      { key: "c:cb1", combatantId: "cb1", name: "Alpha", total: 5 }
+    ] } },
+    delete: async () => {
+      deleted.push("s0");
+    }
+  };
+  gameRef.messages = { contents: [previousSummary] };
+  hooks.queueInitiativeRollMessage({ ...m2, id: "m3", delete: async () => { deleted.push("m3"); } });
+  await hooks.flushInitiativeGroupBuffer("c1:u1");
+  assert.equal(created.length, 4);
+  assert.equal(created[3].content.includes("Alpha"), true, "Rows of the previous summary are kept");
+  assert.equal(created[3].content.includes("Bravo"), true, "The new roll is added");
+  assert.equal(created[3].content.indexOf("Bravo") < created[3].content.indexOf("Alpha"), true, "Rows sorted by total");
+  assert.equal(deleted.includes("s0"), true, "The previous summary is replaced");
+  assert.equal(deleted.includes("m3"), true);
+  delete gameRef.messages;
+  const deletedBeforeFailure = deleted.length;
 
   combat.combatants.get("cb2").hidden = false;
   const failed = buildInitiativeGroupingHooks({ initiativeGroupBufferMs: 5, getGame: () => gameRef,
@@ -105,7 +131,7 @@ async function run() {
   failed.queueInitiativeRollMessage(m1);
   failed.queueInitiativeRollMessage(m2);
   await failed.flushInitiativeGroupBuffer("c1:u1");
-  assert.equal(deleted.length, 2, "Do not delete original rolls when their summary cannot be saved");
+  assert.equal(deleted.length, deletedBeforeFailure, "Do not delete original rolls when their summary cannot be saved");
 }
 
 run()

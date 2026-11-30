@@ -7139,6 +7139,8 @@ class BloodmanActorSheet {
 
       circle.removeClass("is-empty is-critical is-warning is-healthy");
       circle.addClass(gauge.stateClass);
+      // Heartbeat of low PV: faster as the gauge empties (1.4 s at a quarter, about 0.7 s near 0).
+      circle.css("--bm-heartbeat-duration", `${(0.6 + ratio * 3.2).toFixed(2)}s`);
       this.ensureResourceBubbleLayer(circle, kind, ratio);
 
       if (changed) {
