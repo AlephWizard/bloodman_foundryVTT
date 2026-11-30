@@ -1,5 +1,9 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Notes des objets : une note longue garde la hauteur normale de la ligne (une ligne terminée par « … ») ; une petite flèche au bout de la ligne la déplie et la replie. La note reste dépliée tant que la fiche est ouverte.
+
 ## 0.16.1 (30 novembre 2026)
 
 - Barres de PV et PP sur les jetons retirées ; celles posées par la version 0.16.0 sont enlevées au lancement du monde.

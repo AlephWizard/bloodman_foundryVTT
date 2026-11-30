@@ -384,6 +384,8 @@
       "UnlockCharacteristics": "Déverrouiller les caractéristiques",
       "LockCharacteristics": "Verrouiller les caractéristiques",
       "CharacteristicsLocked": "Caractéristiques verrouillées",
+      "NoteExpand": "Afficher toute la note",
+      "NoteCollapse": "Replier la note",
       "FreeNotesPlaceholder": "Notes libres…",
       "FoldToggle": "Replier ou déplier le bas de la fiche"
     }

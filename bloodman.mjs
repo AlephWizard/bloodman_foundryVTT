@@ -6292,9 +6292,58 @@ class BloodmanActorSheet {
   // Sizes every auto-growing text area in three passes (free them all, measure them all, then
   // write them all) so the browser lays the sheet out once instead of once per text area.
   // Text areas of hidden tabs are left alone: they are sized when their tab opens.
+  // Long item notes keep the normal row height; a small arrow unfolds them. Only visible notes are
+  // measured (hidden tab, folded sheet): this runs again when a tab opens or the sheet unfolds.
+  // The unfolded notes stay unfolded across renders while the sheet is open.
+  refreshItemNoteToggles(htmlLike = null) {
+    const root = getHTMLElementFromHtmlLike(htmlLike) || getSheetHTMLElement(this);
+    if (!root) return;
+    const expanded = this._bmExpandedNotes || (this._bmExpandedNotes = new Set());
+    for (const note of root.querySelectorAll(".bm-item-row .bm-item-description")) {
+      if (!note.getClientRects().length) continue;
+      const host = note.parentElement;
+      if (!host) continue;
+      const key = String(
+        note.closest("[data-linked-child-item-id]")?.dataset.linkedChildItemId
+        || note.closest("li[data-item-id]")?.dataset.itemId
+        || ""
+      );
+      const isExpanded = Boolean(key) && expanded.has(key);
+      note.classList.toggle("is-expanded", isExpanded);
+      const overflows = isExpanded || note.scrollHeight > note.clientHeight + 1;
+      note.classList.toggle("is-collapsible", overflows);
+      let toggle = host.querySelector(":scope > .bm-note-toggle");
+      if (!overflows) {
+        toggle?.remove();
+        continue;
+      }
+      if (!toggle) {
+        toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "bm-note-toggle";
+        toggle.innerHTML = '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
+        toggle.addEventListener("click", event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!key) return;
+          if (expanded.has(key)) expanded.delete(key);
+          else expanded.add(key);
+          this.refreshItemNoteToggles(root);
+        });
+        host.append(toggle);
+      }
+      const label = t(isExpanded ? "BLOODMAN.Sheet.NoteCollapse" : "BLOODMAN.Sheet.NoteExpand");
+      toggle.classList.toggle("is-expanded", isExpanded);
+      toggle.setAttribute("aria-expanded", String(isExpanded));
+      toggle.setAttribute("aria-label", label);
+      toggle.dataset.tooltip = label;
+    }
+  }
+
   refreshAutoGrowTextareas(htmlLike = null) {
     const root = htmlLike?.find ? htmlLike : getSheetElementWrapper(this);
     if (!root?.length) return;
+    this.refreshItemNoteToggles(root);
     const fields = root.find("textarea[data-autogrow='true']").toArray()
       .filter(textarea => textarea?.getClientRects?.().length > 0);
     if (!fields.length) return;

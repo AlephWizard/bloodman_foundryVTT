@@ -75,8 +75,13 @@
   cursor: pointer;
 }
 
-/* The note is shown in full: the row grows with the text. */
+/* The note keeps the normal height of the row (one line). A longer note gets a small arrow at the
+   end of the line that unfolds it (refreshItemNoteToggles). */
 .bm-sheet .bm-item-row .bm-item-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
   font-size: 11px;
   line-height: 1.3;
   white-space: normal;
@@ -84,8 +89,64 @@
   color: var(--bm-sheet-muted);
 }
 
+.bm-sheet .bm-item-row .bm-item-description.is-expanded {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
+.bm-sheet .bm-item-row .bm-item-description.is-collapsible {
+  padding-right: 18px;
+}
+
 .bm-sheet .bm-item-row .bm-item-text {
+  position: relative;
+}
+
+.bm-sheet .bm-item-row .bm-item-text:has(.bm-item-description.is-expanded) {
   padding: 4px 0;
+}
+
+.bm-sheet .bm-item-row .bm-note-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bm-sheet-muted);
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bm-sheet .bm-item-row .bm-item-text:has(.bm-item-description.is-expanded) .bm-note-toggle {
+  bottom: 5px;
+}
+
+.bm-sheet .bm-item-row .bm-note-toggle:hover,
+.bm-sheet .bm-item-row .bm-note-toggle:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.bm-sheet .bm-item-row .bm-note-toggle i {
+  transition: transform 160ms ease;
+}
+
+.bm-sheet .bm-item-row .bm-note-toggle.is-expanded i {
+  transform: rotate(180deg);
+}
+
+.bm-sheet .bm-item-row .bm-item-description:not(.is-expanded) :is(p, div, ul, ol, h1, h2, h3, h4) {
+  display: inline;
 }
 
 .bm-sheet .bm-item-row .bm-item-description :is(p, div, ul, ol, h1, h2, h3, h4) {
