@@ -225,7 +225,12 @@
   grid-row: 1 / span 2;
   width: 1px;
   height: 100%;
-  background: var(--bm-chat-roll-author-accent, #cc2891);
+  background: var(--bm-chat-roll-author-accent, transparent);
+}
+
+/* NPC or character without a player: no band. */
+.chat-message.bm-chat-roll .bm-chat-roll-frame--no-player .bm-chat-roll-accent-band {
+  display: none;
 }
 
 /* Outcome box (copied from the header by the chat script). */

@@ -80,19 +80,39 @@ export function buildChatRollDecorationHooks({
     return globalThis.CSS.supports("color", raw) ? raw : fallback;
   }
 
-  function resolveChatAccentColor(message) {
-    const gameRef = resolveGame();
-    const userId = String(message?.user?.id || message?.user || "");
-    const author = (userId ? gameRef?.users?.get(userId) : null) || message?.author || null;
-    const raw = author?.color;
-    if (typeof raw === "string" && raw.trim()) return normalizeChatCssColor(raw.trim());
+  function readUserCssColor(user) {
+    const raw = user?.color;
+    if (typeof raw === "string" && raw.trim()) return normalizeChatCssColor(raw.trim(), "");
     const cssValue = typeof raw?.css === "string"
       ? raw.css
       : (typeof raw?.css === "function" ? raw.css() : "");
-    if (cssValue) return normalizeChatCssColor(cssValue);
+    if (cssValue) return normalizeChatCssColor(cssValue, "");
     const fallback = String(raw || "").trim();
-    if (fallback && fallback !== "[object Object]") return normalizeChatCssColor(fallback);
-    return "#2f66d9";
+    if (fallback && fallback !== "[object Object]") return normalizeChatCssColor(fallback, "");
+    return "";
+  }
+
+  // The band beside the portrait takes the colour of the player who owns the character (the
+  // roller when he is one of its players). NPCs, and characters without a player, get no band.
+  function resolveChatPlayerAccentColor(actor, message) {
+    if (!actor || String(actor.type || "").trim().toLowerCase() === "personnage-non-joueur") return "";
+    const gameRef = resolveGame();
+    const usersSource = gameRef?.users;
+    const users = typeof usersSource?.values === "function" ? Array.from(usersSource.values()) : Array.from(usersSource || []);
+    const actorId = String(actor.id || "");
+    const ownerLevel = Number(globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3);
+    const isPlayerOwner = user => {
+      if (!user || user.isGM) return false;
+      if (String(user.character?.id || user.character || "") === actorId) return true;
+      if (typeof actor.testUserPermission === "function") return actor.testUserPermission(user, "OWNER");
+      return Number(actor.ownership?.[user.id] ?? actor.ownership?.default ?? 0) >= ownerLevel;
+    };
+    const authorId = String(message?.user?.id || message?.user || message?.author?.id || "");
+    const author = authorId ? (usersSource?.get?.(authorId) || null) : null;
+    const owner = (isPlayerOwner(author) ? author : null)
+      || users.find(user => !user?.isGM && String(user?.character?.id || user?.character || "") === actorId)
+      || users.find(isPlayerOwner);
+    return owner ? readUserCssColor(owner) : "";
   }
 
   function resolveChatPseudoName(actor, message) {
@@ -163,7 +183,7 @@ export function buildChatRollDecorationHooks({
     // The card shows the character portrait (a rectangle), the token image only as a fallback.
     const tokenImage = String(actor?.img || "").trim() || resolveChatTokenImage(actor, tokenDoc);
     const pseudo = resolveChatPseudoName(actor, message);
-    const accent = resolveChatAccentColor(message);
+    const accent = resolveChatPlayerAccentColor(actor, message);
     const chatRollType = resolveChatRollType(message);
     const chatRollTypeClass = toChatRollTypeClassSuffix(chatRollType);
     const chatRollTypeLabel = resolveChatRollTypeLabel(chatRollType);
@@ -180,7 +200,10 @@ export function buildChatRollDecorationHooks({
       ? `<span class="bm-chat-roll-reroll">${escapedRerollLabel}</span>`
       : "";
 
-    contentEl.innerHTML = `<div class="bm-chat-roll-frame" style="--bm-chat-roll-author-accent:${escapedAccent};">
+    const frameAccentAttributes = accent
+      ? `class="bm-chat-roll-frame" style="--bm-chat-roll-author-accent:${escapedAccent};"`
+      : `class="bm-chat-roll-frame bm-chat-roll-frame--no-player"`;
+    contentEl.innerHTML = `<div ${frameAccentAttributes}>
     <div class="bm-chat-roll-head">
       <span class="bm-chat-roll-accent-band" aria-hidden="true"></span>
       <div class="bm-chat-roll-token"><img src="${escapedImage}" alt="${escapedPseudo}" /></div>

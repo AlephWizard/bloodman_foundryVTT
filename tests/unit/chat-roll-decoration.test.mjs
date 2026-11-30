@@ -85,6 +85,8 @@ async function run() {
     }, root);
 
     assert.equal(contentElement.innerHTML.includes("bm-chat-roll-frame"), true);
+    // No player owns this character in the fixture: no colour band beside the portrait.
+    assert.equal(contentElement.innerHTML.includes("bm-chat-roll-frame--no-player"), true);
     assert.equal(contentElement.innerHTML.includes("bm-chat-roll-reroll"), true);
     assert.equal(root.classList.has("bm-chat-roll"), true);
     assert.equal(root.classList.has("bm-chat-roll--damage"), true);
