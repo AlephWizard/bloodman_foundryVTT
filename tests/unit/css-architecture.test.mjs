@@ -77,18 +77,15 @@ function assertCssImportsAreAcyclic(entryPath, stack = [], seen = new Set()) {
 function run() {
   const manifest = JSON.parse(readText("system.json"));
   assert.deepEqual(manifest.styles, [
+    "styles/base/design-tokens.css",
     "styles/base/foundation.css",
     "styles/ui/chaos-panel.css",
-    "styles/dialogs/bloodman-dialogs.css",
-    "styles/dialogs/player-resource-actions.css",
     "styles/ui/document-create-type-icons.css",
-    "styles/dialogs/bloodman-dialog-responsive.css",
     "styles/chat.css",
     "styles/ui/token-hud.css",
     "styles/ui/chaos-panel-overrides.css",
-    "styles/dialogs/bloodman-dialog-overrides.css",
     "styles/ui/chaos-panel-final.css",
-    "styles/dialogs/drop-decision.css",
+    "styles/dialogs/dialogs.css",
     "styles/actors/actor-sheet.css",
     "styles/actors/actor-sheet-lists.css",
     "styles/items/item-sheet.css",
@@ -97,23 +94,20 @@ function run() {
 
   assert.deepEqual(parseCssImports(readText("styles/bloodman.css")), [
     "./bloodman-base.css",
-    "./dialogs/drop-decision.css",
+    "./dialogs/dialogs.css",
     "./actor-personnage.css",
     "./item-unified.css",
     "./base/visual-refinements.css"
   ]);
 
   assert.deepEqual(parseCssImports(readText("styles/bloodman-base.css")), [
+    "./base/design-tokens.css",
     "./base/foundation.css",
     "./ui/chaos-panel.css",
-    "./dialogs/bloodman-dialogs.css",
-    "./dialogs/player-resource-actions.css",
     "./ui/document-create-type-icons.css",
-    "./dialogs/bloodman-dialog-responsive.css",
     "./chat.css",
     "./ui/token-hud.css",
     "./ui/chaos-panel-overrides.css",
-    "./dialogs/bloodman-dialog-overrides.css",
     "./ui/chaos-panel-final.css"
   ]);
 

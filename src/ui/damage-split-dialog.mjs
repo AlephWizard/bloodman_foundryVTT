@@ -68,7 +68,7 @@ export function buildDamageSplitDialogContent({
     </div>`)
     .join("");
 
-  return `<form class="bm-damage-config bm-damage-split">
+  return `<div class="bm-damage-config bm-damage-split">
     <div class="bm-damage-config-shell">
       <div class="bm-damage-config-head">
         <div class="bm-damage-config-icon-wrap" aria-hidden="true">
@@ -97,5 +97,5 @@ export function buildDamageSplitDialogContent({
       <p class="bm-damage-config-hint bm-damage-split-free-hint">${toSafeHtml(labels.freeHint || "Le total attribue peut etre libre et depasser le jet.")}</p>
       <div class="bm-damage-split-list" data-bm-damage-split-field="rows">${rows}</div>
     </div>
-  </form>`;
+  </div>`;
 }

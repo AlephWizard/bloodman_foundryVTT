@@ -1,0 +1,36 @@
+/* Bloodman design tokens: the colours, fonts and sizes of the dark design (sheets, dialogs, chat).
+   Prefixed --bm-ds-* so they never collide with Foundry's own variables. */
+
+:root {
+  --bm-ds-font: "Oswald", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --bm-ds-font-logo: "Montserrat", "Arial Black", "Oswald", sans-serif;
+
+  --bm-ds-bg-top: #101114;
+  --bm-ds-bg: #0e0f11;
+  --bm-ds-panel: #101317;
+  --bm-ds-field: #242527;
+  --bm-ds-box: #101317;
+  --bm-ds-border: #393d43;
+  --bm-ds-row-line: #44484d;
+
+  --bm-ds-text: #ececec;
+  --bm-ds-title: #e0e4e9;
+  --bm-ds-label: #bfc5cc;
+  --bm-ds-muted: #a0a3a9;
+  --bm-ds-faint: #6c6f76;
+
+  --bm-ds-red: #b32229;
+  --bm-ds-red-soft: #d24a42;
+  --bm-ds-purple: #765298;
+  --bm-ds-purple-soft: #c0a6d9;
+  --bm-ds-green: #3aa655;
+  --bm-ds-heal: #5cc777;
+  --bm-ds-damage-bg: #b66257;
+  --bm-ds-damage-edge: #d08e80;
+  --bm-ds-damage-text: #211716;
+  --bm-ds-positive: #6fcf86;
+  --bm-ds-negative: #e0675e;
+
+  --bm-ds-radius: 6px;
+  --bm-ds-radius-lg: 10px;
+}

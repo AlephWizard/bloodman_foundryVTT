@@ -28,7 +28,7 @@ export function buildDropDecisionDialogContent({
     ? `<p class="bm-drop-insufficient-warning bm-transfer-warning"><strong>${escapeHtml(text.warningLabel)}:</strong> ${escapeHtml(text.warningText)}</p>`
     : "";
 
-  return `<form class="bm-drop-insufficient-funds bm-transfer-dialog">
+  return `<div class="bm-drop-insufficient-funds bm-transfer-dialog">
       <div class="bm-drop-insufficient-shell bm-transfer-shell">
         <div class="bm-drop-insufficient-head bm-transfer-hero">
           <div class="bm-transfer-alert" aria-hidden="true">
@@ -67,5 +67,5 @@ export function buildDropDecisionDialogContent({
         </div>
         ${warningMarkup}
       </div>
-    </form>`;
+    </div>`;
 }

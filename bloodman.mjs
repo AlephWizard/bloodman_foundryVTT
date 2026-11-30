@@ -3303,13 +3303,13 @@ function showSelectedVoyageXpGrantDialog() {
   const labelText = tl("BLOODMAN.Dialogs.VoyageXPGrant.ValueLabel", "XP voyage");
   const validateLabel = tl("BLOODMAN.Common.Validate", "Valider");
   const cancelLabel = tl("BLOODMAN.Common.Cancel", "Annuler");
-  const content = `<form class="bm-voyage-xp-dialog">
+  const content = `<div class="bm-voyage-xp-dialog">
     <p>${escapeHtml(promptText)}</p>
     <div class="bm-damage-config bm-damage-config-inline">
       <label for="bm-voyage-xp-amount">${escapeHtml(labelText)}</label>
       <input id="bm-voyage-xp-amount" type="number" name="voyageXpAmount" min="0" step="1" value="0" />
     </div>
-  </form>`;
+  </div>`;
   const dialog = createBloodmanDialog(
     {
       title: titleText,
@@ -3363,10 +3363,10 @@ function showSelectedFullPpRestoreConfirmDialog() {
   );
   const confirmLabel = tl("BLOODMAN.Dialogs.FullPPRestore.Confirm", "Restaurer");
   const cancelLabel = tl("BLOODMAN.Common.Cancel", "Annuler");
-  const content = `<form class="bm-full-pp-dialog">
+  const content = `<div class="bm-full-pp-dialog">
     <p>${escapeHtml(promptText)}</p>
     <p><small>${escapeHtml(selectionHint)}</small></p>
-  </form>`;
+  </div>`;
 
   const dialog = createBloodmanDialog(
     {
@@ -3419,10 +3419,10 @@ function showSelectedFullPvRestoreConfirmDialog() {
   );
   const confirmLabel = tl("BLOODMAN.Dialogs.FullPVRestore.Confirm", "Restaurer");
   const cancelLabel = tl("BLOODMAN.Common.Cancel", "Annuler");
-  const content = `<form class="bm-full-pv-dialog">
+  const content = `<div class="bm-full-pv-dialog">
     <p>${escapeHtml(promptText)}</p>
     <p><small>${escapeHtml(selectionHint)}</small></p>
-  </form>`;
+  </div>`;
 
   const dialog = createBloodmanDialog(
     {
@@ -3462,9 +3462,9 @@ function confirmGmMoveLimitOverride() {
   );
   const yesLabel = tl("BLOODMAN.Common.Yes", "Oui");
   const noLabel = tl("BLOODMAN.Common.No", "Non");
-  const content = `<form class="bm-move-limit-override-dialog">
+  const content = `<div class="bm-move-limit-override-dialog">
     <p>${escapeHtml(promptText)}</p>
-  </form>`;
+  </div>`;
 
   return new Promise(resolve => {
     let settled = false;
@@ -8306,7 +8306,7 @@ class BloodmanActorSheet extends BaseActorSheet {
       .replace(/<\/?strong>/gi, "")
       .replace(/\s+/g, " ")
       .trim();
-    const content = `<form class="bm-growth-dialog">
+    const content = `<div class="bm-growth-dialog">
       <div class="bm-growth-shell">
         <div class="bm-growth-head">
           <div class="bm-growth-icon-wrap" aria-hidden="true">
@@ -8318,7 +8318,7 @@ class BloodmanActorSheet extends BaseActorSheet {
           </div>
         </div>
       </div>
-    </form>`;
+    </div>`;
     renderBloodmanDialog(
       {
         title: t("BLOODMAN.Dialogs.Growth.Title"),

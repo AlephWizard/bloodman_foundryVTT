@@ -212,7 +212,8 @@
         "FormulaDivergenceNotice": "La derniere formule memorisee est differente.",
         "RawBonusLabel": "Dégâts bruts +",
         "PenetrationLabel": "Pénétration +",
-        "SettingsLabel": "Reglages du jet"
+        "SettingsLabel": "Reglages du jet",
+        "Heading": "Réglages des dégâts"
       },
       "RerollDamage": {
         "Title": "Relance du jet de degats",

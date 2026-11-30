@@ -105,7 +105,7 @@ test("legacy buttons close after their callback, including undefined results and
     assert.deepEqual(dialog.instance.renderOptions, { force: true });
     assert.equal(dialog.instance.options.buttons[0].default, true);
     assert.equal(dialog.instance.options.position.width, 420);
-    assert.deepEqual(dialog.instance.options.classes, ["bloodman-dialog"]);
+    assert.deepEqual(dialog.instance.options.classes, ["bm-dialog", "bloodman-dialog"]);
     assert.equal(await dialog.instance.submit("confirm"), "confirm");
     assert.deepEqual(calls, ["button", "close"]);
 

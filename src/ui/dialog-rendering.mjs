@@ -8,6 +8,20 @@ export function toDialogHtmlLike(dialogInstance) {
   return element;
 }
 
+// The BLOODMAN logo at the start of the window header, as on the sheets.
+function renderBloodmanDialogBrand(dialogInstance) {
+  const header = dialogInstance?.window?.header;
+  if (typeof HTMLElement === "undefined" || !(header instanceof HTMLElement)) return;
+  if (header.querySelector(":scope > .bm-window-brand")) return;
+  const brand = document.createElement("div");
+  brand.className = "bm-window-brand";
+  const logo = document.createElement("span");
+  logo.className = "bm-window-logo";
+  logo.textContent = "BLOODMAN";
+  brand.append(logo);
+  header.prepend(brand);
+}
+
 function createDialogV2Shim(config = {}, options = {}) {
   const DialogV2Class = getDialogV2Class();
   if (typeof DialogV2Class !== "function") return null;
@@ -54,13 +68,16 @@ function createDialogV2Shim(config = {}, options = {}) {
     buttons
   };
   // ApplicationV2 merges arrays and objects before initialization; undefined overrides break that merge.
-  if (Array.isArray(normalizedOptions.classes)) v2Options.classes = [...normalizedOptions.classes];
+  // Every Bloodman dialog shares the dark shell of styles/dialogs/dialogs.css.
+  const extraClasses = Array.isArray(normalizedOptions.classes) ? normalizedOptions.classes : [];
+  v2Options.classes = ["bm-dialog", ...extraClasses.filter(cssClass => cssClass !== "bm-dialog")];
   if (Number.isFinite(Number(normalizedOptions.width))) v2Options.position = { width: Number(normalizedOptions.width) };
 
   const dialogInstance = new DialogV2Class(v2Options);
   let renderedHtml = null;
   if (typeof dialogInstance.addEventListener === "function") {
     dialogInstance.addEventListener("render", () => {
+      renderBloodmanDialogBrand(dialogInstance);
       renderedHtml = toDialogHtmlLike(dialogInstance);
       if (typeof normalizedConfig.render === "function") normalizedConfig.render(renderedHtml, dialogInstance);
     });

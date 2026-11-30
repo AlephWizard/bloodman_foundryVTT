@@ -613,6 +613,23 @@ function buildDamageRollContextResult(actor, config, outcome, options = {}) {
   });
 }
 
+const DAMAGE_DIE_LADDER = Object.freeze([4, 6, 8, 10, 12]);
+
+// Moves the first die of a formula one step along d4, d6, d8, d10, d12 and keeps the rest:
+// 2d6+3 becomes 2d8+3. A die outside the ladder jumps to the nearest step in that direction.
+export function stepDamageFormulaDie(formula, delta) {
+  const source = String(formula || "").trim();
+  const match = source.match(/^(.*?)(\d*)([dD])(\d+)(.*)$/);
+  if (!match) return delta > 0 ? "1d4" : source;
+  const [, prefix, count, dieLetter, faces, rest] = match;
+  const size = Number(faces);
+  let nextSize = size;
+  if (delta > 0) nextSize = DAMAGE_DIE_LADDER.find(step => step > size) ?? DAMAGE_DIE_LADDER.at(-1);
+  else if (delta < 0) nextSize = [...DAMAGE_DIE_LADDER].reverse().find(step => step < size) ?? DAMAGE_DIE_LADDER[0];
+  if (size > DAMAGE_DIE_LADDER.at(-1) && delta > 0) nextSize = size;
+  return `${prefix}${count || "1"}${dieLetter.toLowerCase()}${nextSize}${rest}`;
+}
+
 async function promptDamageConfiguration({
   actor,
   sourceName = "",
@@ -700,355 +717,25 @@ async function promptDamageConfiguration({
   const inputDisabledAttr = lockFormulaSelection ? " disabled" : "";
   const formVariantClass = isSimpleAttackVariant ? " bm-damage-config--simple-attack" : "";
 
-  const visualStyleBlock = `<style>
-    .bm-damage-config.bm-damage-config--combat {
-      --bm-combat-bg: #0b0b0b;
-      --bm-combat-panel: #101010;
-      --bm-combat-panel-soft: #151515;
-      --bm-combat-line: #f4f4f4;
-      --bm-combat-line-soft: rgba(255, 255, 255, 0.72);
-      --bm-combat-text: #ffffff;
-      --bm-combat-muted: #e0e0e0;
-      --bm-combat-focus: rgba(255, 255, 255, 0.28);
-      color: var(--bm-combat-text);
-      font-family: "Oswald", "Arial Narrow", "Signika", sans-serif;
-      margin: 0;
-    }
-    .bm-damage-config.bm-damage-config--combat,
-    .bm-damage-config.bm-damage-config--combat * {
-      box-sizing: border-box;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-shell {
-      display: grid;
-      gap: 13px;
-      padding: 16px;
-      border: 0;
-      border-radius: 0;
-      background: var(--bm-combat-bg);
-      box-shadow: none;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-head {
-      display: grid;
-      grid-template-columns: 30px minmax(0, 1fr);
-      align-items: center;
-      gap: 8px;
-      padding: 0;
-      border-bottom: 0;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-icon-ring {
-      display: inline-grid;
-      place-items: center;
-      width: 28px;
-      height: 28px;
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      box-shadow: none;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-icon-ring i {
-      color: var(--bm-combat-text);
-      font-size: 27px;
-      text-shadow: none;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-title {
-      margin: 0;
-      color: var(--bm-combat-text);
-      font-size: 26px;
-      font-weight: 900;
-      line-height: 0.95;
-      letter-spacing: 0;
-      text-transform: uppercase;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-hint-sync {
-      margin: 0;
-      padding: 8px 9px;
-      border: 1px solid var(--bm-combat-line-soft);
-      border-radius: 3px;
-      background: var(--bm-combat-panel);
-      color: var(--bm-combat-muted);
-      font-size: 12px;
-      line-height: 1.3;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-grid {
-      display: grid;
-      gap: 11px;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-panel,
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stat,
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-help {
-      border: 1px solid var(--bm-combat-line-soft);
-      border-radius: 4px;
-      background: var(--bm-combat-panel);
-      box-shadow: none;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-panel {
-      display: grid;
-      gap: 8px;
-      padding: 7px;
-      border-width: 3px;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-panel--formula {
-      padding: 4px;
-      border-width: 1px;
-      background: var(--bm-combat-bg);
-    }
-    .bm-damage-config.bm-damage-config--combat label,
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-row-title {
-      margin: 0;
-      color: var(--bm-combat-text);
-      font-size: 13px;
-      font-weight: 900;
-      letter-spacing: 0;
-      line-height: 1;
-      text-transform: uppercase;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-row-formula > label {
-      font-size: 25px;
-      line-height: 0.92;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-panel input {
-      width: 100%;
-      min-height: 43px;
-      border: 0;
-      border-radius: 0;
-      background: var(--bm-combat-panel);
-      color: var(--bm-combat-text);
-      font-size: 18px;
-      font-weight: 900;
-      padding: 0 10px;
-      box-shadow: none;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-panel--formula input {
-      min-height: 48px;
-      border: 3px solid var(--bm-combat-line);
-      background: var(--bm-combat-panel);
-      font-size: 24px;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-panel--source input[disabled] {
-      color: var(--bm-combat-text);
-      opacity: 1;
-    }
-    .bm-damage-config.bm-damage-config--combat input:hover {
-      border-color: var(--bm-combat-line);
-    }
-    .bm-damage-config.bm-damage-config--combat input:focus {
-      border-color: var(--bm-combat-line);
-      outline: 2px solid var(--bm-combat-focus);
-      outline-offset: 2px;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-help {
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      padding: 0;
-      overflow: hidden;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-help summary {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      min-height: 25px;
-      padding: 0;
-      color: var(--bm-combat-text);
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 900;
-      text-transform: uppercase;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-help summary::before {
-      content: "\\f0da";
-      color: var(--bm-combat-text);
-      font-family: "Font Awesome 6 Free";
-      font-weight: 900;
-      font-size: 15px;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-help[open] summary::before {
-      transform: rotate(90deg);
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-help summary::-webkit-details-marker {
-      display: none;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-help ul {
-      display: grid;
-      gap: 5px;
-      margin: 0;
-      padding: 4px 0 0 23px;
-      color: var(--bm-combat-muted);
-      font-size: 12px;
-      line-height: 1.3;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-help code {
-      border: 1px solid var(--bm-combat-line-soft);
-      border-radius: 2px;
-      background: #000000;
-      color: var(--bm-combat-text);
-      padding: 0 3px;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stats {
-      display: grid !important;
-      grid-template-columns: 1fr !important;
-      gap: 12px;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stat {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 12px;
-      min-height: 49px;
-      padding: 7px;
-      min-width: 0;
-      border-color: var(--bm-combat-line);
-      background: var(--bm-combat-bg);
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stat > label {
-      color: var(--bm-combat-text);
-      font-size: 14px;
-      font-weight: 900;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stepper {
-      display: grid !important;
-      grid-template-columns: 34px 64px 38px !important;
-      justify-content: end;
-      gap: 10px;
-      align-items: center;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stepper-btn {
-      display: grid;
-      place-items: center;
-      width: 34px !important;
-      min-width: 34px !important;
-      max-width: 34px !important;
-      height: 34px;
-      border: 0;
-      border-radius: 8px;
-      background: #f5f5f5;
-      color: #050505;
-      font-size: 24px;
-      font-weight: 900;
-      line-height: 1;
-      padding: 0;
-      box-shadow: none;
-      transition: filter 120ms ease, transform 120ms ease;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stepper-btn:hover,
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stepper-btn:focus-visible {
-      filter: brightness(0.9);
-      outline: 2px solid var(--bm-combat-line);
-      outline-offset: 2px;
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stepper-btn:active {
-      transform: translateY(1px);
-    }
-    .bm-damage-config.bm-damage-config--combat .bm-damage-config-stat input[type="number"] {
-      width: 100%;
-      min-width: 64px;
-      max-width: 64px;
-      height: 34px;
-      border: 0;
-      border-radius: 8px;
-      background: #f5f5f5 !important;
-      color: #050505 !important;
-      font-size: 18px;
-      font-weight: 900;
-      text-align: center;
-      padding: 0 4px;
-    }
-    .bm-damage-config.bm-damage-config--combat input[type="number"].bm-damage-config-value-active {
-      color: #050505 !important;
-      box-shadow: 0 0 0 2px var(--bm-combat-line);
-    }
-    .window-app.bloodman-damage-config-dialog .dialog-buttons,
-    .window-app.dialog.bloodman-damage-config-dialog .dialog-buttons,
-    .application.bloodman-damage-config-dialog .dialog-buttons {
-      display: grid !important;
-      grid-template-columns: 1fr !important;
-      margin-top: 10px !important;
-      gap: 0 !important;
-    }
-    .window-app.bloodman-damage-config-dialog .dialog-buttons button[data-button="roll"],
-    .window-app.dialog.bloodman-damage-config-dialog .dialog-buttons button[data-button="roll"],
-    .application.bloodman-damage-config-dialog .dialog-buttons button[data-button="roll"] {
-      min-height: 48px !important;
-      border: 0 !important;
-      border-radius: 4px !important;
-      background: #f5f5f5 !important;
-      color: #050505 !important;
-      font-family: "Oswald", "Arial Narrow", "Signika", sans-serif !important;
-      font-size: 24px !important;
-      font-weight: 900 !important;
-      letter-spacing: 0 !important;
-      text-transform: uppercase !important;
-      box-shadow: none !important;
-    }
-    .window-app.bloodman-damage-config-dialog .dialog-buttons button[data-button="roll"]:hover,
-    .window-app.dialog.bloodman-damage-config-dialog .dialog-buttons button[data-button="roll"]:hover,
-    .application.bloodman-damage-config-dialog .dialog-buttons button[data-button="roll"]:hover,
-    .window-app.bloodman-damage-config-dialog .dialog-buttons button[data-button="roll"]:focus,
-    .window-app.dialog.bloodman-damage-config-dialog .dialog-buttons button[data-button="roll"]:focus,
-    .application.bloodman-damage-config-dialog .dialog-buttons button[data-button="roll"]:focus {
-      background: #ffffff !important;
-      outline: 2px solid #ffffff !important;
-      outline-offset: 2px !important;
-      filter: brightness(0.94);
-    }
-  </style>`;
 
-  const content = `${visualStyleBlock}<form class="bm-damage-config${formVariantClass} bm-damage-config--combat">
-    <div class="bm-damage-config-shell">
-      <div class="bm-damage-config-head">
-        <div class="bm-damage-config-icon-wrap" aria-hidden="true">
-          <div class="bm-damage-config-icon-ring">
-            <i class="fa-solid fa-skull"></i>
-          </div>
-        </div>
-        <div class="bm-damage-config-head-copy">
-          <p class="bm-damage-config-title">${hintLabel}</p>
-        </div>
+  const headingLabel = tl("BLOODMAN.Dialogs.DamageConfig.Heading", "Réglages des dégâts");
+  const formulaStepperDisabledAttr = lockFormulaSelection ? " disabled" : "";
+  const buildStepperRow = ({ label, field, value, inputType, extraClass = "", disabledAttr = "" }) => `
+        <div class="bm-damage-row${extraClass}">
+          <span class="bm-damage-row-label">${label}</span>
+          <button type="button" class="bm-damage-config-stepper-btn" data-action="increment" data-target="${field}" aria-label="${stepperIncreaseLabel}"${disabledAttr}><i class="fa-solid fa-circle-plus" aria-hidden="true"></i></button>
+          <input class="bm-damage-circle" type="${inputType}" name="${field}" value="${value}"${inputType === "number" ? ' min="0" step="1"' : ' data-fit-text placeholder="1d6"'}${disabledAttr} aria-label="${label}" />
+          <button type="button" class="bm-damage-config-stepper-btn" data-action="decrement" data-target="${field}" aria-label="${stepperDecreaseLabel}"${disabledAttr}><i class="fa-solid fa-circle-minus" aria-hidden="true"></i></button>
+        </div>`;
+  const content = `<div class="bm-damage-config bm-dialog-body${formVariantClass}">
+      <p class="bm-dialog-title"><i class="fa-solid fa-skull" aria-hidden="true"></i> ${headingLabel}</p>
+      ${sourceName ? `<p class="bm-dialog-subtitle">${escapeHtml(sourceDisplay)}</p>` : ""}
+      <div class="bm-damage-rows">
+        ${buildStepperRow({ label: formulaSectionCompactLabel, field: "degats", value: selectedDefault.formula, inputType: "text", extraClass: " is-primary", disabledAttr: formulaStepperDisabledAttr })}
+        ${buildStepperRow({ label: rawBonusCardLabel, field: "bonus_brut", value: initialBonus, inputType: "number" })}
+        ${buildStepperRow({ label: penetrationCardLabel, field: "penetration", value: initialPenetration, inputType: "number" })}
       </div>
-      ${shouldShowFormulaNotice ? `<p class="bm-damage-config-hint bm-damage-config-hint-sync" style="display:none;">${formulaPriorityNotice} ${formulaDivergenceNotice}</p>` : ""}
-      <div class="bm-damage-config-grid">
-        <div class="bm-damage-config-row bm-damage-config-row-wide bm-damage-config-panel bm-damage-config-panel--source" role="group" aria-label="${settingsLabel}">
-          <label>${sourceInfoLabel}</label>
-          <input type="text" value="${escapeHtml(sourceDisplay)}" disabled tabindex="-1" />
-        </div>
-        <div class="bm-damage-config-row bm-damage-config-row-wide bm-damage-config-row-formula bm-damage-config-panel bm-damage-config-panel--formula">
-          <label>${formulaSectionCompactLabel}</label>
-          <input type="text" name="degats" value="${selectedDefault.formula}" placeholder="/r 1d6+2"${inputDisabledAttr} />
-        </div>
-        <details class="bm-damage-config-help">
-          <summary>
-            <span>${formulaHelpSummaryLabel}</span>
-          </summary>
-          <ul>
-            <li>${formulaHelpItemStandard}</li>
-            <li>${formulaHelpItemMath}</li>
-            <li>${formulaHelpItemKeepDrop}</li>
-            <li>${formulaHelpItemRerollExplode}</li>
-            <li>${formulaHelpItemCount}</li>
-          </ul>
-        </details>
-        <p class="bm-damage-config-row-title">${modifiersInfoLabel}</p>
-        <div class="bm-damage-config-stats">
-          <div class="bm-damage-config-stat bm-damage-config-stat--bonus">
-            <label>${rawBonusCardLabel}</label>
-            <div class="bm-damage-config-stepper">
-              <button type="button" class="bm-damage-config-stepper-btn" data-action="decrement" data-target="bonus_brut" aria-label="${stepperDecreaseLabel}">-</button>
-              <input type="number" name="bonus_brut" min="0" step="1" value="${initialBonus}" ${initialBonus > 0 ? `class="${highlightedNumberClass}"` : ""} />
-              <button type="button" class="bm-damage-config-stepper-btn" data-action="increment" data-target="bonus_brut" aria-label="${stepperIncreaseLabel}">+</button>
-            </div>
-          </div>
-          <div class="bm-damage-config-stat bm-damage-config-stat--penetration">
-            <label>${penetrationCardLabel}</label>
-            <div class="bm-damage-config-stepper">
-              <button type="button" class="bm-damage-config-stepper-btn" data-action="decrement" data-target="penetration" aria-label="${stepperDecreaseLabel}">-</button>
-              <input type="number" name="penetration" min="0" step="1" value="${initialPenetration}" ${initialPenetration > 0 ? `class="${highlightedNumberClass}"` : ""} />
-              <button type="button" class="bm-damage-config-stepper-btn" data-action="increment" data-target="penetration" aria-label="${stepperIncreaseLabel}">+</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </form>`;
+  </div>`;
 
   const popupRequestId = generateRandomId();
   const initialPopupConfig = {
@@ -1174,56 +861,14 @@ async function promptDamageConfiguration({
         render: html => {
           const hasJqueryApi = Boolean(html && typeof html.find === "function" && typeof html.on === "function");
           const rootElement = asRootElement(html);
-          const applyDialogUiFallback = () => {
-            if (hasJqueryApi) {
-              const stats = html.find(".bm-damage-config-stats");
-              if (!stats.length) return;
-              const currentDisplay = globalThis.getComputedStyle?.(stats.get(0))?.display || "";
-              if (currentDisplay === "grid") return;
-              stats.css({
-                display: "grid",
-                gridTemplateColumns: "1fr",
-                gap: "8px"
-              });
-              html.find(".bm-damage-config-stepper").css({
-                display: "grid",
-                gridTemplateColumns: "30px 1fr 30px",
-                gap: "5px",
-                alignItems: "center"
-              });
-              html.find(".bm-damage-config-stat").css({
-                display: "grid",
-                gridTemplateColumns: "1fr auto",
-                alignItems: "center",
-                gap: "8px"
-              });
-              html.find(".bm-damage-config-stat > label").css({
-                margin: "0"
-              });
-              html.find(".bm-damage-config-stat input[type='number']").css({
-                maxWidth: "78px"
-              });
-              html.find(".bm-damage-config-panel input[disabled]").css({
-                opacity: "1"
-              });
-              return;
-            }
-            if (!rootElement) return;
-            const stats = rootElement.querySelector(".bm-damage-config-stats");
-            if (!stats) return;
-            const currentDisplay = globalThis.getComputedStyle?.(stats)?.display || "";
-            if (currentDisplay === "grid") return;
-            stats.style.display = "grid";
-            stats.style.gridTemplateColumns = "1fr";
-            stats.style.gap = "8px";
-            rootElement.querySelectorAll(".bm-damage-config-stepper").forEach(element => {
-              element.style.display = "grid";
-              element.style.gridTemplateColumns = "30px 1fr 30px";
-              element.style.gap = "5px";
-              element.style.alignItems = "center";
-            });
+          // Long formulas shrink, then the circle stretches into a pill (same rule as the item sheet).
+          const fitDamageFormulaField = () => {
+            const node = rootElement?.querySelector?.("input[name='degats']");
+            if (!node) return;
+            const length = String(node.value || "").trim().length;
+            node.classList.toggle("is-long", length >= 5 && length < 7);
+            node.classList.toggle("is-pill", length >= 7);
           };
-          applyDialogUiFallback();
           if (!lockFormulaSelection) {
             const current = normalizeDamageFormula(getInputValue(html, "degats"));
             if (current !== normalizedDefaultFormula) {
@@ -1237,6 +882,12 @@ async function promptDamageConfiguration({
             toggleInputClass(html, "penetration", highlightedNumberClass, penetrationValue > 0);
           };
           const adjustStepperInputValue = (fieldName, delta) => {
+            if (fieldName === "degats") {
+              if (lockFormulaSelection) return;
+              setInputValue(html, "degats", stepDamageFormulaDie(getInputValue(html, "degats"), delta));
+              fitDamageFormulaField();
+              return;
+            }
             const current = toNonNegativeInt(getInputValue(html, fieldName), 0);
             const next = Math.max(0, current + delta);
             setInputValue(html, fieldName, String(next));
@@ -1255,8 +906,10 @@ async function promptDamageConfiguration({
             };
           };
           syncDamageInputHighlights();
+          fitDamageFormulaField();
           const onFieldInput = () => {
             syncDamageInputHighlights();
+            fitDamageFormulaField();
             schedulePopupUpdate(readCurrentConfig());
           };
           const onStepperClick = button => {
@@ -1364,9 +1017,9 @@ async function promptDamageConfiguration({
       },
       {
         classes: isSimpleAttackVariant
-          ? ["bloodman-damage-dialog", "bloodman-damage-config-dialog", "bloodman-damage-dialog-simple-attack"]
-          : ["bloodman-damage-dialog", "bloodman-damage-config-dialog"],
-        width: 260
+          ? ["bm-dialog", "bloodman-damage-dialog", "bloodman-damage-config-dialog", "bloodman-damage-dialog-simple-attack"]
+          : ["bm-dialog", "bloodman-damage-dialog", "bloodman-damage-config-dialog"],
+        width: 340
       }
     ).render(true);
   });

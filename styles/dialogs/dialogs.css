@@ -1,0 +1,512 @@
+/* Every Bloodman dialog (damage settings, damage split, travel XP, PV/PP restore, growth, item
+   transfer, powers, movement limit). They all get the bm-dialog class from createBloodmanDialog,
+   so one shell covers them; the blocks below only add what a given dialog needs. */
+
+/* ---------- Window ---------- */
+
+.application.bm-dialog {
+  min-width: 300px;
+  background: var(--bm-ds-bg);
+  color: var(--bm-ds-text);
+  border: 1px solid #000;
+  border-radius: 14px;
+  font-family: var(--bm-ds-font);
+}
+
+.application.bm-dialog > .window-header {
+  flex: 0 0 46px;
+  height: 46px;
+  min-height: 0;
+  padding: 6px 12px 0 22px;
+  gap: 6px;
+  background: var(--bm-ds-bg-top);
+  border: 0;
+  color: var(--bm-ds-text);
+}
+
+.application.bm-dialog > .window-header .window-icon {
+  display: none;
+}
+
+/* The window title stays as a small label, unless the content has its own title. */
+.application.bm-dialog > .window-header .window-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--bm-ds-font);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bm-ds-muted);
+}
+
+.application.bm-dialog:has(.bm-dialog-title) > .window-header .window-title {
+  visibility: hidden;
+}
+
+.application.bm-dialog > .window-header .header-control {
+  color: var(--bm-ds-text);
+  background: transparent;
+  border: 0;
+}
+
+.application.bm-dialog .bm-window-brand {
+  flex: none;
+  margin-right: 10px;
+}
+
+.application.bm-dialog .bm-window-logo {
+  font-family: var(--bm-ds-font-logo);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+
+.application.bm-dialog > .window-content {
+  gap: 0;
+  padding: 18px 22px 20px;
+  background: var(--bm-ds-bg);
+  color: var(--bm-ds-text);
+}
+
+/* ---------- Content ---------- */
+
+.application.bm-dialog .dialog-content {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--bm-ds-text);
+}
+
+.application.bm-dialog .dialog-content :where(p, form) {
+  margin: 0;
+}
+
+.application.bm-dialog .dialog-content :where(p + p) {
+  margin-top: 8px;
+}
+
+.application.bm-dialog .dialog-content :is(small, .bm-damage-config-hint) {
+  font-size: 11px;
+  color: var(--bm-ds-muted);
+}
+
+.application.bm-dialog .dialog-content :where(strong) {
+  font-weight: 600;
+  color: #fff;
+}
+
+.application.bm-dialog .dialog-content :where(label) {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--bm-ds-label);
+}
+
+.application.bm-dialog .dialog-content :where(input[type="text"], input[type="number"], select, textarea) {
+  min-height: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+  color: var(--bm-ds-text);
+  font-family: var(--bm-ds-font);
+  font-size: 13px;
+  box-shadow: none;
+}
+
+.application.bm-dialog .dialog-content :where(input[type="number"]) {
+  -moz-appearance: textfield;
+  text-align: center;
+}
+
+.application.bm-dialog .dialog-content input[type="number"]::-webkit-outer-spin-button,
+.application.bm-dialog .dialog-content input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.application.bm-dialog .dialog-content :where(input, select, textarea):focus-visible {
+  outline: 1px solid var(--bm-ds-purple-soft);
+  outline-offset: 0;
+}
+
+.application.bm-dialog .dialog-content :where(input, select):disabled {
+  opacity: 0.45;
+}
+
+/* Title inside the content, with its icon (mockup "Réglages des dégâts"). */
+.application.bm-dialog .bm-dialog-title,
+.application.bm-dialog :is(.bm-damage-config-title, .bm-growth-prompt) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-family: var(--bm-ds-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--bm-ds-title);
+}
+
+.application.bm-dialog .bm-dialog-subtitle {
+  margin: -10px 0 14px 23px;
+  font-size: 12px;
+  color: var(--bm-ds-muted);
+}
+
+/* Older dialog heads (icon ring, eyebrow, title): shown as a simple line with an icon. */
+.application.bm-dialog :is(.bm-damage-config-head, .bm-growth-head, .bm-transfer-hero) {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.application.bm-dialog :is(.bm-damage-config-icon-ring, .bm-growth-icon-ring, .bm-transfer-alert-ring) {
+  display: grid;
+  place-items: center;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 15px;
+  color: #fff;
+}
+
+.application.bm-dialog :is(.bm-damage-config-eyebrow, .bm-growth-eyebrow, .bm-transfer-kicker) {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bm-ds-muted);
+}
+
+.application.bm-dialog :is(.bm-damage-config-head, .bm-growth-head) :is(.bm-damage-config-title, .bm-growth-prompt) {
+  margin: 0;
+}
+
+/* ---------- Buttons ---------- */
+
+.application.bm-dialog .form-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+}
+
+.application.bm-dialog .form-footer button {
+  flex: 1 1 0;
+  height: 34px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+  color: var(--bm-ds-text);
+  font-family: var(--bm-ds-font);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.application.bm-dialog .form-footer button:hover,
+.application.bm-dialog .form-footer button:focus-visible {
+  border-color: var(--bm-ds-label);
+  filter: brightness(1.12);
+}
+
+/* The main action is a white button with black text (mockup "LANCER"). */
+.application.bm-dialog .form-footer button[autofocus],
+.application.bm-dialog .form-footer button.default,
+.application.bm-dialog .form-footer button:only-child {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+/* ---------- Damage settings (promptDamageConfiguration) ---------- */
+
+.application.bm-dialog .bm-damage-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-right: 14px;
+}
+
+.application.bm-dialog .bm-damage-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 0 0 9px;
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+}
+
+.application.bm-dialog .bm-damage-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 300;
+  text-transform: uppercase;
+  color: var(--bm-ds-label);
+}
+
+.application.bm-dialog .bm-damage-row.is-primary .bm-damage-row-label {
+  font-weight: 700;
+  color: #fff;
+}
+
+.application.bm-dialog .bm-damage-config-stepper-btn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #bfc3c8;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.application.bm-dialog .bm-damage-config-stepper-btn:hover:not(:disabled),
+.application.bm-dialog .bm-damage-config-stepper-btn:focus-visible {
+  color: #fff;
+}
+
+.application.bm-dialog .bm-damage-config-stepper-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* The value sits in a circle that overlaps the row, between "+" and "-". */
+.application.bm-dialog .dialog-content .bm-damage-circle {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  margin: -11px 0;
+  padding: 0;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: 50%;
+  background: var(--bm-ds-box);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.application.bm-dialog .dialog-content .bm-damage-circle.is-long {
+  font-size: 13px;
+}
+
+.application.bm-dialog .dialog-content .bm-damage-circle.is-pill {
+  width: auto;
+  min-width: 70px;
+  max-width: 120px;
+  padding: 0 10px;
+  border-radius: 27px;
+  font-size: 13px;
+  field-sizing: content;
+}
+
+.application.bm-dialog .dialog-content .bm-damage-circle.bm-damage-config-value-active {
+  border-color: var(--bm-ds-red-soft);
+}
+
+/* ---------- Simple rows: travel XP, observer copy of the damage settings ---------- */
+
+.application.bm-dialog :is(.bm-damage-config-inline, .bm-damage-config-row) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 0 0 0 9px;
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+}
+
+.application.bm-dialog :is(.bm-damage-config-inline, .bm-damage-config-row) :is(input, select) {
+  width: 80px;
+  background: var(--bm-ds-box);
+}
+
+.application.bm-dialog .bm-damage-config-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- Damage split between targets ---------- */
+
+.application.bm-dialog .bm-damage-split-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.application.bm-dialog .bm-damage-split-summary-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-panel);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.application.bm-dialog .bm-damage-split-total {
+  border-color: var(--bm-ds-red-soft);
+}
+
+.application.bm-dialog .bm-damage-split-summary-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--bm-ds-muted);
+}
+
+.application.bm-dialog .bm-damage-split-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.application.bm-dialog .bm-damage-split-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 2px 9px;
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+}
+
+.application.bm-dialog .bm-damage-split-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.application.bm-dialog .bm-damage-split-target-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.application.bm-dialog .bm-damage-split-row input {
+  width: 64px;
+  background: var(--bm-ds-box);
+}
+
+/* ---------- Item transfer and insufficient funds ---------- */
+
+.application.bm-dialog :is(.bm-transfer-grid, .bm-drop-transfer-summary) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.application.bm-dialog :is(.bm-transfer-card, .bm-transfer-cost-card) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-panel);
+}
+
+.application.bm-dialog .bm-transfer-card-icon {
+  font-size: 15px;
+  color: var(--bm-ds-label);
+}
+
+.application.bm-dialog :is(.bm-transfer-card-label, .bm-transfer-cost-label, .bm-transfer-section-title) {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--bm-ds-muted);
+}
+
+.application.bm-dialog :is(.bm-transfer-card-value, .bm-transfer-cost-value) {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.application.bm-dialog .bm-transfer-cost-card {
+  border-color: var(--bm-ds-red-soft);
+}
+
+.application.bm-dialog :is(.bm-transfer-warning, .bm-drop-insufficient-warning) {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--bm-ds-red-soft);
+  border-radius: 0 var(--bm-ds-radius) var(--bm-ds-radius) 0;
+  background: color-mix(in srgb, var(--bm-ds-red) 14%, transparent);
+  font-size: 12px;
+  color: #f2d7d4;
+}
+
+.application.bm-dialog .bm-transfer-specifics-panel {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+  font-size: 12px;
+}
+
+/* ---------- Power use ---------- */
+
+.application.bm-dialog .bm-power-use-popup p {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--bm-ds-row-line);
+}
+
+.application.bm-dialog .bm-power-use-popup p strong {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--bm-ds-label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .application.bm-dialog * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

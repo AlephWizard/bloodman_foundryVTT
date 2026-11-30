@@ -76,7 +76,7 @@ export function buildDamageConfigPopupHooks({
     const formVariantClass = state?.isSimpleAttackVariant ? " bm-damage-config--simple-attack" : "";
     const bonusInputClass = state?.bonusBrut > 0 ? ` class="${highlightedNumberClass}"` : "";
     const penetrationInputClass = state?.penetration > 0 ? ` class="${highlightedNumberClass}"` : "";
-    return `<form class="bm-damage-config${formVariantClass}">
+    return `<div class="bm-damage-config${formVariantClass}">
     <div class="bm-damage-config-shell">
       <div class="bm-damage-config-head">
         <div class="bm-damage-config-icon-wrap" aria-hidden="true">
@@ -102,13 +102,13 @@ export function buildDamageConfigPopupHooks({
         </div>
       </div>
     </div>
-  </form>`;
+  </div>`;
   }
 
   function updateDamageConfigObserverDialog(dialog, state) {
     const root = dialog?.element;
     if (!root?.length) return false;
-    root.find("form.bm-damage-config").toggleClass("bm-damage-config--simple-attack", state?.isSimpleAttackVariant === true);
+    root.find(".bm-damage-config").toggleClass("bm-damage-config--simple-attack", state?.isSimpleAttackVariant === true);
     root.closest(".window-app").toggleClass("bloodman-damage-dialog-simple-attack", state?.isSimpleAttackVariant === true);
     root.find("[data-bm-popup-field='hint']").text(`${state.actorDisplay} - ${state.sourceDisplay}`);
     root.find("[data-bm-popup-field='damage']").val(`${state.damageLabel} (${state.formula})`);
