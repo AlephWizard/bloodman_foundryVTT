@@ -272,8 +272,8 @@
 /* The column split lines up with the characteristics of the top area. */
 .bm-sheet .bm-equipment-layout {
   display: grid;
-  grid-template-columns: calc(var(--bm-sheet-left) - 16px) minmax(0, 1fr);
-  column-gap: 16px;
+  grid-template-columns: calc(var(--bm-sheet-left) + 2px) minmax(0, 1fr);
+  column-gap: 15px;
   align-items: stretch;
 }
 
@@ -289,7 +289,7 @@
 }
 
 .bm-sheet .bm-equipment-bag {
-  padding-left: 16px;
+  padding-left: 15px;
   border-left: 1px solid var(--bm-sheet-border);
 }
 
@@ -310,6 +310,7 @@
   align-items: center;
   gap: 6px;
   margin-left: auto;
+  margin-right: -6px;
 }
 
 .bm-sheet .bm-tab-equipment .equip-autogrow-field {
@@ -324,9 +325,9 @@
   flex: 0 0 auto;
   align-items: center;
   width: auto;
-  height: 17px;
+  height: 18px;
   margin: 0;
-  padding: 0 7px;
+  padding: 0 6px;
   border: 0;
   border-radius: 2px;
   background: var(--bm-sheet-red);
@@ -472,18 +473,32 @@
 /* Rows in the narrow left column: chips go under the name when they do not fit. */
 
 .bm-sheet .bm-equipment-active :is(.bm-item-main, .bm-child-row) {
-  flex-wrap: wrap;
-  row-gap: 2px;
-  padding-block: 2px;
+  padding-block: 3px;
 }
 
 .bm-sheet .bm-equipment-active .bm-item-row .bm-item-text {
-  flex: 1 1 120px;
+  flex: 1 1 auto;
+  min-width: 90px;
+}
+
+.bm-sheet .bm-equipment-active .bm-item-row :is(.bm-item-title, .bm-item-description) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bm-sheet .bm-equipment-active .bm-item-row .bm-item-description {
+  display: -webkit-box;
+  max-height: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .bm-sheet .bm-equipment-active .bm-item-row .bm-item-actions {
+  flex: 0 1 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
+  row-gap: 4px;
+  max-width: 64%;
 }
 
 .bm-sheet .bm-transport-list .transport-npc-open {
@@ -495,25 +510,37 @@
 .bm-sheet .carry-slots-indicator {
   display: inline-flex;
   flex: 0 0 auto;
+  align-self: stretch;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  margin-left: auto;
-  padding: 1px 12px;
-  border: 1px solid var(--bm-sheet-border);
-  border-radius: 5px;
-  background: var(--bm-sheet-bg-low);
-  font-size: 13px;
+  min-width: 64px;
+  margin: -1px -11px -1px auto;
+  padding: 0 10px;
+  border: 1px solid #7b828a;
+  border-radius: var(--bm-sheet-radius);
+  background: #242931;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1;
+  color: #e2e5e8;
+}
+
+.bm-sheet .carry-slots-indicator > span:nth-child(2) {
+  color: #83878c;
 }
 
 .bm-sheet .carried-items-limit-input {
-  width: 32px;
-  height: 20px;
+  width: 2.4ch;
+  min-width: 1ch;
+  height: auto;
   padding: 0;
   border: 0;
   background: transparent;
-  text-align: center;
-  font-weight: 600;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  field-sizing: content;
 }
 
 .bm-sheet[data-bm-sheet-layout="narrow"] .bm-equipment-layout {

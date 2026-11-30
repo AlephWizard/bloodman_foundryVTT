@@ -57,21 +57,27 @@
         <input type="text" name="system.profile.age" value="{{profile.age}}" />
       </label>
     </div>
-    <textarea
-      class="bm-identity-notes"
-      name="system.profile.notes"
-      placeholder="{{localize 'BLOODMAN.Sheet.NotesPlaceholder'}}"
-      aria-label="{{localize 'BLOODMAN.Notes.Title'}}"
-    >{{profile.notes}}</textarea>
+    <label class="bm-identity-box">
+      <span class="bm-identity-label">{{localize "BLOODMAN.Notes.Title"}}</span>
+      <textarea
+        class="bm-identity-notes"
+        name="system.profile.notes"
+        placeholder="{{localize 'BLOODMAN.Sheet.FreeNotesPlaceholder'}}"
+        aria-label="{{localize 'BLOODMAN.Notes.Title'}}"
+      >{{profile.notes}}</textarea>
+    </label>
   </div>
-  <textarea
-    class="bm-autogrow-field bm-autogrow-history bm-identity-history"
-    name="system.profile.historique"
-    rows="10"
-    data-autogrow="true"
-    data-autogrow-min-rows="10"
-    data-autogrow-max-rows="40"
-    placeholder="{{localize 'BLOODMAN.Identity.Fields.History'}}"
-    aria-label="{{localize 'BLOODMAN.Identity.Fields.History'}}"
-  >{{profile.historique}}</textarea>
+  <label class="bm-identity-box bm-identity-history-box">
+    <span class="bm-identity-label">{{localize "BLOODMAN.Identity.Fields.History"}}</span>
+    <textarea
+      class="bm-autogrow-field bm-autogrow-history bm-identity-history"
+      name="system.profile.historique"
+      rows="9"
+      data-autogrow="true"
+      data-autogrow-min-rows="9"
+      data-autogrow-max-rows="40"
+      placeholder="{{localize 'BLOODMAN.Sheet.FreeNotesPlaceholder'}}"
+      aria-label="{{localize 'BLOODMAN.Identity.Fields.History'}}"
+    >{{profile.historique}}</textarea>
+  </label>
 </section>

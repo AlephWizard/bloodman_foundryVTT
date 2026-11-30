@@ -327,17 +327,26 @@
 .bm-sheet .bm-voyage {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin-left: auto;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1;
+}
+
+.bm-sheet .bm-voyage .bm-voyage-icon {
+  margin-right: 1px;
+  font-size: 12px;
+  color: var(--bm-sheet-label);
 }
 
 .bm-sheet .bm-voyage .voyage-input {
-  width: 30px;
+  width: 26px;
+  height: 20px;
   padding: 0;
   border-color: transparent;
   background: transparent;
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -352,6 +361,7 @@
 }
 
 .bm-sheet .bm-voyage .voyage-label {
+  margin-left: 3px;
   font-size: 12px;
   text-transform: uppercase;
 }
@@ -683,7 +693,65 @@
 }
 
 .bm-sheet .bm-gauge .resource-bubble-layer {
-  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  height: calc(var(--pv-ratio, 1) * 100%);
+  overflow: hidden;
+  pointer-events: none;
+  transition: height 260ms ease;
+}
+
+.bm-sheet .bm-gauge.pp .resource-bubble-layer {
+  height: calc(var(--pp-ratio, 1) * 100%);
+}
+
+.bm-sheet .bm-gauge .resource-bubble {
+  position: absolute;
+  left: var(--bubble-x, 50%);
+  bottom: -8px;
+  width: var(--bubble-size, 2.6px);
+  height: var(--bubble-size, 2.6px);
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.6) 0 30%,
+    rgba(255, 255, 255, 0.22) 48%,
+    rgba(255, 255, 255, 0) 82%
+  );
+  opacity: 0;
+  filter: blur(var(--bubble-blur, 0px));
+  animation: bm-bubble-rise var(--bubble-duration, 4.8s) linear infinite;
+  animation-delay: var(--bubble-delay, 0s);
+  will-change: transform, opacity;
+}
+
+@keyframes bm-bubble-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(var(--bubble-scale-start, 0.82));
+    opacity: 0;
+  }
+  9% {
+    opacity: calc(var(--bubble-opacity, 0.3) * 0.55);
+  }
+  24% {
+    transform: translate3d(var(--bubble-drift-a, 1px), calc(var(--bubble-rise, -186px) * 0.24), 0) scale(var(--bubble-scale-mid, 1));
+    opacity: var(--bubble-opacity, 0.3);
+  }
+  46% {
+    transform: translate3d(var(--bubble-drift-b, -1px), calc(var(--bubble-rise, -186px) * 0.48), 0) scale(var(--bubble-scale-mid, 1));
+    opacity: calc(var(--bubble-opacity, 0.3) * 0.92);
+  }
+  72% {
+    transform: translate3d(var(--bubble-drift-c, 1px), calc(var(--bubble-rise, -186px) * 0.76), 0) scale(var(--bubble-scale-end, 0.88));
+    opacity: calc(var(--bubble-opacity, 0.3) * 0.68);
+  }
+  100% {
+    transform: translate3d(var(--bubble-drift-d, 0), var(--bubble-rise, -186px), 0) scale(var(--bubble-scale-end, 0.74));
+    opacity: 0;
+  }
 }
 
 .bm-sheet .bm-gauge.is-rising .bm-gauge-track {
@@ -889,8 +957,48 @@
   background: var(--bm-sheet-border);
 }
 
+.bm-sheet .char-row.xp-count-1 {
+  --bm-xp-progress: 33.333%;
+}
+
+.bm-sheet .char-row.xp-count-2 {
+  --bm-xp-progress: 66.667%;
+}
+
+.bm-sheet .char-row.xp-count-3 {
+  --bm-xp-progress: 100%;
+}
+
+/* 72px long, so its thirds land on the centres of the three boxes. */
+.bm-sheet .char-xp::after {
+  content: "";
+  position: absolute;
+  top: -18px;
+  left: calc(50% - 0.5px);
+  width: 2px;
+  height: 72px;
+  background: linear-gradient(var(--bm-sheet-red-soft), var(--bm-sheet-red-soft)) top center / 100% var(--bm-xp-progress, 0%) no-repeat;
+  pointer-events: none;
+  transition: background-size 180ms ease;
+}
+
+.bm-sheet .char-row.xp-progress-animate .char-xp::after {
+  animation: bm-xp-line-grow 700ms cubic-bezier(0.2, 0.78, 0.28, 1) both;
+  transition: none;
+}
+
+@keyframes bm-xp-line-grow {
+  from {
+    background-size: 100% var(--bm-xp-progress-start, 0%);
+  }
+  to {
+    background-size: 100% var(--bm-xp-progress, 0%);
+  }
+}
+
 .bm-sheet .xp-check {
   position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
 }
@@ -947,8 +1055,6 @@
 }
 
 .bm-sheet .bm-char-total-value {
-  border-color: transparent;
-  background: transparent;
   cursor: default;
 }
 
@@ -1110,34 +1216,41 @@
   font-weight: 600;
 }
 
-.bm-sheet :is(.bm-identity-notes, .bm-identity-history) {
-  display: block;
-  width: 100%;
+.bm-sheet .bm-identity-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 235px;
+  margin: 0;
   padding: 6px 9px;
-  border: 0;
   border-radius: var(--bm-sheet-radius);
   background: var(--bm-sheet-field);
-  line-height: 1.4;
+  cursor: text;
 }
 
-.bm-sheet .bm-identity-notes {
-  height: 100%;
-  min-height: 235px;
+.bm-sheet .bm-identity-box:focus-within {
+  outline: 1px solid var(--bm-sheet-purple-soft);
+}
+
+.bm-sheet .bm-identity-box textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  line-height: 1.4;
   resize: none;
 }
 
-.bm-sheet .bm-identity-history {
+.bm-sheet .bm-identity-history-box {
   min-height: 250px;
   margin-top: 10px;
-  resize: vertical;
 }
 
-.bm-sheet :is(.bm-identity-notes, .bm-identity-history)::placeholder {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  color: var(--bm-sheet-label);
-  opacity: 1;
+.bm-sheet .bm-identity-history {
+  min-height: 220px;
 }
 
 /* ---------- Narrow windows ---------- */
@@ -1167,5 +1280,15 @@
   .bm-sheet .bm-gauge.is-rising .bm-gauge-track,
   .bm-sheet .bm-gauge.is-falling .bm-gauge-track {
     animation: none;
+  }
+
+  .bm-sheet .bm-gauge .resource-bubble {
+    animation: none;
+    opacity: 0;
+  }
+
+  .bm-sheet .char-row .char-xp::after {
+    animation: none;
+    transition: none;
   }
 }

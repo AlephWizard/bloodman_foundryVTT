@@ -6882,25 +6882,25 @@ class BloodmanActorSheet extends BaseActorSheet {
   buildResourceBubbleConfig(kind = "pv") {
     if (kind === "pp") {
       return {
-        count: 30,
-        minSize: 2.2,
-        maxSize: 6.4,
+        count: 14,
+        minSize: 1.6,
+        maxSize: 4.2,
         minDuration: 2.9,
         maxDuration: 8.9,
-        minOpacity: 0.26,
-        maxOpacity: 0.68,
-        maxDrift: 13.8
+        minOpacity: 0.3,
+        maxOpacity: 0.72,
+        maxDrift: 2.6
       };
     }
     return {
-      count: 32,
-      minSize: 2.3,
-      maxSize: 6.8,
+      count: 14,
+      minSize: 1.6,
+      maxSize: 4.4,
       minDuration: 2.7,
       maxDuration: 8.4,
-      minOpacity: 0.29,
-      maxOpacity: 0.75,
-      maxDrift: 14.4
+      minOpacity: 0.32,
+      maxOpacity: 0.78,
+      maxDrift: 2.8
     };
   }
 
@@ -6962,12 +6962,14 @@ class BloodmanActorSheet extends BaseActorSheet {
   ensureResourceBubbleLayer(circle, kind, ratio = 0) {
     const circleElement = circle?.get?.(0) ?? circle?.[0] ?? null;
     if (!(circleElement instanceof HTMLElement)) return;
+    // The bubbles rise inside the gauge bar itself when the sheet has one.
+    const layerHost = circleElement.querySelector(".bm-gauge-track") || circleElement;
     let layer = circleElement.querySelector(".resource-bubble-layer");
     if (!(layer instanceof HTMLElement)) {
       layer = document.createElement("div");
       layer.className = "resource-bubble-layer";
       layer.setAttribute("aria-hidden", "true");
-      circleElement.prepend(layer);
+      layerHost.prepend(layer);
     }
 
     const config = this.buildResourceBubbleConfig(kind);
@@ -6987,7 +6989,7 @@ class BloodmanActorSheet extends BaseActorSheet {
     runtimeMap.set(circleElement, runtime);
 
     const safeRatio = Math.max(0, Math.min(1, toFiniteNumber(ratio, 0)));
-    const circleHeight = Math.max(96, Math.round(toFiniteNumber(circleElement.clientHeight, 160)));
+    const circleHeight = Math.max(96, Math.round(toFiniteNumber(layerHost.clientHeight, 160)));
     const liquidHeight = Math.max(34, Math.round(circleHeight * Math.max(0.2, safeRatio)));
     const layerRise = -(liquidHeight + 26);
     layer.style.removeProperty("height");

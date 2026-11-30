@@ -33,6 +33,7 @@
     {{/if}}
     {{#if isPlayerSheet}}
       <div class="voyage-tools bm-voyage">
+        <i class="fa-solid fa-compass bm-voyage-icon" aria-hidden="true"></i>
         <input class="voyage-input" type="number" min="0" step="1" data-dtype="Number" name="system.resources.voyage.current" value="{{resources.voyage.current}}" aria-label="{{localize 'BLOODMAN.Resources.VoyageXP'}}" />
         <span class="voyage-sep">/</span>
         <input class="voyage-input" type="number" min="0" step="1" data-dtype="Number" name="system.resources.voyage.total" value="{{resources.voyage.total}}" aria-label="{{localize 'BLOODMAN.Resources.VoyageXP'}}" />
@@ -172,7 +173,7 @@
             data-autogrow="true"
             data-autogrow-min-rows="2"
             data-autogrow-max-rows="5"
-            placeholder="{{localize 'BLOODMAN.Npc.QuickNotesPlaceholder'}}"
+            placeholder="{{localize 'BLOODMAN.Sheet.FreeNotesPlaceholder'}}"
           >{{profile.quickNotes}}</textarea>
         </div>
       {{/if}}
