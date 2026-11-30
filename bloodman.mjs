@@ -6439,6 +6439,9 @@ class BloodmanActorSheet extends BaseActorSheet {
       ev.preventDefault();
       this.toggleSheetFold();
     });
+    html.find(".bm-tabs .item").off("click.bmFold").on("click.bmFold", () => {
+      if (this.isSheetFolded()) this.toggleSheetFold();
+    });
     const basicPlayer = isBasicPlayerRole(game.user?.role);
     const activatePrimaryTab = tabId => {
       const tab = String(tabId || this._bloodmanActivePrimaryTab || "equipement").trim() || "equipement";
@@ -8632,6 +8635,7 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     if (!(sheetRoot instanceof HTMLElement)) return;
     const folded = this.isSheetFolded();
     sheetRoot.classList.toggle("is-folded", folded);
+    this.element?.classList?.toggle?.("bm-sheet-folded", folded);
     if (this._minimized || this.minimized) return;
     if (folded) {
       // Remember the unfolded height once, before shrinking the window to the top area.
@@ -8642,7 +8646,7 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
       this._bmSheetFoldApplied = true;
       const headerHeight = Math.ceil(this.window?.header?.offsetHeight || 50);
       const topHeight = Math.ceil(sheetRoot.querySelector(".bm-top")?.offsetHeight || 0);
-      if (topHeight > 0) this.setPosition({ height: headerHeight + topHeight + 18 });
+      if (topHeight > 0) this.setPosition({ height: headerHeight + topHeight + 2 });
       return;
     }
     if (this._bmSheetFoldApplied) {
@@ -8717,7 +8721,8 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
       ? this.getMinimumUsableSheetSize()
       : { width: 320, height: 420 };
     const minWidth = Number(usableSize.width) || 320;
-    const minHeight = Number(usableSize.height) || 420;
+    const isFolded = typeof this.isSheetFolded === "function" && this.isSheetFolded();
+    const minHeight = isFolded ? 160 : (Number(usableSize.height) || 420);
     const maxWidth = Math.max(minWidth, viewportWidth - 24);
     const maxHeight = Math.max(minHeight, viewportHeight - 32);
     const nextPosition = { ...options };

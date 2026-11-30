@@ -144,8 +144,10 @@
   background: transparent;
 }
 
-/* In Foundry the sheet root is the window content itself (root template part). */
-.bm-sheet {
+/* In Foundry the sheet root is the window content itself (root template part). The second
+   selector beats the old ".bloodman.sheet.actor .window-content" rule of the base styles. */
+.bm-sheet,
+.application.bloodman.bm-actor-window > .window-content.bm-sheet {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -1141,9 +1143,35 @@
   display: none;
 }
 
-/* Room under the line so the button stays whole when the window is folded. */
+/* Folded: no tab is active, no separator line, and the button sits across the bottom edge of
+   the window (the window lets it overflow). */
+.bm-sheet.is-folded .bm-tabs .item.active {
+  background: transparent;
+  color: var(--bm-sheet-text);
+}
+
 .bm-sheet.is-folded .bm-top {
-  margin-bottom: 14px;
+  border-bottom-color: transparent;
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+
+.application.bm-actor-window.bm-sheet-folded,
+.application.bm-actor-window.bm-sheet-folded > .window-content {
+  overflow: visible;
+}
+
+.application.bm-actor-window.bm-sheet-folded > .window-content {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+
+.bm-sheet.is-folded .bm-sheet-fold {
+  bottom: -14px;
+  width: 28px;
+  height: 28px;
+  border-color: #000;
+  font-size: 13px;
 }
 
 /* ---------- Lower area ---------- */
