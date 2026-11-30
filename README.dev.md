@@ -25,9 +25,9 @@
 - `src/ui/actor-sheet-permissions.mjs`: application DOM des permissions interactives GM/Joueur sur les fiches acteurs.
 - `src/ui/dialog-rendering.mjs`: facade Dialog/DialogV2 compatible Foundry v14 pour les dialogues Bloodman.
 - `src/ui/file-picker.mjs`: resolution et rendu defensif du FilePicker Foundry.
-- `src/ui/item-sheet-controls.mjs`: controles UI de la fiche Item pour FilePicker audio, preview prix et champs dependants des interrupteurs.
+- `src/ui/item-sheet-controls.mjs`: controles UI de la fiche Item pour FilePicker audio et preview prix.
 - `src/ui/item-sheet-equip-with.mjs`: drag/drop et gestion des templates `Equiper avec` de la fiche Item.
-- `src/ui/item-sheet-layout.mjs`: layout responsive, observateurs et autogrow textarea de la fiche Item.
+- `src/ui/item-sheet-layout.mjs`: autogrow des textarea de la fiche Item.
 - `src/ui/token-hud.mjs`: orchestration TokenHUD Foundry v14 (fondations DOM, resolution multi-token, cache SVG, compteurs d'effets, selecteur de tours, bindings et patches render/observer).
 - `src/ui/token-effect-background.mjs`: patch visuel des fonds d'icones d'effets token.
 - `src/rules/`: calculs metier purs (ressources/caracteristiques) reutilisables et testables.
