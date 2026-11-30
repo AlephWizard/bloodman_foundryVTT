@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.16.2 (30 novembre 2026)
 
 - Fiche PNJ : fond teinté lie-de-vin pour la distinguer d'un coup d'œil d'une fiche de personnage joueur.
 - Fiche PNJ : le bloc des notes rapides s'aligne sur les ronds des caractéristiques (de MEL à ALL), garde un espace avant les onglets, et son libellé (à l'intérieur) disparaît dès qu'il contient du texte.
