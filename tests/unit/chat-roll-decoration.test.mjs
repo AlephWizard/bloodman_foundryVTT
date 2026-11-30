@@ -94,6 +94,27 @@ async function run() {
     assert.equal(root.dataset.bmChatRollType, "damage");
     assert.equal(root.dataset.bmChatRollReroll, "true");
 
+    // A roll whose flavor is another module's illustrated card stays untouched.
+    const foreignContent = { innerHTML: "<p>7</p>", querySelector: () => null };
+    const foreignFlavor = { children: [{}], querySelector: () => null };
+    const foreignRoot = {
+      classList: createClassList(),
+      dataset: {},
+      querySelector: selector => {
+        if (selector === ".message-content") return foreignContent;
+        if (selector === ".message-header .flavor-text") return foreignFlavor;
+        return null;
+      }
+    };
+    hooks.decorateBloodmanChatRollMessage({
+      user: "u1",
+      speaker: { actor: "a1", token: "t1", scene: "s1", alias: "Alias" },
+      rolls: [{ total: 7 }],
+      flags: { "bm-oracle-destin": { voyanceChatCard: true } }
+    }, foreignRoot);
+    assert.equal(foreignRoot.classList.has("bm-chat-roll"), false);
+    assert.equal(foreignContent.innerHTML, "<p>7</p>");
+
     assert.equal(hooks.normalizeChatCssColor("not-a-color", "#ff0000"), "#ff0000");
     assert.equal(hooks.resolveChatRollTypeLabel("heal"), "Soin");
   } finally {
