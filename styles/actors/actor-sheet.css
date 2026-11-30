@@ -1197,14 +1197,11 @@
   resize: none;
 }
 
+/* Archetype, bonus value and characteristic, with the same gap between the three. */
 .bm-sheet .bm-identity-archetype {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 35px 104px;
-  gap: 7px;
-}
-
-.bm-sheet .bm-identity-archetype > .bm-identity-row {
-  margin-right: 25px;
+  grid-template-columns: minmax(0, 1fr) 40px 104px;
+  gap: 8px;
 }
 
 .bm-sheet .bm-identity-archetype :is(.archetype-bonus-value, .archetype-bonus-key) {
