@@ -555,14 +555,27 @@
   color: #e2e5e8;
 }
 
-.bm-sheet .carry-slots-indicator > span:nth-child(2) {
+.bm-sheet .carry-slots-indicator .carry-slots-sep {
   color: #83878c;
+}
+
+/* Backpack: this is where the bag capacity is set. Count, slash and capacity share one line box. */
+.bm-sheet .carry-slots-indicator .carry-slots-icon {
+  margin-right: 1px;
+  font-size: 11px;
+  color: var(--bm-sheet-label);
+}
+
+.bm-sheet .carry-slots-indicator > :is(span, input) {
+  display: inline-block;
+  line-height: 14px;
 }
 
 .bm-sheet .carried-items-limit-input {
   width: 2.4ch;
   min-width: 1ch;
-  height: auto;
+  height: 14px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;

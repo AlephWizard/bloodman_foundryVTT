@@ -204,7 +204,7 @@
       <section class="equip-block equip-block-objects bm-list-section" data-item-list-drop-target="true">
         <h2 class="bm-panel-title equip-title equip-title-row">
           <span class="bm-panel-title-label"><i class="fa-solid fa-box-open" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Objects"}}</span>
-          <span class="carry-slots-indicator" data-tooltip="{{localize 'BLOODMAN.Equipment.Objects'}}"><span>{{carriedItemsCount}}</span><span>/</span>{{#if canEditCarriedItemsLimit}}<input type="number" name="system.equipment.carriedItemsMax" class="carried-items-limit-input" value="{{carriedItemsLimit}}" min="0" step="1" aria-label="{{localize 'BLOODMAN.Equipment.Objects'}} max" />{{else}}<span>{{carriedItemsLimit}}</span>{{/if}}</span>
+          <span class="carry-slots-indicator" data-tooltip="{{localize 'BLOODMAN.Equipment.BagCapacity'}}"><i class="fa-solid fa-backpack carry-slots-icon" aria-hidden="true"></i><span class="carry-slots-count">{{carriedItemsCount}}</span><span class="carry-slots-sep">/</span>{{#if canEditCarriedItemsLimit}}<input type="number" name="system.equipment.carriedItemsMax" class="carried-items-limit-input" value="{{carriedItemsLimit}}" min="0" step="1" aria-label="{{localize 'BLOODMAN.Equipment.BagCapacity'}}" />{{else}}<span class="carry-slots-max">{{carriedItemsLimit}}</span>{{/if}}</span>
         </h2>
         <textarea
           class="bm-autogrow-field bm-list-note equip-autogrow-field"

@@ -1539,3 +1539,124 @@
     transition: none;
   }
 }
+
+/* ---------- Small animations: states menu, luck clover, growth, travel XP ---------- */
+
+/* States menu button: lights up in red on hover and while the menu is open. */
+.bm-sheet .state-preset-toggle {
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.bm-sheet .state-preset-toggle:hover,
+.bm-sheet .state-preset-toggle:focus-visible,
+.bm-sheet .state-preset-menu[open] > .state-preset-toggle {
+  border-color: var(--bm-sheet-red-soft);
+  background: var(--bm-sheet-red);
+  color: #fff;
+  transform: scale(1.12);
+}
+
+.bm-sheet .state-preset-menu[open] > .state-preset-panel {
+  animation: bm-state-panel-in 140ms ease-out both;
+}
+
+@keyframes bm-state-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* States of the menu: the hovered one is clearly marked. */
+.bm-sheet .state-preset-item {
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+.bm-sheet .state-preset-item:hover,
+.bm-sheet .state-preset-item:focus-visible {
+  border-color: var(--bm-sheet-red-soft);
+  background: var(--bm-sheet-field-strong);
+  transform: translateX(2px);
+  outline: none;
+}
+
+/* Luck clover: rises and breathes while the pointer stays on it. */
+.bm-sheet .bm-luck-roll:hover,
+.bm-sheet .bm-luck-roll:focus-visible {
+  animation: bm-luck-breathe 900ms ease-in-out infinite;
+}
+
+@keyframes bm-luck-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  50% {
+    transform: translateY(-2px) scale(1.25);
+  }
+}
+
+/* Growth: the characteristic value bumps when its base goes up (experience roll). */
+.bm-sheet .bm-char-value.bm-char-bump {
+  animation: bm-char-bump 700ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--bm-anim-offset, 0ms);
+}
+
+@keyframes bm-char-bump {
+  30% {
+    transform: scale(1.35);
+    border-color: #e3bd4f;
+    box-shadow: 0 0 0 3px rgba(227, 189, 79, 0.35), 0 0 16px rgba(227, 189, 79, 0.55);
+  }
+
+  60% {
+    transform: scale(0.94);
+  }
+}
+
+/* Travel XP: golden glow when points are added; the compass makes a turn. */
+.bm-sheet .bm-voyage.bm-voyage-gain .voyage-input:first-of-type {
+  animation: bm-voyage-value 1200ms ease-out var(--bm-anim-offset, 0ms);
+}
+
+.bm-sheet .bm-voyage.bm-voyage-gain .bm-voyage-icon {
+  animation: bm-voyage-icon 1200ms ease-out var(--bm-anim-offset, 0ms);
+}
+
+@keyframes bm-voyage-value {
+  25% {
+    color: #f3c94f;
+    text-shadow: 0 0 8px rgba(243, 201, 79, 0.9), 0 0 18px rgba(243, 201, 79, 0.5);
+    transform: scale(1.3);
+  }
+}
+
+@keyframes bm-voyage-icon {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  30% {
+    color: #f3c94f;
+    filter: drop-shadow(0 0 6px rgba(243, 201, 79, 0.9));
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-sheet .state-preset-toggle,
+  .bm-sheet .state-preset-item {
+    transition: none;
+  }
+
+  .bm-sheet .state-preset-menu[open] > .state-preset-panel,
+  .bm-sheet .bm-luck-roll:hover,
+  .bm-sheet .bm-luck-roll:focus-visible,
+  .bm-sheet .bm-char-value.bm-char-bump,
+  .bm-sheet .bm-voyage.bm-voyage-gain :is(.voyage-input, .bm-voyage-icon) {
+    animation: none;
+  }
+}

@@ -1,5 +1,14 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Fiche d'objet : le coût en points de puissance s'affiche « COÛT » en petit au-dessus de « PP ».
+- Menu des états : le bouton s'allume en rouge au survol et quand le menu est ouvert, le menu apparaît en fondu, l'état survolé est clairement marqué.
+- Trèfle du jet de chance : il monte et respire tant que la souris reste dessus.
+- Jet d'expérience réussi : la valeur de la caractéristique fait un petit saut avec un anneau doré.
+- XP de voyage : lueur dorée et tour de boussole quand des points sont ajoutés.
+- Sac : icône de sac à dos devant le compteur, chiffres alignés, bulle d'aide qui indique que la capacité se modifie.
+
 ## 0.16.2 (30 novembre 2026)
 
 - Fiche PNJ : fond teinté lie-de-vin pour la distinguer d'un coup d'œil d'une fiche de personnage joueur.

@@ -127,7 +127,7 @@
       </div>
       <div class="bm-item-stat">
         <input class="bm-item-circle" type="number" name="system.powerCost" value="{{item.system.powerCost}}" min="0" step="1" data-dtype="Number" data-tooltip="{{localize 'BLOODMAN.ItemSheet.PowerCostTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.PowerCostTooltip'}}" {{#if powerCostInputDisabled}}disabled{{/if}} />
-        <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.PowerCost"}}</span>
+        <span class="bm-item-stat-label bm-item-stat-label--stacked"><small>{{localize "BLOODMAN.ItemSheet.PowerCostSmall"}}</small>{{localize "BLOODMAN.ItemSheet.PowerCost"}}</span>
         {{> bmItemLock name="system.powerCostEnabled" on=item.system.powerCostEnabled}}
       </div>
       <div class="bm-item-stat">

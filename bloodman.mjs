@@ -6446,6 +6446,7 @@ class BloodmanActorSheet {
     this.queueActorSheetNumericFocusRestore(html);
     this.refreshResourceVisuals(html, { fromRender: true });
     this.animateCharacteristicModifierChanges(html);
+    this.animateProgressionChanges(html);
     this.queueResourceGaugeRefresh(html);
     this.refreshAutoGrowTextareas(html);
     this.queueAutoGrowTextareaRefresh(html);
@@ -6993,6 +6994,50 @@ class BloodmanActorSheet {
 
   // A characteristic whose modifier changes (state, item, archetype) pulses once: green when it
   // goes up, red when it goes down. The first display of the sheet stays still.
+  // Short animation that survives the renders following a change: started once (start = true), then
+  // resumed where it left off on each new display until it is over.
+  replayTrackedAnimation(key, element, className, durationMs, start = false) {
+    const store = this._bmTrackedAnimations || (this._bmTrackedAnimations = {});
+    const now = Date.now();
+    if (start) store[key] = { className, startedAt: now };
+    const entry = store[key];
+    if (!entry || !(element instanceof HTMLElement)) return;
+    const elapsed = now - entry.startedAt;
+    if (elapsed >= durationMs) return;
+    element.classList.remove(entry.className);
+    element.style.setProperty("--bm-anim-offset", `${-elapsed}ms`);
+    void element.offsetWidth;
+    element.classList.add(entry.className);
+    setTimeout(() => element.classList.remove(entry.className), durationMs - elapsed + 50);
+  }
+
+  // Progression feedback: a characteristic whose base goes up (experience roll) bumps, and the
+  // travel XP glows in gold when points are added. The first display of the sheet stays still.
+  animateProgressionChanges(htmlLike = null) {
+    const root = getHTMLElementFromHtmlLike(htmlLike) || getSheetHTMLElement(this);
+    if (!root) return;
+    const previous = this._bmProgressionValues || null;
+    const next = {};
+    for (const valueElement of root.querySelectorAll(".bm-char-value[data-key]")) {
+      const key = String(valueElement.dataset.key || "");
+      const baseInput = root.querySelector(`input[name="system.characteristics.${key}.base"]`);
+      if (!baseInput) continue;
+      const base = Number(baseInput.value);
+      next[`base:${key}`] = base;
+      const increased = Boolean(previous) && Number.isFinite(previous[`base:${key}`]) && base > previous[`base:${key}`];
+      this.replayTrackedAnimation(`base:${key}`, valueElement, "bm-char-bump", 700, increased);
+    }
+    const voyageInput = root.querySelector('input[name="system.resources.voyage.current"]');
+    const voyage = voyageInput?.closest?.(".bm-voyage");
+    if (voyageInput && voyage) {
+      const current = Number(voyageInput.value);
+      next.voyage = current;
+      const gained = Boolean(previous) && Number.isFinite(previous.voyage) && current > previous.voyage;
+      this.replayTrackedAnimation("voyage", voyage, "bm-voyage-gain", 1200, gained);
+    }
+    this._bmProgressionValues = next;
+  }
+
   animateCharacteristicModifierChanges(htmlLike = null) {
     const root = getHTMLElementFromHtmlLike(htmlLike) || getSheetHTMLElement(this);
     if (!root) return;
