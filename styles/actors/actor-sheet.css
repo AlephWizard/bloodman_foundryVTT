@@ -884,11 +884,11 @@
 }
 
 .bm-sheet .bm-char-value.bm-char-pulse-up {
-  animation: bm-char-pulse-up 900ms ease-out var(--bm-anim-offset, 0ms);
+  animation: bm-char-pulse-up 600ms ease-out var(--bm-anim-offset, 0ms);
 }
 
 .bm-sheet .bm-char-value.bm-char-pulse-down {
-  animation: bm-char-pulse-down 900ms ease-out var(--bm-anim-offset, 0ms);
+  animation: bm-char-pulse-down 600ms ease-out var(--bm-anim-offset, 0ms);
 }
 
 @keyframes bm-char-pulse-up {

@@ -3,6 +3,8 @@
 ## En préparation (branche developpement)
 
 - Barres de PV et PP sur les jetons retirées ; celles posées par la version 0.16.0 sont enlevées au lancement du monde.
+- Combat : le rond et l'étoile des actions deviennent deux petites roues dentées sur le bord en haut à droite du jeton (verte pour l'action simple, rouge pour l'action complexe) ; un clic les retire comme avant.
+- Pulsation des caractéristiques plus rapide.
 - Animations : l'éclat des jauges et la pulsation des caractéristiques se voient enfin. La fiche se réaffiche souvent plusieurs fois après une modification, et l'animation disparaissait avec le premier affichage.
 
 ## 0.16.0 (30 novembre 2026)

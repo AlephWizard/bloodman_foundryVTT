@@ -4,8 +4,11 @@ export const TOKEN_ACTION_SIMPLE = "simple";
 export const TOKEN_ACTION_COMPLEX = "complex";
 
 const MARKER_CONTAINER_PROPERTY = "__bloodmanActionMarkerContainer";
-const DEFAULT_MARKER_SIZE_MIN = 14;
-const DEFAULT_MARKER_SIZE_MAX = 28;
+const DEFAULT_MARKER_SIZE_MIN = 12;
+const DEFAULT_MARKER_SIZE_MAX = 22;
+// Two small gears on the top-right edge of the token: simple action at 60 degrees above the
+// horizontal, complex action at 30 degrees. Each keeps its place when the other one is spent.
+const MARKER_ANGLES = Object.freeze({ simple: -60, complex: -30 });
 
 function normalizeBoolean(value, fallback = true) {
   if (value === true || value === false) return value;
@@ -192,9 +195,19 @@ function attachMarkerGroupPointerHandler(container, targets, handler) {
     event?.stopPropagation?.();
     event?.preventDefault?.();
     const local = getPointerLocalPosition(event, container);
-    const target = local
-      ? targets.find(entry => local.x >= entry.left && local.x <= entry.right)
-      : targets[0];
+    let target = null;
+    if (local) {
+      let best = Infinity;
+      for (const entry of targets) {
+        const distance = Math.hypot(local.x - entry.x, local.y - entry.y);
+        if (distance <= entry.reach && distance < best) {
+          best = distance;
+          target = entry;
+        }
+      }
+    } else {
+      target = targets[0];
+    }
     if (target?.action) handler(target.action);
   };
   if (typeof container.on === "function") {
@@ -204,7 +217,7 @@ function attachMarkerGroupPointerHandler(container, targets, handler) {
   container.pointertap = wrapped;
 }
 
-function createMarkerSprite({ PIXIClass, iconPath, size, x, action, onClick }) {
+function createMarkerSprite({ PIXIClass, iconPath, size, x, y = 0, action, onClick }) {
   const texture = getSpriteTexture(PIXIClass, iconPath);
   const SpriteClass = PIXIClass?.Sprite;
   const sprite = typeof SpriteClass === "function"
@@ -215,10 +228,11 @@ function createMarkerSprite({ PIXIClass, iconPath, size, x, action, onClick }) {
   sprite.width = size;
   sprite.height = size;
   sprite.x = x;
-  sprite.y = 0;
+  sprite.y = y;
   sprite.name = `bloodman-action-marker-${action}`;
   makeInteractive(sprite);
-  setMarkerHitArea(sprite, PIXIClass, -size / 2, -size / 2, size, size);
+  // No hit area on the sprite itself (its texture size is only known once the SVG is loaded): the
+  // gear's own bounds are used, and the group around both gears picks the nearest one.
   attachPointerHandler(sprite, () => onClick(action));
   return sprite;
 }
@@ -272,8 +286,8 @@ export function canUserControlCombatantActionMarker(combatant, user, {
 export function createTokenActionMarkerController({
   systemId = "bloodman",
   systemSocket = "system.bloodman",
-  simpleIconPath = "systems/bloodman/images/AS.svg",
-  complexIconPath = "systems/bloodman/images/AC.svg",
+  simpleIconPath = "systems/bloodman/images/action-simple-gear.svg",
+  complexIconPath = "systems/bloodman/images/action-complex-gear.svg",
   actionFlag = TOKEN_ACTION_MARKER_FLAG,
   activeTurnFlag = TOKEN_ACTION_MARKER_ACTIVE_FLAG,
   getGame = () => globalThis.game,
@@ -469,28 +483,27 @@ export function createTokenActionMarkerController({
     makeInteractive(container);
 
     const gridSize = getTokenGridSize(token, getCanvas());
-    const size = clamp(gridSize * 0.24, DEFAULT_MARKER_SIZE_MIN, DEFAULT_MARKER_SIZE_MAX);
-    const gap = Math.max(3, size * 0.18);
-    const totalWidth = (entries.length * size) + ((entries.length - 1) * gap);
     const tokenWidth = Number(token?.w || token?.width || gridSize);
     const tokenHeight = Number(token?.h || token?.height || gridSize);
+    const radius = Math.min(tokenWidth, tokenHeight) / 2;
+    const size = clamp(radius * 0.28, DEFAULT_MARKER_SIZE_MIN, DEFAULT_MARKER_SIZE_MAX);
+    // On the edge of the round image, but inside the token square: Foundry ignores clicks outside it.
+    const distance = Math.min((radius - size / 2) / Math.sin(Math.PI / 3), radius * 1.05);
     container.x = tokenWidth / 2;
-    container.y = tokenHeight - (size / 2) - Math.max(2, gridSize * 0.02);
-    setMarkerHitArea(container, PIXIClass, -totalWidth / 2, -size / 2, totalWidth, size);
+    container.y = tokenHeight / 2;
 
     const markerHitTargets = [];
-    entries.forEach((entry, index) => {
-      const x = (-totalWidth / 2) + (size / 2) + (index * (size + gap));
-      markerHitTargets.push({
-        action: entry.action,
-        left: x - (size / 2),
-        right: x + (size / 2)
-      });
+    entries.forEach(entry => {
+      const angle = (MARKER_ANGLES[entry.action] ?? -45) * Math.PI / 180;
+      const x = distance * Math.cos(angle);
+      const y = distance * Math.sin(angle);
+      markerHitTargets.push({ action: entry.action, x, y, reach: size * 0.75 });
       const sprite = createMarkerSprite({
         PIXIClass,
         iconPath: entry.iconPath,
         size,
         x,
+        y,
         action: entry.action,
         onClick: clickedAction => {
           void consumeCombatantActionMarker(combatant, clickedAction).catch(error => {
@@ -500,6 +513,17 @@ export function createTokenActionMarkerController({
       });
       if (sprite) container.addChild(sprite);
     });
+    const xs = markerHitTargets.map(target => target.x);
+    const ys = markerHitTargets.map(target => target.y);
+    const pad = size * 0.75;
+    setMarkerHitArea(
+      container,
+      PIXIClass,
+      Math.min(...xs) - pad,
+      Math.min(...ys) - pad,
+      Math.max(...xs) - Math.min(...xs) + pad * 2,
+      Math.max(...ys) - Math.min(...ys) + pad * 2
+    );
     attachMarkerGroupPointerHandler(container, markerHitTargets, clickedAction => {
       void consumeCombatantActionMarker(combatant, clickedAction).catch(error => {
         logger?.warn?.("[bloodman] action marker click failed", error);

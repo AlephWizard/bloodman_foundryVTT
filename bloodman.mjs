@@ -2702,8 +2702,8 @@ async function applyActorItemTransferFromSocket(payload = {}) {
 const tokenActionMarkerController = createTokenActionMarkerController({
   systemId: SYSTEM_ID,
   systemSocket: SYSTEM_SOCKET,
-  simpleIconPath: `systems/${SYSTEM_ID}/images/AS.svg`,
-  complexIconPath: `systems/${SYSTEM_ID}/images/AC.svg`,
+  simpleIconPath: `systems/${SYSTEM_ID}/images/action-simple-gear.svg`,
+  complexIconPath: `systems/${SYSTEM_ID}/images/action-complex-gear.svg`,
   getGame: () => game,
   getCanvas: () => canvas,
   getPixi: () => globalThis.PIXI,
@@ -3972,7 +3972,7 @@ Hooks.on("deleteScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 
 // Durations of the gauge flash and of the characteristic pulse (they match styles/actors/actor-sheet.css).
 const GAUGE_FLASH_MS = 720;
-const CHARACTERISTIC_PULSE_MS = 900;
+const CHARACTERISTIC_PULSE_MS = 600;
 
 // Behaviour of the character sheet. This class is no longer a Foundry window: its methods are
 // copied onto the ApplicationV2 sheets (BloodmanActorSheetV2) by copyActorSheetBehaviorToV2.
