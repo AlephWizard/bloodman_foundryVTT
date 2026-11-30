@@ -303,7 +303,7 @@
 
 .bm-item-form .bm-item-panels {
   display: grid;
-  grid-template-columns: minmax(0, 360fr) minmax(0, 255fr) minmax(0, 165fr);
+  grid-template-columns: minmax(0, 330fr) minmax(0, 290fr) minmax(0, 165fr);
   gap: 9px;
 }
 
@@ -319,6 +319,12 @@
 
 .bm-item-form .bm-item-panel-resources {
   justify-content: space-between;
+  gap: 4px;
+  padding-inline: 9px;
+}
+
+.bm-item-form .bm-item-panel-resources .bm-item-stat {
+  min-width: 36px;
 }
 
 .bm-item-form .bm-item-panel-characteristics {
