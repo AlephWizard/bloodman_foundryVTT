@@ -5,6 +5,7 @@ import { bmLog } from "../core/logger.mjs";
 import { createBloodmanDialog as createDialog } from "../ui/dialog-rendering.mjs";
 import { SYSTEM_ID, SYSTEM_SOCKET } from "../core/constants.mjs";
 import { toCheckboxBoolean } from "../core/value-normalization.mjs";
+import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "../rules/item-bonus-toggles.mjs";
 import { createActorModifierRules } from "../rules/actor-modifiers.mjs";
 import { CHARACTERISTICS } from "../config/actors.mjs";
 import {
@@ -137,7 +138,7 @@ function getItemBonus(actor, key) {
     if (isActorItemLinkedChild(item, actor)) continue;
     const type = String(item?.type || "").trim().toLowerCase();
     if (!CHARACTERISTIC_BONUS_ITEM_TYPES.has(type)) continue;
-    if (!toCheckboxBoolean(item?.system?.characteristicBonusEnabled, false)) continue;
+    if (!isItemCharacteristicBonusEnabled(item?.system, characteristicKey)) continue;
     const bonus = Number(item.system?.characteristicBonuses?.[characteristicKey]);
     if (Number.isFinite(bonus)) total += bonus;
   }
@@ -150,7 +151,7 @@ function getRawDamageBonus(actor) {
   for (const item of actor.items) {
     if (isActorItemLinkedChild(item, actor)) continue;
     if (!isBonusItem(item)) continue;
-    if (!item.system?.rawBonusEnabled) continue;
+    if (!isItemRawBonusEnabled(item.system, "deg")) continue;
     const bonus = Number(item.system?.rawBonuses?.deg);
     if (Number.isFinite(bonus)) total += bonus;
   }

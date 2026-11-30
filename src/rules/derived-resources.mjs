@@ -1,3 +1,4 @@
+import { resolveItemBonusToggle } from "./item-bonus-toggles.mjs";
 import { toFiniteNumber } from "../core/value-normalization.mjs";
 
 export { toFiniteNumber };
@@ -65,11 +66,14 @@ export function computeItemCharacteristicBonusTotals({
   for (const item of items) {
     const type = String(item?.type || "").trim().toLowerCase();
     if (!bonusTypes.has(type)) continue;
-    if (!isEnabled(item?.system?.characteristicBonusEnabled, item)) continue;
+    // Each characteristic has its own lock; without one it follows the old group switch.
+    const groupEnabled = Boolean(isEnabled(item?.system?.characteristicBonusEnabled, item));
+    const ownToggles = item?.system?.characteristicBonusToggles;
 
     for (const characteristic of characteristics || []) {
       const key = String(characteristic?.key || "").trim();
       if (!key) continue;
+      if (!resolveItemBonusToggle(ownToggles?.[key], groupEnabled)) continue;
       const value = Number(item?.system?.characteristicBonuses?.[key]);
       if (Number.isFinite(value)) totals[key] += value;
     }
@@ -114,12 +118,14 @@ export function computeItemResourceBonusTotals({
   for (const item of items) {
     const type = String(item?.type || "").trim().toLowerCase();
     if (!supportedTypes.has(type)) continue;
-    if (!item?.system?.rawBonusEnabled) continue;
+    // PV and PP each have their own lock; without one they follow the old group switch.
+    const groupEnabled = Boolean(item?.system?.rawBonusEnabled);
+    const ownToggles = item?.system?.rawBonusToggles;
 
     const pvBonus = Number(item?.system?.rawBonuses?.pv);
     const ppBonus = Number(item?.system?.rawBonuses?.pp);
-    if (Number.isFinite(pvBonus)) totals.pv += pvBonus;
-    if (Number.isFinite(ppBonus)) totals.pp += ppBonus;
+    if (resolveItemBonusToggle(ownToggles?.pv, groupEnabled) && Number.isFinite(pvBonus)) totals.pv += pvBonus;
+    if (resolveItemBonusToggle(ownToggles?.pp, groupEnabled) && Number.isFinite(ppBonus)) totals.pp += ppBonus;
   }
   return totals;
 }

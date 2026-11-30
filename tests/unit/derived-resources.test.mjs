@@ -99,6 +99,32 @@ function run() {
   });
   assert.deepEqual(totals, { PHY: 3, ESP: 1, MOU: -1 });
 
+  // Each characteristic has its own lock; a value without one follows the old group switch.
+  const lockedTotals = computeItemCharacteristicBonusTotals({
+    items: [
+      {
+        type: "arme",
+        system: {
+          characteristicBonusEnabled: true,
+          characteristicBonusToggles: { ESP: false },
+          characteristicBonuses: { PHY: 2, ESP: 1 }
+        }
+      },
+      {
+        type: "armure",
+        system: {
+          characteristicBonusEnabled: false,
+          characteristicBonusToggles: { MOU: true },
+          characteristicBonuses: { PHY: 4, MOU: -1 }
+        }
+      }
+    ],
+    characteristics,
+    characteristicBonusItemTypes: types,
+    isBonusEnabled: value => value === true
+  });
+  assert.deepEqual(lockedTotals, { PHY: 2, ESP: 0, MOU: -1 });
+
   assert.deepEqual(
     computeNormalizedMoveGauge({
       max: 6.8,
@@ -145,6 +171,18 @@ function run() {
     resourceBonusItemTypes: new Set(["aptitude", "pouvoir"])
   });
   assert.deepEqual(resourceTotals, { pv: 1, pp: 4 });
+
+  // PV and PP each have their own lock; without one they follow the old group switch.
+  assert.deepEqual(
+    computeItemResourceBonusTotals({
+      items: [
+        { type: "aptitude", system: { rawBonusEnabled: true, rawBonusToggles: { pp: false }, rawBonuses: { pv: 2, pp: 5 } } },
+        { type: "pouvoir", system: { rawBonusEnabled: false, rawBonusToggles: { pp: true }, rawBonuses: { pv: 7, pp: 3 } } }
+      ],
+      resourceBonusItemTypes: new Set(["aptitude", "pouvoir"])
+    }),
+    { pv: 2, pp: 3 }
+  );
 
   assert.deepEqual(
     computeItemResourceBonusUpdateData({
