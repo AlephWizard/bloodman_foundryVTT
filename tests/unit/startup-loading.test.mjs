@@ -56,8 +56,11 @@ function run() {
   const mainSource = readText("bloodman.mjs");
   assert.equal(mainSource.includes('import("./src/migrations/index.mjs")'), true);
 
-  // AppV1 disappears in V16: the V1 sheet classes must not break module loading.
-  assert.equal(mainSource.includes('const BaseActorSheet = LegacyActorSheet || class {};'), true);
+  // AppV1 disappears in V16: the actor sheet behaviour no longer extends a V1 sheet class, and only
+  // the ApplicationV2 sheets are registered.
+  assert.equal(mainSource.includes('class BloodmanActorSheet {'), true);
+  assert.equal(mainSource.includes('extends BaseActorSheet'), false);
+  assert.equal(mainSource.includes('const actorSheetClass = BloodmanActorSheetV2;'), true);
   // The item sheet is on ApplicationV2, with the same fallback if the base class is missing.
   assert.equal(mainSource.includes('const BloodmanItemSheetV2Base = ResolvedBloodmanItemSheetV2Base || class {};'), true);
   assert.equal(mainSource.includes('class BloodmanItemSheet extends BloodmanItemSheetV2Base {'), true);

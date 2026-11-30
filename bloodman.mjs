@@ -280,7 +280,6 @@ import { t, tl } from "./src/core/localization.mjs";
 // The item sheet still needs an ApplicationV2 rewrite to work once AppV1 is gone.
 const LegacyActorSheet = getLegacyApplicationClass("ActorSheet");
 const LegacyItemSheet = getLegacyApplicationClass("ItemSheet");
-const BaseActorSheet = LegacyActorSheet || class {};
 const ActorsCollection = getDocumentCollectionClass("Actors");
 const ItemsCollection = getDocumentCollectionClass("Items");
 
@@ -2990,8 +2989,8 @@ Hooks.once("init", () => {
   );
   registerBloodmanRuntimeSettings();
 
-  const actorSheetClass = ResolvedBloodmanActorSheetV2Base ? BloodmanActorSheetV2 : BloodmanActorSheet;
-  const npcSheetClass = ResolvedBloodmanActorSheetV2Base ? BloodmanNpcSheetV2 : BloodmanNpcSheet;
+  const actorSheetClass = BloodmanActorSheetV2;
+  const npcSheetClass = BloodmanNpcSheetV2;
   registerSystemDocumentSheets({
     actorSheetClass,
     npcSheetClass,
@@ -3971,35 +3970,9 @@ Hooks.on("createScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 Hooks.on("updateScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 Hooks.on("deleteScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 
-class BloodmanActorSheet extends BaseActorSheet {
-  constructor(object, options = {}) {
-    super(object, options);
-    this.captureTokenDocumentReference(options?.token || object?.token || null);
-    this.sanitizeStoredSheetOptions();
-  }
-
-  static get defaultOptions() {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      classes: ["bloodman", "sheet", "actor"],
-      template: PLAYER_ACTOR_SHEET_TEMPLATE_PATH,
-      width: 1195,
-      height: 670,
-      popOut: true,
-      minimizable: true,
-      resizable: true,
-      submitOnChange: false,
-      tabs: [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "equipement" }]
-    });
-  }
-
-  get token() {
-    return this._bloodmanTokenDocument || super.token;
-  }
-
-  _getHeaderButtons() {
-    return super._getHeaderButtons();
-  }
-
+// Behaviour of the character sheet. This class is no longer a Foundry window: its methods are
+// copied onto the ApplicationV2 sheets (BloodmanActorSheetV2) by copyActorSheetBehaviorToV2.
+class BloodmanActorSheet {
   captureTokenDocumentReference(candidate) {
     if (isFoundryDocumentLike(candidate)) this._bloodmanTokenDocument = candidate;
   }
@@ -4013,12 +3986,6 @@ class BloodmanActorSheet extends BaseActorSheet {
       if (ref) this.options[`${key}Uuid`] = ref;
       delete this.options[key];
     }
-  }
-
-  get isEditable() {
-    if (super.isEditable) return true;
-    if (this.actor?.type === "personnage") return true;
-    return false;
   }
 
   clearRerollDisplayState() {
@@ -4058,69 +4025,6 @@ class BloodmanActorSheet extends BaseActorSheet {
     const state = this.getPowerUseState();
     if (active) state.add(key);
     else state.delete(key);
-  }
-
-  _render(force, options = {}) {
-    registerBloodmanHandlebarsHelpers();
-    return super._render(force, sanitizeRenderOptions(options));
-  }
-
-  render(force, options = {}) {
-    registerBloodmanHandlebarsHelpers();
-    if (options?.bloodmanResetRerollState === true) {
-      this.clearRerollDisplayState();
-    }
-    this.captureActorSheetNumericFocus();
-    this.captureTokenDocumentReference(options?.token || null);
-    this.sanitizeStoredSheetOptions();
-    return super.render(force, sanitizeRenderOptions(options));
-  }
-
-  setPosition(options = {}) {
-    const viewportWidth = Math.max(
-      Number(globalThis?.innerWidth) || 0,
-      Number(globalThis?.document?.documentElement?.clientWidth) || 0,
-      0
-    );
-    const viewportHeight = Math.max(
-      Number(globalThis?.innerHeight) || 0,
-      Number(globalThis?.document?.documentElement?.clientHeight) || 0,
-      0
-    );
-    const nextPosition = resolveSheetWindowPosition({
-      requestedPosition: options,
-      currentPosition: this.position,
-      defaultOptions: this.options,
-      viewportWidth,
-      viewportHeight
-    });
-
-    const position = super.setPosition(nextPosition);
-    this.applyResponsiveActorSheetLayoutState();
-    return position;
-  }
-
-  async close(options = {}) {
-    // The characteristics lock is closed again every time the sheet is reopened.
-    this._characteristicsEditEnabled = false;
-    this.clearRerollDisplayState();
-    this.clearPowerUseState();
-    this.clearDeferredSheetUiTasks();
-    this.clearActorSheetNativeEditHandlers();
-    this.disconnectResponsiveActorSheetLayoutObserver();
-    this._responsiveActorSheetLayoutState = null;
-    this._resourceBubbleRuntimeMap = null;
-    clearUiMicrotask(this._pvGaugePulseTimer);
-    clearUiMicrotask(this._ppGaugePulseTimer);
-    this._pvGaugePulseTimer = null;
-    this._ppGaugePulseTimer = null;
-    this._lastAutoResizeKey = "";
-    this._itemDropInFlightKeys = null;
-    this._equiperAvecDropTarget = null;
-    this._actorSheetNumericFocusState = null;
-    clearUiMicrotask(this._numericFocusRestoreTaskId);
-    this._numericFocusRestoreTaskId = null;
-    return super.close(options);
   }
 
   clearDeferredSheetUiTasks() {
@@ -4397,24 +4301,6 @@ class BloodmanActorSheet extends BaseActorSheet {
     const controller = typeof AbortController === "function" ? new AbortController() : null;
     this._actorSheetNativeEditAbortController = controller;
     const listenerOptions = controller ? { capture: true, signal: controller.signal } : true;
-
-    root.addEventListener("click", event => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      const button = target?.closest?.(".char-edit-toggle");
-      if (!button || !root.contains(button)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation?.();
-      if (!canCurrentUserEditCharacteristics()) return;
-      this._characteristicsEditEnabled = !this._characteristicsEditEnabled;
-      bmLog.debug("sheet:characteristics-edit-toggle", {
-        actorId: this.actor?.id || "",
-        role: game.user?.role,
-        enabled: Boolean(this._characteristicsEditEnabled)
-      });
-      this.applyActorSheetInteractivePermissions(htmlLike);
-      queueUiMicrotask(() => this.applyActorSheetInteractivePermissions(htmlLike));
-    }, listenerOptions);
 
     root.addEventListener("change", event => {
       const input = event.target instanceof HTMLInputElement ? event.target : null;
@@ -5928,18 +5814,6 @@ class BloodmanActorSheet extends BaseActorSheet {
     });
   }
 
-  getData(options = {}) {
-    const startedAt = startPerfTimer();
-    const data = super.getData(options);
-    const preparedData = this.prepareBloodmanActorSheetData(data, options);
-    logSheetPerformance("actor-sheet.getData", {
-      actorId: this.actor?.id || "",
-      actorType: this.actor?.type || "",
-      durationMs: Number(endPerfTimer(startedAt).toFixed(2))
-    });
-    return preparedData;
-  }
-
   prepareBloodmanActorSheetData(data, _options = {}) {
     const canToggleCharacteristicsEdit = canCurrentUserEditCharacteristics();
     const canEditTokenImage = isAssistantOrHigherRole(game.user?.role);
@@ -6480,11 +6354,6 @@ class BloodmanActorSheet extends BaseActorSheet {
     if (resizeKey) this._lastAutoResizeKey = resizeKey;
   }
 
-  activateListeners(html) {
-    super.activateListeners(html);
-    this.activateBloodmanActorListeners(html);
-  }
-
   activateBloodmanActorListeners(html) {
     html.find(".bm-sheet-fold").off("click.bmFold").on("click.bmFold", ev => {
       ev.preventDefault();
@@ -6559,16 +6428,6 @@ class BloodmanActorSheet extends BaseActorSheet {
       ev.preventDefault();
       ev.stopPropagation();
       await this._onDropTransportNpc(ev, data);
-    });
-
-    html.on("click", ".char-edit-toggle", ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (!canCurrentUserEditCharacteristics()) return;
-      this._characteristicsEditEnabled = !this._characteristicsEditEnabled;
-      this.applyActorSheetInteractivePermissions(html);
-      queueUiMicrotask(() => this.applyActorSheetInteractivePermissions(html));
-      this.render(false);
     });
 
     html.on("click", ".state-preset-item", async ev => {
@@ -7185,10 +7044,6 @@ class BloodmanActorSheet extends BaseActorSheet {
     return this.callBaseOnDrop(event);
   }
 
-  callBaseOnDrop(event) {
-    return super._onDrop(event);
-  }
-
   getActorCurrencyCurrentValue() {
     return normalizeCurrencyCurrentValue(this.actor?.system?.equipment?.monnaiesActuel, 0).value;
   }
@@ -7435,10 +7290,6 @@ class BloodmanActorSheet extends BaseActorSheet {
     }
   }
 
-  callBaseOnDropItem(event, data) {
-    return super._onDropItem(event, data);
-  }
-
   async withDropItemCreateOptions(createItemOptions, callback) {
     if (typeof callback !== "function") return null;
     const incomingOptions = createItemOptions && typeof createItemOptions === "object"
@@ -7584,10 +7435,6 @@ class BloodmanActorSheet extends BaseActorSheet {
       ? source
       : [source[0]];
     return this.actor?.createEmbeddedDocuments?.("Item", payload, createItemOptions);
-  }
-
-  callBaseOnDropItemCreate(itemData) {
-    return super._onDropItemCreate(itemData);
   }
 
   async _reachedCarriedItemsLimit(data) {
@@ -8457,20 +8304,8 @@ class BloodmanActorSheet extends BaseActorSheet {
   }
 }
 
+// NPC behaviour, copied onto BloodmanNpcSheetV2 the same way.
 class BloodmanNpcSheet extends BloodmanActorSheet {
-  static get defaultOptions() {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      template: NPC_ACTOR_SHEET_TEMPLATE_PATH,
-      width: 1195,
-      height: 815
-    });
-  }
-
-  activateListeners(html) {
-    super.activateListeners(html);
-    this.activateBloodmanNpcListeners(html);
-  }
-
   activateBloodmanNpcListeners(html) {
     html.find(".npc-role-toggle").change(ev => {
       const input = ev.currentTarget;
