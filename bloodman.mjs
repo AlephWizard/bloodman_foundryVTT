@@ -286,6 +286,13 @@ const ItemsCollection = getDocumentCollectionClass("Items");
 
 const SIMPLE_ATTACK_REROLL_ID = "__bloodman-simple-attack__";
 // Default actor sheet window, sized for a 1080p screen with Foundry's interface around it.
+function compareActorItemsBySort(left, right) {
+  const leftSort = Number(left?.sort) || 0;
+  const rightSort = Number(right?.sort) || 0;
+  if (leftSort !== rightSort) return leftSort - rightSort;
+  return String(left?.id || "").localeCompare(String(right?.id || ""));
+}
+
 const ACTOR_SHEET_DEFAULT_WIDTH = 1120;
 const ACTOR_SHEET_DEFAULT_HEIGHT = 960;
 // Order of the always-visible characteristics strip on actor sheets (design mockup).
@@ -6077,7 +6084,8 @@ class BloodmanActorSheet extends BaseActorSheet {
     const canRemoveAmmoLine = canManageAmmoLines && ammoLines.length > 1;
     const transportNpcs = buildTransportNpcDisplayData(this.actor);
 
-    const itemBuckets = buildTypedItemBuckets(visibleActorItems);
+    // Lists follow the order saved by drag and drop (item sort), not the creation order.
+    const itemBuckets = buildTypedItemBuckets([...visibleActorItems].sort(compareActorItemsBySort));
 
     const powerUseState = this.getPowerUseState();
     const childDisplayOptions = {
