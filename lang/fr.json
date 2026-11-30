@@ -375,6 +375,7 @@
       "ArmorTooltip": "Points d'armure",
       "Heal": "SOIN",
       "HealTooltip": "Dé de soin",
+      "HealAlwaysOn": "Toujours actif sur un objet de soin",
       "PowerBonus": "PP",
       "PowerBonusTooltip": "Bonus ou malus de points de puissance",
       "PowerCost": "CPP",

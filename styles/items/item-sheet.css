@@ -433,6 +433,7 @@
 .bm-item-form .bm-item-inline-field {
   display: flex;
   flex-direction: column;
+  align-self: flex-start;
   gap: 6px;
   min-width: 0;
   margin: 0;

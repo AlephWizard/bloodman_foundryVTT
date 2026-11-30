@@ -3,7 +3,7 @@
      Classes used by the sheet scripts are kept: bm-item-top and bm-item-img-el (drag),
      bm-item-audio-field (sound), data-price-error, bm-item-equiper-avec-* (equipped with). --}}
 {{#*inline "bmItemLock"}}
-  <label class="bm-item-lock" data-tooltip="{{localize 'BLOODMAN.ItemSheet.Activate'}}">
+  <label class="bm-item-lock" data-tooltip="{{#if tooltip}}{{tooltip}}{{else}}{{localize 'BLOODMAN.ItemSheet.Activate'}}{{/if}}">
     <input type="checkbox" name="{{name}}" {{#if on}}checked{{/if}} {{#if locked}}disabled{{/if}} aria-label="{{localize 'BLOODMAN.ItemSheet.Activate'}}" />
     <span class="bm-item-lock-knob" aria-hidden="true">
       <i class="fa-solid fa-lock-open bm-item-lock-off"></i>
@@ -107,7 +107,11 @@
       <div class="bm-item-stat">
         <input class="bm-item-circle heal-die-input" type="text" name="system.healDie" value="{{item.system.healDie}}" placeholder="1d4" data-fit-text data-tooltip="{{localize 'BLOODMAN.ItemSheet.HealTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.HealTooltip'}}" {{#if healInputDisabled}}disabled{{/if}} />
         <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.Heal"}}</span>
-        {{> bmItemLock name="system.healEnabled" on=item.system.healEnabled locked=isHealItem}}
+        {{#if isHealItem}}
+          {{> bmItemLock name="system.healEnabled" on=true locked=true tooltip=(localize "BLOODMAN.ItemSheet.HealAlwaysOn")}}
+        {{else}}
+          {{> bmItemLock name="system.healEnabled" on=item.system.healEnabled}}
+        {{/if}}
       </div>
       <div class="bm-item-stat">
         <input class="bm-item-circle" type="number" name="system.rawBonuses.pp" value="{{item.system.rawBonuses.pp}}" step="1" data-dtype="Number" data-tooltip="{{localize 'BLOODMAN.ItemSheet.PowerBonusTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.PowerBonusTooltip'}}" {{#if rawBonusPpDisabled}}disabled{{/if}} />

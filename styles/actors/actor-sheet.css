@@ -936,12 +936,13 @@
   margin-top: 13px;
 }
 
-/* The thin line runs from the base value down through the three XP boxes. */
+/* The thin line runs from the base value down through the three XP boxes and stops just under
+   the third one, above the XP label or the growth button. */
 .bm-sheet .char-xp::before {
   content: "";
   position: absolute;
   top: -13px;
-  bottom: 16px;
+  height: 80px;
   left: 50%;
   width: 1px;
   background: var(--bm-sheet-border);
