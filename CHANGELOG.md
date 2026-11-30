@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.16.3 (30 novembre 2026)
 
 - Fiche d'objet : le coût en points de puissance s'affiche « COÛT » en petit au-dessus de « PP ».
 - Menu des états : le bouton s'allume en rouge au survol et quand le menu est ouvert, le menu apparaît en fondu, l'état survolé est clairement marqué.
