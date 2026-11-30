@@ -1166,6 +1166,21 @@
   border-bottom-right-radius: inherit;
 }
 
+/* The window lets the fold button overflow, so its header keeps the rounded top corners itself. */
+.application.bm-actor-window.bm-sheet-folded > .window-header {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+/* Folded (mockup): the portrait is rounded on all corners and leaves a margin above the bottom. */
+.bm-sheet.is-folded .bm-top {
+  padding-bottom: 22px;
+}
+
+.bm-sheet.is-folded .bm-portrait {
+  border-radius: 10px;
+}
+
 .bm-sheet.is-folded .bm-sheet-fold {
   bottom: -14px;
   width: 28px;
