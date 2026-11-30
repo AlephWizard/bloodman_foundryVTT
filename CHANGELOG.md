@@ -12,7 +12,7 @@
 - Jauge vide : barre grise et immobile, chiffres éteints.
 - XP de voyage : la valeur actuelle est dorée (même taille, même place).
 - Initiative : un seul résumé par combat. Chaque nouveau jet visible s'y ajoute (ou remplace celui du même combattant), le résumé redescend en bas du chat et les messages séparés sont effacés.
-- Fenêtre réduite (double clic sur la barre de titre) : seule la barre reste, plus de contenu qui déborde.
+- Fenêtre réduite (double clic sur la barre de titre) : une barre courte avec le seul nom du personnage et la croix, centrés, sans contenu qui déborde.
 - Fiche repliée : tirer le coin de redimensionnement vers le bas la déplie.
 - Initiative : les jets sont enfin reconnus (Foundry 14) et réunis dans une carte unique, avec portrait, nom et score de chaque combattant, du plus haut au plus bas.
 - Munitions : l'alerte « Plus de munitions sur la ligne active » ne s'affiche plus en permanence, seulement pendant 3 minutes après un tir ou un rechargement refusé faute de munitions, ou quand le stock actif vient de tomber à 0.

@@ -8885,6 +8885,11 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     return super.render(sanitizeRenderOptions(options));
   }
 
+  // Window title: the character's name alone (seen when the window is minimized).
+  get title() {
+    return String(this.actor?.name || "").trim() || super.title;
+  }
+
   // The resize corner is followed while it is dragged: pulling a folded sheet downwards unfolds it.
   watchSheetResizeHandle() {
     const handle = this.element?.querySelector?.(".window-resize-handle");

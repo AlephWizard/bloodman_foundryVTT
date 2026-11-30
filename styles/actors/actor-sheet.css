@@ -57,11 +57,31 @@
   display: none;
 }
 
-.application.bm-actor-window.minimized > .window-header .window-title {
-  display: block;
+/* Minimized window: a short bar with the character's name and the close button, both centred on
+   the height of the bar (the normal header is taller and pushed them down). */
+.application.bm-actor-window.minimized > .window-header {
+  flex: 0 0 var(--header-height, 36px);
+  height: var(--header-height, 36px);
+  align-items: center;
+  padding: 0 10px 0 16px;
 }
 
-.application.bm-actor-window.minimized .bm-window-logo {
+.application.bm-actor-window.minimized > .window-header .window-title {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.application.bm-actor-window.minimized .bm-window-brand,
+.application.bm-actor-window.minimized > .window-header .header-control:not([data-action="close"]) {
   display: none;
 }
 
