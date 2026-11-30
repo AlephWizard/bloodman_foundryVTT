@@ -648,10 +648,6 @@ async function promptDamageConfiguration({
   const lockFormulaSelection = Boolean(lockFormula);
   const restrictedFormula = normalizedFixedFormula || normalizedDefaultFormula;
   const rememberedConfig = getRememberedDamageDialogConfig();
-  const rememberedFormula = normalizeDamageFormula(rememberedConfig?.formula);
-  const hasStoredFormulaDivergence = !lockFormulaSelection
-    && Boolean(rememberedFormula)
-    && rememberedFormula !== normalizedDefaultFormula;
   const selectedFormula = lockFormulaSelection
     ? restrictedFormula
     : normalizedDefaultFormula;
@@ -664,57 +660,15 @@ async function promptDamageConfiguration({
     ? toNonNegativeInt(rememberedConfig.penetration, toNonNegativeInt(defaultPenetration, 0))
     : toNonNegativeInt(defaultPenetration, 0);
   const titleSource = sourceName ? ` (${sourceName})` : "";
-  const settingsLabel = tl("BLOODMAN.Dialogs.DamageConfig.SettingsLabel", "Reglages du jet");
   const titleLabel = tl("BLOODMAN.Dialogs.DamageConfig.Title", "Configuration du jet de degats");
-  const hintLabel = settingsLabel;
-  const formulaHintLabel = tl(
-    "BLOODMAN.Dialogs.DamageConfig.FormulaHint",
-    "Formule libre: 1d8, 4d6kh3, 10d6cs>=4"
-  );
-  const formulaHelpSummaryLabel = tl(
-    "BLOODMAN.Dialogs.DamageConfig.FormulaHelpSummary",
-    "Aide rapide des formules"
-  );
-  const formulaHelpItemStandard = tl(
-    "BLOODMAN.Dialogs.DamageConfig.FormulaHelpItemStandard",
-    "<code>NdF</code> : <code>1d20</code>, <code>2d6</code>, <code>4d10+3</code>"
-  );
-  const formulaHelpItemMath = tl(
-    "BLOODMAN.Dialogs.DamageConfig.FormulaHelpItemMath",
-    "Operations : <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, parenthese <code>()</code>"
-  );
-  const formulaHelpItemKeepDrop = tl(
-    "BLOODMAN.Dialogs.DamageConfig.FormulaHelpItemKeepDrop",
-    "Conserver/retirer : <code>kh</code>, <code>kl</code>, <code>dh</code>, <code>dl</code>"
-  );
-  const formulaHelpItemRerollExplode = tl(
-    "BLOODMAN.Dialogs.DamageConfig.FormulaHelpItemRerollExplode",
-    "Relance/explosion : <code>r</code>, <code>rr</code>, <code>x</code>, <code>xo</code>"
-  );
-  const formulaHelpItemCount = tl(
-    "BLOODMAN.Dialogs.DamageConfig.FormulaHelpItemCount",
-    "Succes/echec : <code>cs</code>, <code>cf</code> (ex: <code>10d6cs>=4</code>)"
-  );
   const rawBonusCardLabel = tl("BLOODMAN.Dialogs.DamageConfig.RawBonusCardLabel", "Degats bruts");
   const penetrationCardLabel = tl("BLOODMAN.Dialogs.DamageConfig.PenetrationCardLabel", "Penetration");
   const stepperDecreaseLabel = tl("BLOODMAN.Dialogs.DamageConfig.StepperDecrease", "Diminuer");
   const stepperIncreaseLabel = tl("BLOODMAN.Dialogs.DamageConfig.StepperIncrease", "Augmenter");
-  const formulaPriorityNotice = tl(
-    "BLOODMAN.Dialogs.DamageConfig.FormulaPriorityNotice",
-    "Formule de la fiche objet appliquee automatiquement."
-  );
-  const formulaDivergenceNotice = tl(
-    "BLOODMAN.Dialogs.DamageConfig.FormulaDivergenceNotice",
-    `Derniere formule memorisee (${(rememberedFormula || "").toUpperCase()}) differente.`
-  );
-  const shouldShowFormulaNotice = !lockFormulaSelection && hasStoredFormulaDivergence;
   const highlightedNumberClass = "bm-damage-config-value-active";
-  const sourceInfoLabel = tl("BLOODMAN.Dialogs.DamageConfig.SourceLabel", "Source");
-  const modifiersInfoLabel = tl("BLOODMAN.Dialogs.DamageConfig.ModifiersLabel", "Modificateurs");
   const formulaSectionCompactLabel = tl("BLOODMAN.Dialogs.DamageConfig.FormulaSectionCompactLabel", "Degats");
   const sourceDisplay = String(sourceName || "").trim() || tl("BLOODMAN.Common.Name", "Source");
 
-  const inputDisabledAttr = lockFormulaSelection ? " disabled" : "";
   const formVariantClass = isSimpleAttackVariant ? " bm-damage-config--simple-attack" : "";
 
 

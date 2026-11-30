@@ -126,21 +126,6 @@ function buildController() {
 async function run() {
   const { controller, queued, cleared, listeners } = buildController();
 
-  assert.deepEqual(controller.getResponsiveSheetSize(), { width: 920, height: 560 });
-  assert.deepEqual(
-    controller.resolvePositionOptions(
-      { position: { width: 1200, height: 700, left: 1500, top: 980 }, options: {} },
-      {}
-    ),
-    { width: 1200, height: 700, left: 388, top: 288 }
-  );
-  assert.deepEqual(controller.resolveResponsiveItemSheetLayoutState(620, 480), {
-    layoutMode: "stacked",
-    heightMode: "short",
-    useNoteScroll: true,
-    noteMaxHeight: 163
-  });
-
   const sheetRoot = new FakeElement({ className: "bm-item-unified", width: 1180, height: 760 });
   const textarea = new FakeTextArea({ scrollHeight: 180 });
   sheetRoot.children.set(".bm-item-note-textarea", textarea);
@@ -148,19 +133,6 @@ async function run() {
     element: [sheetRoot],
     position: { width: 1180, height: 800 }
   };
-
-  assert.equal(controller.getResponsiveSheetScaleTarget(sheet, sheetRoot), sheetRoot);
-  assert.equal(controller.getResponsiveSheetObserverTarget(sheet, sheetRoot), sheetRoot);
-  const state = controller.applyResponsiveItemSheetLayoutState(sheet, sheetRoot, { width: 620, height: 480 });
-  assert.equal(state.layoutMode, "stacked");
-  assert.equal(sheetRoot.dataset.bmLayout, "stacked");
-  assert.equal(textarea.dataset.autogrowMaxHeightPx, "163");
-
-  const scale = controller.updateResponsiveSheetScale(sheet, sheetRoot);
-  assert.equal(scale >= 0.9, true);
-  assert.equal(sheetRoot.styleValues.get("--bm-sheet-width"), "1180px");
-  assert.equal(sheetRoot.styleValues.get("--bm-sheet-height"), "760px");
-  assert.equal(queued.length, 1);
 
   textarea.dataset.autogrowMinRows = "2";
   textarea.dataset.autogrowMaxRows = "5";
@@ -178,13 +150,6 @@ async function run() {
   assert.equal(sheet._itemSheetAutoGrowRefreshTaskId, 1);
   queued[0]();
   assert.equal(sheet._itemSheetAutoGrowRefreshTaskId, null);
-
-  controller.connectResponsiveSheetScaleObserver(sheet, sheetRoot);
-  assert.equal(listeners[0].eventName, "resize");
-  assert.equal(sheet._responsiveItemSheetScaleObserver.observed, sheetRoot);
-  controller.disconnectResponsiveSheetScaleObserver(sheet);
-  assert.equal(sheet._responsiveItemSheetScaleObserver, null);
-  assert.equal(listeners.at(-1).eventName, "remove:resize");
 
   sheet._itemSheetAutoGrowRefreshTaskId = 42;
   controller.clearQueuedItemSheetAutoGrowRefresh(sheet);

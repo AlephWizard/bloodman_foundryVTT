@@ -1343,17 +1343,13 @@ const itemSheetLayoutController = createItemSheetLayoutController({
   queueUiMicrotask,
   clearUiMicrotask,
   getWindow: () => globalThis,
-  getDocument: () => globalThis.document,
-  getHTMLElementClass: () => globalThis.HTMLElement,
-  getHTMLTextAreaElementClass: () => globalThis.HTMLTextAreaElement,
-  getResizeObserverClass: () => globalThis.ResizeObserver
+  getHTMLTextAreaElementClass: () => globalThis.HTMLTextAreaElement
 });
 const itemSheetControlsController = createItemSheetControlsController({
   getFilePickerClass,
   renderFilePickerSafely,
   warn: safeWarn,
   isPriceManagedItemType,
-  normalizeNonNegativeInteger,
   resolveSaleManualFlag: resolveItemSaleManualFlag,
   resolveItemPricePreviewUiState,
   playItemAudio: (item, options) => playItemAudio(item, options),
@@ -6128,8 +6124,6 @@ class BloodmanActorSheet extends BaseActorSheet {
     for (const key of [...powerUseState]) {
       if (!activePowerIds.has(key)) powerUseState.delete(key);
     }
-    const aptitudesThreeColumns = aptitudes.length >= 2;
-    const pouvoirsThreeColumns = pouvoirs.length >= 2;
 
     const npcRole = data.actor.system.npcRole || "";
 
@@ -6335,9 +6329,7 @@ class BloodmanActorSheet extends BaseActorSheet {
       ammo,
       ammoLines,
       ammoActiveIndex,
-      transportNpcs,
-      aptitudesThreeColumns,
-      pouvoirsThreeColumns
+      transportNpcs
     };
   }
 
@@ -9175,10 +9167,6 @@ class BloodmanItemSheet extends BloodmanItemSheetV2Base {
 
   onItemSheetDragStart(eventLike) {
     return itemSheetEquipWithController.onItemSheetDragStart(this, eventLike);
-  }
-
-  syncItemSheetSwitchDependentUi(changedField = "", nextValue = false, htmlLike = null) {
-    return itemSheetControlsController.syncSwitchDependentUi(this, changedField, nextValue, htmlLike);
   }
 
   getItemSheetEquiperAvecDropContainerFromEvent(eventLike) {
