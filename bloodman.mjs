@@ -6374,13 +6374,26 @@ class BloodmanActorSheet extends BaseActorSheet {
     textarea.style.overflowY = layout.overflowY;
   }
 
+  // Sizes every auto-growing text area in three passes (free them all, measure them all, then
+  // write them all) so the browser lays the sheet out once instead of once per text area.
+  // Text areas of hidden tabs are left alone: they are sized when their tab opens.
   refreshAutoGrowTextareas(htmlLike = null) {
     const root = htmlLike?.find ? htmlLike : getSheetElementWrapper(this);
     if (!root?.length) return;
-    const fields = root.find("textarea[data-autogrow='true']");
+    const fields = root.find("textarea[data-autogrow='true']").toArray()
+      .filter(textarea => textarea?.getClientRects?.().length > 0);
     if (!fields.length) return;
-    fields.each((_index, textarea) => {
-      this.resizeAutoGrowTextarea(textarea);
+    for (const textarea of fields) textarea.style.height = "auto";
+    const layouts = fields.map(textarea => resolveTextareaAutoGrowState({
+      style: window.getComputedStyle ? window.getComputedStyle(textarea) : null,
+      rows: textarea.getAttribute("rows"),
+      minRows: textarea.dataset?.autogrowMinRows,
+      maxRows: textarea.dataset?.autogrowMaxRows,
+      scrollHeight: textarea.scrollHeight
+    }));
+    fields.forEach((textarea, index) => {
+      textarea.style.height = `${layouts[index].nextHeight}px`;
+      textarea.style.overflowY = layouts[index].overflowY;
     });
   }
 
@@ -8662,6 +8675,8 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     this.storeSheetFolded(folded);
     if (!folded && !this._bmSheetFoldApplied) this._bmSheetFoldApplied = true;
     this.applySheetFoldState();
+    // Text areas hidden while folded are sized once they show again.
+    if (!folded) this.queueAutoGrowTextareaRefresh();
   }
 
   ensureUsableActorSheetPosition() {
