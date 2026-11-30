@@ -1,14 +1,28 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.16.0 (30 novembre 2026)
 
+### Fiches
 - Notes cachées : un œil dans la case NOTES de la fiche d'objet cache la note sur les fiches de personnage et de PNJ, pour tout le monde. Elle reste lisible dans la fiche de l'objet.
-- Animations : les jauges PV et PP glissent vers leur nouvelle valeur avec un éclat rouge (perte) ou vert (gain).
-- Animations : une réussite critique arrive dans le chat avec un balayage lumineux, un échec critique avec une secousse et un flash rouge. Seulement à l'arrivée du message.
-- Animations : repli et dépli de la fiche en douceur, fondu au changement d'onglet, cadenas qui glisse avec un petit rebond et bref éclat des valeurs déverrouillées.
-- Animations : la valeur d'une caractéristique pulse quand un état ou un objet la modifie.
-- Bulles des jauges un peu plus visibles.
-- Toutes les animations s'arrêtent si le système du joueur demande de réduire les animations.
+- Les notes des objets s'affichent en entier sur les fiches ; la ligne s'agrandit avec le texte.
+
+### Jetons
+- PV et PP affichés en barres sur les jetons (barre 1 et barre 2), modifiables depuis le HUD du jeton. Les jetons existants sans barres sont réglés automatiquement au premier chargement du monde par le MJ.
+
+### Animations
+- Jauges PV et PP qui glissent vers leur nouvelle valeur avec un éclat rouge (perte) ou vert (gain), bulles un peu plus visibles.
+- Réussite critique avec un balayage lumineux, échec critique avec une secousse et un flash rouge, seulement à l'arrivée du message.
+- Repli et dépli de la fiche en douceur, fondu au changement d'onglet, cadenas qui glisse avec un petit rebond et bref éclat des valeurs déverrouillées.
+- La valeur d'une caractéristique pulse quand un état ou un objet la modifie.
+- Toutes les animations s'arrêtent si l'ordinateur du joueur demande de réduire les animations.
+
+### Chat et modules
+- Les cartes d'autres modules (oracle du destin...) ne sont plus masquées par l'habillage des jets Bloodman.
+- Fonction `game.bloodman.createDialog` : les modules bm- ouvrent leurs fenêtres avec l'habillage Bloodman.
+
+### Technique
+- Préparation de Foundry V16 : la fiche ne dépend plus de l'ancienne classe de fiche V1, seules les fiches ApplicationV2 sont enregistrées.
+- Code mort retiré (ancien bouton d'édition des caractéristiques).
 
 ## 0.15.0 (30 novembre 2026)
 
