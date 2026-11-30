@@ -138,12 +138,16 @@
   color: #d9f3df;
 }
 
-.bm-sheet .bm-item-row .bm-btn-magic,
-.bm-sheet .bm-item-row .item-reroll,
-.bm-sheet .bm-item-row .equiper-avec-item-reroll {
+.bm-sheet .bm-item-row .bm-btn-magic {
   border-color: var(--bm-sheet-purple-soft);
   background: var(--bm-sheet-purple);
   color: #fff;
+}
+
+.bm-sheet .bm-item-row :is(.item-reroll, .equiper-avec-item-reroll) {
+  border-color: #c0a6d9;
+  background: var(--bm-sheet-purple);
+  color: #dcd3e5;
 }
 
 .bm-sheet .bm-item-row .bm-btn-armor {
@@ -159,20 +163,6 @@
 
 .bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-magic, .item-reroll, .weapon-reload):hover {
   filter: brightness(1.15);
-}
-
-.bm-sheet .bm-item-row :is(.item-reroll-clear, .equiper-avec-item-reroll-clear) {
-  width: 16px;
-  height: 16px;
-  margin: 0 0 0 -4px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--bm-sheet-field-strong);
-  color: var(--bm-sheet-text);
-  font-size: 11px;
-  line-height: 1;
-  cursor: pointer;
 }
 
 .bm-sheet .bm-item-row .bm-icon-btn {
@@ -348,23 +338,6 @@
 
 .bm-sheet .bm-panel-title :is(.weapon-simple-attack, .item-reroll):hover {
   filter: brightness(1.15);
-}
-
-.bm-sheet .bm-panel-title .item-reroll-clear {
-  display: inline-grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  margin: 0 0 0 -3px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--bm-sheet-field-strong);
-  color: var(--bm-sheet-text);
-  font-size: 11px;
-  line-height: 1;
-  cursor: pointer;
 }
 
 .bm-sheet .ammo-line-toolbar-button {
@@ -551,4 +524,43 @@
 .bm-sheet[data-bm-sheet-layout="narrow"] .bm-equipment-bag {
   padding-left: 0;
   border-left: 0;
+}
+
+/* ===== Part 4. Reroll: the chip and its cancel cross form a single pill ===== */
+
+.bm-sheet :is(.char-reroll, .item-reroll, .equiper-avec-item-reroll):has(+ :is(.char-reroll-clear, .item-reroll-clear, .equiper-avec-item-reroll-clear)) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.bm-sheet :is(.char-reroll-clear, .item-reroll-clear, .equiper-avec-item-reroll-clear) {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  min-width: 0;
+  height: 18px;
+  min-height: 0;
+  margin: 0 0 0 -6px;
+  padding: 0 0 1px;
+  border: 1px solid #c0a6d9;
+  border-left-color: rgba(255, 255, 255, 0.28);
+  border-radius: 0 3px 3px 0;
+  background: #5b3e79;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* In the characteristic column the chip and the cross are already side by side. */
+.bm-sheet .bm-char-reroll .char-reroll-clear {
+  margin-left: 0;
+}
+
+.bm-sheet :is(.char-reroll-clear, .item-reroll-clear, .equiper-avec-item-reroll-clear):hover,
+.bm-sheet :is(.char-reroll-clear, .item-reroll-clear, .equiper-avec-item-reroll-clear):focus-visible {
+  border-color: var(--bm-sheet-red-soft);
+  background: var(--bm-sheet-red);
 }

@@ -787,12 +787,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 0;
   height: 18px;
 }
 
 .bm-sheet .char-reroll {
   height: 18px;
+  min-height: 0;
   padding: 0 5px;
   border: 1px solid #c0a6d9;
   border-radius: 3px;
@@ -804,17 +805,6 @@
   cursor: pointer;
 }
 
-.bm-sheet .char-reroll-clear {
-  width: 15px;
-  height: 15px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--bm-sheet-field-strong);
-  color: var(--bm-sheet-text);
-  font-size: 11px;
-  cursor: pointer;
-}
 
 .bm-sheet .bm-char .char-icon {
   position: relative;
