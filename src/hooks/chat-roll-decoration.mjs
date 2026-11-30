@@ -240,8 +240,34 @@ export function buildChatRollDecorationHooks({
     const characteristicLabel = String(
       findInRoot(".bm-char-roll-summary-label, .bm-char-roll-meta")?.textContent || ""
     ).trim();
+    // Damage rolls: "ATTACKER → TARGET" under the type, raw damage and penetration under the dice.
+    // Other rolls with a plain flavor (heal, free rolls): the flavor sentence becomes that line.
+    let subjectOverride = "";
+    const outcomeInFlavor = findInRoot(".bm-char-roll-title--critical") || findInRoot(".bm-char-roll-status");
+    const damageSummary = findInRoot(".message-header .bm-damage-chat");
+    if (damageSummary && frameEl && typeof document !== "undefined") {
+      const names = Array.from(damageSummary.querySelectorAll(".bm-damage-chat-title strong:not(.bm-damage-chat-title-damage)"))
+        .map(node => String(node.textContent || "").trim())
+        .filter(Boolean);
+      if (names.length >= 2) subjectOverride = `${names[0]} → ${names[names.length - 1]}`;
+      if (!frameEl.querySelector(".bm-chat-roll-details")) {
+        const details = document.createElement("div");
+        details.className = "bm-chat-roll-details";
+        for (const card of damageSummary.querySelectorAll(".bm-damage-chat-card:not(.bm-damage-chat-card--result), .bm-damage-chat-pill")) {
+          details.append(card.cloneNode(true));
+        }
+        if (details.children.length) frameEl.append(details);
+      }
+      headerEl?.classList?.add?.("bm-chat-roll-header--outcome-moved");
+    } else if (!outcomeInFlavor) {
+      const flavorText = String(findInRoot(".message-header .flavor-text")?.textContent || "").replace(/\s+/g, " ").trim();
+      if (flavorText) {
+        subjectOverride = flavorText;
+        headerEl?.classList?.add?.("bm-chat-roll-header--outcome-moved");
+      }
+    }
     if (headerEl && typeof headerEl.insertAdjacentHTML === "function" && !headerEl.querySelector?.(".bm-chat-roll-kicker")) {
-      const subject = characteristicLabel ? `${pseudo} - ${characteristicLabel}` : pseudo;
+      const subject = subjectOverride || (characteristicLabel ? `${pseudo} - ${characteristicLabel}` : pseudo);
       const rerollTag = chatRollIsReroll ? `<span class="bm-chat-roll-reroll-tag">${escapedRerollLabel}</span>` : "";
       headerEl.insertAdjacentHTML(
         "afterbegin",

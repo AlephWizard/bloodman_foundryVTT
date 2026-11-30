@@ -67,7 +67,7 @@
 
 .application.bm-dialog > .window-content {
   gap: 0;
-  padding: 18px 22px 20px;
+  padding: 18px 26px 20px;
   background: var(--bm-ds-bg);
   color: var(--bm-ds-text);
 }
@@ -239,11 +239,13 @@
 
 /* ---------- Damage settings (promptDamageConfiguration) ---------- */
 
+/* Rows 32px apart by 22px: the 52px circles keep a thin gap between them, and the rows line up
+   with the Lancer button on both sides (mockup). */
 .application.bm-dialog .bm-damage-rows {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding-right: 14px;
+  gap: 22px;
+  margin-top: 22px;
 }
 
 .application.bm-dialog .bm-damage-row {
@@ -301,9 +303,9 @@
 /* The value sits in a circle that overlaps the row, between "+" and "-". */
 .application.bm-dialog .dialog-content .bm-damage-circle {
   flex: none;
-  width: 54px;
-  height: 54px;
-  margin: -11px 0;
+  width: 52px;
+  height: 52px;
+  margin: -10px 0;
   padding: 0;
   border: 1px solid var(--bm-ds-border);
   border-radius: 50%;
@@ -324,7 +326,7 @@
   min-width: 70px;
   max-width: 120px;
   padding: 0 10px;
-  border-radius: 27px;
+  border-radius: 26px;
   font-size: 13px;
   field-sizing: content;
 }

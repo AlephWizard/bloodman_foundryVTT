@@ -377,129 +377,232 @@
   }
 }
 
-/* ---------- Damage cards ---------- */
+/* ---------- Damage details inside a damage roll card ---------- */
 
-.chat-message:has(.bm-damage-chat) {
-  border: 1px solid #000;
-  border-radius: var(--bm-ds-radius-lg);
-  background: var(--bm-ds-bg);
-  color: var(--bm-ds-text);
+.chat-message.bm-chat-roll .bm-chat-roll-details {
+  display: grid;
+  grid-column: 2;
+  grid-row: 3;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.chat-message.bm-chat-roll:has(.bm-chat-roll-details) :is(.bm-chat-roll-token, .bm-chat-roll-accent-band) {
+  grid-row: 1 / span 3;
+}
+
+.chat-message.bm-chat-roll .bm-chat-roll-details :is(.bm-damage-chat-card, .bm-damage-chat-pill) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 30px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: #0b0b0c;
+  font-family: var(--bm-roll-font);
+  text-align: center;
+}
+
+.chat-message.bm-chat-roll .bm-chat-roll-details .bm-damage-chat-label {
+  font-size: 8px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #a0a3a9;
+}
+
+.chat-message.bm-chat-roll .bm-chat-roll-details .bm-damage-chat-value {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.chat-message.bm-chat-roll .bm-chat-roll-details .bm-damage-chat-pill {
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #c9ccd1;
+}
+
+/* Total of a damage roll in red, of a heal in green (no success or failure on these rolls). */
+.chat-message.bm-chat-roll.bm-chat-roll--damage:not(.bm-chat-roll--success, .bm-chat-roll--failure) {
+  --bm-roll-result: #f55656;
+  --bm-roll-total-edge: #f55656;
+  --bm-roll-total-bg: #050303;
+}
+
+.chat-message.bm-chat-roll.bm-chat-roll--heal:not(.bm-chat-roll--success, .bm-chat-roll--failure) {
+  --bm-roll-result: #59f184;
+  --bm-roll-total-edge: #86a58c;
+  --bm-roll-total-bg: #030503;
+}
+
+/* ---------- Damage follow-up messages (not rolls): same card design ---------- */
+
+.chat-message:has(.bm-damage-chat):not(.bm-chat-roll) {
+  --bm-card-tint: #2e2122;
+  --bm-card-mid: #181415;
+  --bm-card-kind: #f55656;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(172deg, var(--bm-card-tint) 0%, var(--bm-card-mid) 48%, #0b0c0c 100%);
+  color: #fff;
+  font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.chat-message:has(.bm-damage-chat--gm):not(.bm-chat-roll) {
+  --bm-card-tint: #2a2233;
+  --bm-card-mid: #17141b;
+  --bm-card-kind: #a487dc;
+}
+
+.chat-message:has(.bm-damage-chat):not(.bm-chat-roll) .message-header {
+  margin: 0;
+  padding: 12px 10px 0;
+  border: 0;
+  background: transparent;
+  font-size: 10px;
+  color: #a0a3a9;
+}
+
+.chat-message:has(.bm-damage-chat):not(.bm-chat-roll) .message-header :is(time, a, i) {
+  color: #fff;
+}
+
+.chat-message:has(.bm-damage-chat):not(.bm-chat-roll) .message-content {
+  margin: 0;
+  padding: 6px 10px 14px;
+  background: transparent;
+  color: #fff;
 }
 
 .bm-damage-chat {
-  overflow: hidden;
-  border: 1px solid var(--bm-ds-border);
-  border-left: 4px solid var(--bm-ds-red-soft);
-  border-radius: var(--bm-ds-radius);
-  background: var(--bm-ds-panel);
-  font-family: var(--bm-ds-font);
-  color: var(--bm-ds-text);
-}
-
-.bm-damage-chat.bm-damage-chat--gm {
-  border-left-color: var(--bm-ds-purple-soft);
+  border: 0;
+  background: none;
+  font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: #fff;
 }
 
 .bm-damage-chat .bm-damage-chat-head {
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--bm-ds-border);
-  background: var(--bm-ds-bg-top);
+  padding: 0 0 10px;
+  border: 0;
+  background: none;
 }
 
 .bm-damage-chat .bm-damage-chat-eyebrow {
   margin: 0 0 2px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
-  color: var(--bm-ds-muted);
+  color: var(--bm-card-kind, #f55656);
 }
 
 .bm-damage-chat .bm-damage-chat-title {
   margin: 0;
-  font-size: 13px;
+  font-size: 10px;
+  font-weight: 600;
   line-height: 1.35;
-  color: var(--bm-ds-label);
+  text-transform: uppercase;
+  color: #fff;
 }
 
 .bm-damage-chat .bm-damage-chat-title strong {
+  font-weight: 800;
   color: #fff;
 }
 
 .bm-damage-chat .bm-damage-chat-title-damage {
-  display: inline-grid;
-  place-items: center;
-  min-width: 24px;
-  height: 20px;
-  padding: 0 5px;
-  border: 1px solid var(--bm-ds-damage-edge);
-  border-radius: 4px;
-  background: var(--bm-ds-damage-bg);
-  color: var(--bm-ds-damage-text) !important;
+  color: #f55656 !important;
 }
 
 .bm-damage-chat .bm-damage-chat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-  gap: 6px;
-  padding: 8px 10px 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
 }
 
 .bm-damage-chat .bm-damage-chat-card {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 2px;
-  padding: 5px 6px;
-  border: 1px solid var(--bm-ds-border);
-  border-radius: var(--bm-ds-radius);
-  background: var(--bm-ds-box);
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: #0b0b0c;
   text-align: center;
 }
 
 .bm-damage-chat .bm-damage-chat-label {
-  font-size: 9px;
-  font-weight: 700;
+  font-size: 8px;
+  font-weight: 600;
   text-transform: uppercase;
-  color: var(--bm-ds-muted);
+  color: #a0a3a9;
 }
 
 .bm-damage-chat .bm-damage-chat-value {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
   color: #fff;
 }
 
 .bm-damage-chat .bm-damage-chat-value--formula {
-  font-size: 13px;
+  font-size: 12px;
 }
 
+/* The real loss is the key figure: full width, red frame, big red number. */
 .bm-damage-chat .bm-damage-chat-card--result {
-  border-color: var(--bm-ds-red-soft);
-  background: color-mix(in srgb, var(--bm-ds-red) 18%, var(--bm-ds-box));
+  grid-column: 1 / -1;
+  order: -1;
+  min-height: 52px;
+  border: 1px solid #f55656;
+  background: #050303;
+}
+
+.bm-damage-chat .bm-damage-chat-card--result .bm-damage-chat-value {
+  font-size: 23px;
+  color: #f55656;
 }
 
 .bm-damage-chat .bm-damage-chat-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  padding: 0 10px 9px;
+  padding: 8px 0 0;
 }
 
 .bm-damage-chat .bm-damage-chat-pill {
   display: inline-flex;
   align-items: center;
-  height: 17px;
+  height: 18px;
   padding: 0 6px;
-  border: 1px solid var(--bm-ds-border);
-  border-radius: 3px;
-  font-size: 10px;
-  font-weight: 700;
+  border: 1px solid #3a3d42;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 600;
   text-transform: uppercase;
-  color: var(--bm-ds-label);
+  color: #c9ccd1;
 }
 
-/* GM-only damage follow-up message. */
-.chat-message.bm-chat-gm-damage {
-  border-color: var(--bm-ds-purple);
+/* A cancelled attack: a short line in the same card style. */
+.chat-message:has(.bm-damage-chat-cancelled) {
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(172deg, #26272a 0%, #161617 48%, #0b0c0c 100%);
+  color: #fff;
+}
+
+.chat-message .bm-damage-chat-cancelled {
+  margin: 0;
+  font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #c9ccd1;
 }
