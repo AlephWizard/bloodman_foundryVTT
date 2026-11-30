@@ -1,4 +1,5 @@
 import { bmLog } from "../core/logger.mjs";
+import { BLOODMAN_TOKEN_ACTOR_TYPES, computeTokenBarsMigrationData } from "../rules/token-resource-bars.mjs";
 import { SYSTEM_ID } from "../core/constants.mjs";
 import {
   INCLUDE_COMPENDIUMS_SETTING_KEY,
@@ -516,6 +517,45 @@ async function migrationStepNormalizeActorStructure({ includeCompendiums = false
   };
 }
 
+// PV on bar 1 and PP on bar 2 for the existing tokens (actor prototype tokens and tokens placed on
+// scenes) whose bars are empty. Bars chosen by hand are kept.
+async function migrationStepTokenResourceBars() {
+  const isBloodmanActorType = type => BLOODMAN_TOKEN_ACTOR_TYPES.includes(String(type || ""));
+  let updated = 0;
+  let failedUpdates = 0;
+  for (const actor of Array.from(game?.actors || [])) {
+    if (!isBloodmanActorType(actor?.type)) continue;
+    const data = computeTokenBarsMigrationData(actor.prototypeToken);
+    if (!data) continue;
+    const update = Object.fromEntries(Object.entries(data).map(([key, value]) => [`prototypeToken.${key}`, value]));
+    try {
+      await actor.update(update, { render: false });
+      updated += 1;
+    } catch (error) {
+      failedUpdates += 1;
+      bmLog.warn("migration:token-bars actor failed", { actorId: actor?.id || "", error });
+    }
+  }
+  for (const scene of Array.from(game?.scenes || [])) {
+    const updates = [];
+    for (const token of Array.from(scene?.tokens || [])) {
+      const type = token?.actor?.type || game?.actors?.get?.(token?.actorId)?.type;
+      if (!isBloodmanActorType(type)) continue;
+      const data = computeTokenBarsMigrationData(token);
+      if (data) updates.push({ _id: token.id, ...data });
+    }
+    if (!updates.length) continue;
+    try {
+      await scene.updateEmbeddedDocuments("Token", updates, { render: false });
+      updated += updates.length;
+    } catch (error) {
+      failedUpdates += updates.length;
+      bmLog.warn("migration:token-bars scene failed", { sceneId: scene?.id || "", error });
+    }
+  }
+  return { updatedTokens: updated, failedUpdates };
+}
+
 const MIGRATION_STEPS = Object.freeze([
   {
     version: 1,
@@ -531,6 +571,11 @@ const MIGRATION_STEPS = Object.freeze([
     version: 3,
     id: "normalize-carried-items-limit",
     run: migrationStepNormalizeActorStructure
+  },
+  {
+    version: 4,
+    id: "token-resource-bars",
+    run: migrationStepTokenResourceBars
   }
 ]);
 

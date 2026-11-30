@@ -59,6 +59,12 @@ import {
 } from "./src/sheets/sheet-dom.mjs";
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "./src/rules/item-bonus-toggles.mjs";
 import {
+  BLOODMAN_TOKEN_ACTOR_TYPES,
+  TOKEN_RESOURCE_BAR_ATTRIBUTES,
+  computeCurrentMaxBarUpdate,
+  resolveCurrentMaxBar
+} from "./src/rules/token-resource-bars.mjs";
+import {
   getDocumentUuidOrId,
   isFoundryDocumentLike,
   sanitizeRenderOptions
@@ -2967,10 +2973,40 @@ Hooks.on("canvasReady", tokenHudLifecycleHooks.onCanvasReady);
 Hooks.on("controlToken", tokenHudLifecycleHooks.onControlToken);
 Hooks.once("ready", tokenHudLifecycleHooks.onReadyTokenHudPatches);
 
+// PV and PP as token bars. They are stored as { current, max }, which Foundry does not read as a
+// bar: the token document translates them, and HUD edits are written back to "current".
+function registerTokenResourceBars() {
+  const trackable = { bar: [...TOKEN_RESOURCE_BAR_ATTRIBUTES], value: [] };
+  CONFIG.Actor.trackableAttributes = Object.assign(CONFIG.Actor.trackableAttributes || {},
+    Object.fromEntries(BLOODMAN_TOKEN_ACTOR_TYPES.map(type => [type, foundry.utils.deepClone(trackable)])));
+
+  const BaseTokenDocument = CONFIG.Token?.documentClass;
+  if (typeof BaseTokenDocument === "function") {
+    CONFIG.Token.documentClass = class BloodmanTokenDocument extends BaseTokenDocument {
+      getBarAttribute(barName, options = {}) {
+        const attribute = options?.alternative || this[barName]?.attribute;
+        const system = this.actor?.system;
+        const bar = attribute && system ? resolveCurrentMaxBar(foundry.utils.getProperty(system, attribute), attribute) : null;
+        return bar || super.getBarAttribute(barName, options);
+      }
+    };
+  }
+
+  Hooks.on("modifyTokenAttribute", ({ attribute, value, isDelta, isBar }, updates, actor) => {
+    if (!isBar || !actor?.system) return true;
+    const next = computeCurrentMaxBarUpdate(foundry.utils.getProperty(actor.system, attribute), value, isDelta);
+    if (next === null) return true;
+    for (const key of Object.keys(updates)) delete updates[key];
+    updates[`system.${attribute}.current`] = next;
+    return true;
+  });
+}
+
 Hooks.once("init", () => {
   // Public helpers for the bm-* modules: their dialogs get the Bloodman look and the current
   // window framework (DialogV2) from the same converter as the system's own dialogs.
   game.bloodman = Object.assign(game.bloodman || {}, { createDialog: createBloodmanDialog });
+  registerTokenResourceBars();
   registerCreateTypeIconRenderHooks();
   registerBloodmanCoreSettings();
   registerBloodmanMigrationSettings();

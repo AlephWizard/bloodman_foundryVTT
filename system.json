@@ -67,5 +67,7 @@
       "pouvoir": {}
     }
   },
-  "socket": true
+  "socket": true,
+  "primaryTokenAttribute": "resources.pv",
+  "secondaryTokenAttribute": "resources.pp"
 }
