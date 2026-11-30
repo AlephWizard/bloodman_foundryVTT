@@ -1181,6 +1181,11 @@
   border-radius: 10px;
 }
 
+/* The tabs go down to the bottom edge of the folded window (mockup). */
+.bm-sheet.is-folded .bm-tabs {
+  transform: translateY(17px);
+}
+
 .bm-sheet.is-folded .bm-sheet-fold {
   bottom: -14px;
   width: 28px;

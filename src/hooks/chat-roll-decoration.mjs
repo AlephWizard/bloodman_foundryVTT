@@ -209,6 +209,22 @@ export function buildChatRollDecorationHooks({
         }
       }
     }
+    // Card head (mockup): roll type on top, "NAME - CHARACTERISTIC" under it, in the message header.
+    const headerEl = typeof root.querySelector === "function" ? root.querySelector(".message-header") : null;
+    if (headerEl && typeof headerEl.insertAdjacentHTML === "function" && !headerEl.querySelector?.(".bm-chat-roll-kicker")) {
+      const characteristicLabel = String(
+        frameEl?.querySelector?.(".bm-char-roll-summary-label, .bm-char-roll-meta")?.textContent || ""
+      ).trim();
+      const subject = characteristicLabel ? `${pseudo} - ${characteristicLabel}` : pseudo;
+      const rerollTag = chatRollIsReroll ? `<span class="bm-chat-roll-reroll-tag">${escapedRerollLabel}</span>` : "";
+      headerEl.insertAdjacentHTML(
+        "afterbegin",
+        `<div class="bm-chat-roll-kicker"><span class="bm-chat-roll-kind">${escapedTypeLabel}${rerollTag}</span><span class="bm-chat-roll-subject">${escapeMarkup(subject)}</span></div>`
+      );
+    }
+    // Result colour of the card (green success, red failure), read from the characteristic summary.
+    if (frameEl?.querySelector?.(".bm-char-roll-status--success")) root.classList.add("bm-chat-roll--success");
+    else if (frameEl?.querySelector?.(".bm-char-roll-status--failure")) root.classList.add("bm-chat-roll--failure");
     root.classList.add("bm-chat-roll", `bm-chat-roll--${chatRollTypeClass}`);
     if (chatRollIsReroll) root.classList.add("bm-chat-roll--reroll");
     root.dataset.bmChatRollType = chatRollTypeClass;
