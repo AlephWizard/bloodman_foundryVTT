@@ -1,5 +1,12 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Jetons : tremblement et éclair rouge quand le personnage perd des PV, lueur verte quand il en regagne.
+- Jetons : à 0 PV, le jeton devient gris et à moitié transparent tant que les PV restent à 0.
+- Jetons : sous un quart des PV, pouls rouge lent, visible seulement du MJ et du propriétaire.
+- Jetons : un jet critique fait partir une onde autour du jeton, dorée pour une réussite, rouge pour un échec (avec un tremblement).
+
 ## 0.16.3 (30 novembre 2026)
 
 - Fiche d'objet : le coût en points de puissance s'affiche « COÛT » en petit au-dessus de « PP ».

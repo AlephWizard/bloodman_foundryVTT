@@ -58,6 +58,7 @@ import {
   getSheetHTMLElement
 } from "./src/sheets/sheet-dom.mjs";
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "./src/rules/item-bonus-toggles.mjs";
+import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
 import {
   getDocumentUuidOrId,
   isFoundryDocumentLike,
@@ -2964,6 +2965,15 @@ const tokenHudLifecycleHooks = createTokenHudLifecycleHooks({
 
 Hooks.on("renderTokenHUD", tokenHudLifecycleHooks.onRenderTokenHud);
 Hooks.on("canvasReady", tokenHudLifecycleHooks.onCanvasReady);
+
+// Token animations on the map: PV lost or regained, PV at 0, low PV, critical rolls.
+const tokenFeedback = createTokenFeedbackController();
+Hooks.on("canvasReady", () => tokenFeedback.onCanvasReady());
+Hooks.on("drawToken", token => tokenFeedback.onDrawToken(token));
+Hooks.on("refreshToken", token => tokenFeedback.onRefreshToken(token));
+Hooks.on("updateActor", actor => tokenFeedback.onUpdateActor(actor));
+Hooks.on("updateToken", tokenDocument => tokenFeedback.onUpdateToken(tokenDocument));
+Hooks.on("createChatMessage", message => tokenFeedback.onCreateChatMessage(message));
 Hooks.on("controlToken", tokenHudLifecycleHooks.onControlToken);
 Hooks.once("ready", tokenHudLifecycleHooks.onReadyTokenHudPatches);
 
