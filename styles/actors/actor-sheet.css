@@ -1107,12 +1107,12 @@
 .bm-sheet .bm-sheet-fold {
   position: absolute;
   left: 50%;
-  bottom: -12px;
+  bottom: -9px;
   z-index: 5;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -1120,7 +1120,7 @@
   border-radius: 50%;
   background: #d9d9d9;
   color: #000;
-  font-size: 11px;
+  font-size: 8px;
   transform: translateX(-50%);
   cursor: pointer;
 }
@@ -1187,11 +1187,11 @@
 }
 
 .bm-sheet.is-folded .bm-sheet-fold {
-  bottom: -14px;
-  width: 28px;
-  height: 28px;
+  bottom: -12px;
+  width: 24px;
+  height: 24px;
   border-color: #000;
-  font-size: 13px;
+  font-size: 11px;
 }
 
 /* ---------- Lower area ---------- */

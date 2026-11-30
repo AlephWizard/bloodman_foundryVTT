@@ -21,46 +21,71 @@
 
 /* ---------- Roll cards (mockup chat-jets.png) ---------- */
 /* Header: roll type on top (coloured), "NAME - CHARACTERISTIC" under it, time and delete on the
-   right. Body: token image on the left, on the right the result (success or failure), the
-   formula and the total. A critical result becomes a blinking bar across the card. */
+   right. Body: character portrait on the left (a third of the card), on the right the outcome,
+   the formula and the total. A critical outcome becomes a blinking bar across the card.
+   Sizes and colours measured on the mockup (Inter font, as drawn). */
 
 .chat-message.bm-chat-roll {
-  --bm-roll-tint: #1e2a3e;
-  --bm-roll-kind: #4f8be0;
+  --bm-roll-tint: #21272e;
+  --bm-roll-mid: #141619;
+  --bm-roll-kind: #4d8bd4;
   --bm-roll-result: #ffffff;
-  --bm-roll-result-edge: var(--bm-ds-border);
+  --bm-roll-result-edge: #3a3d42;
+  --bm-roll-result-bg: #101113;
+  --bm-roll-total-bg: #050505;
+  --bm-roll-font: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   position: relative;
+  margin: 0 0 8px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid #000;
-  border-radius: 8px;
-  background: linear-gradient(160deg, var(--bm-roll-tint) 0%, #0c0d10 72%);
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(172deg, var(--bm-roll-tint) 0%, var(--bm-roll-mid) 48%, #0b0c0c 100%);
   color: #fff;
-  font-family: var(--bm-ds-font);
+  font-family: var(--bm-roll-font);
+  box-shadow: none;
   animation: bm-chat-card-enter var(--bm-motion-slow, 220ms) var(--bm-ease-standard, ease) both;
 }
 
-.chat-message.bm-chat-roll.bm-chat-roll--characteristic { --bm-roll-tint: #1e2a3e; --bm-roll-kind: #4f8be0; }
-.chat-message.bm-chat-roll.bm-chat-roll--experience { --bm-roll-tint: #1f3326; --bm-roll-kind: #46b064; }
-.chat-message.bm-chat-roll.bm-chat-roll--damage { --bm-roll-tint: #3a1a1c; --bm-roll-kind: #ff6b6b; }
-.chat-message.bm-chat-roll.bm-chat-roll--heal { --bm-roll-tint: #173329; --bm-roll-kind: #5cc777; }
-.chat-message.bm-chat-roll.bm-chat-roll--luck { --bm-roll-tint: #2e2914; --bm-roll-kind: #d8b84a; }
+/* Tint and label colour per roll type. */
+.chat-message.bm-chat-roll.bm-chat-roll--characteristic { --bm-roll-tint: #21272e; --bm-roll-mid: #141619; --bm-roll-kind: #4d8bd4; }
+.chat-message.bm-chat-roll.bm-chat-roll--experience { --bm-roll-tint: #212d21; --bm-roll-mid: #141914; --bm-roll-kind: #3e9e51; }
+.chat-message.bm-chat-roll.bm-chat-roll--damage { --bm-roll-tint: #2e2122; --bm-roll-mid: #181415; --bm-roll-kind: #f55656; }
+.chat-message.bm-chat-roll.bm-chat-roll--heal { --bm-roll-tint: #1f2d29; --bm-roll-mid: #131917; --bm-roll-kind: #4fc98e; }
+.chat-message.bm-chat-roll.bm-chat-roll--luck { --bm-roll-tint: #2c2a1d; --bm-roll-mid: #181712; --bm-roll-kind: #d8b84a; }
 .chat-message.bm-chat-roll.bm-chat-roll--gm,
-.chat-message.bm-chat-roll.bm-chat-roll--generic { --bm-roll-tint: #232428; --bm-roll-kind: #bfc5cc; }
+.chat-message.bm-chat-roll.bm-chat-roll--generic { --bm-roll-tint: #26272a; --bm-roll-mid: #161617; --bm-roll-kind: #bfc5cc; }
 
-.chat-message.bm-chat-roll.bm-chat-roll--success { --bm-roll-result: #5af084; --bm-roll-result-edge: #7fc595; }
-.chat-message.bm-chat-roll.bm-chat-roll--failure { --bm-roll-result: #ff5b5b; --bm-roll-result-edge: #ff5b5b; }
-.chat-message.bm-chat-roll.bm-chat-roll--crit-success { --bm-roll-tint: #1f3a2a; --bm-roll-kind: #5af084; --bm-roll-result: #5af084; --bm-roll-result-edge: #7fc595; }
-.chat-message.bm-chat-roll.bm-chat-roll--crit-failure { --bm-roll-tint: #3d1a1c; --bm-roll-kind: #ff5b5b; --bm-roll-result: #ff5b5b; --bm-roll-result-edge: #ff5b5b; }
+/* Outcome colours. */
+.chat-message.bm-chat-roll.bm-chat-roll--success {
+  --bm-roll-result: #59f184;
+  --bm-roll-result-edge: #59f184;
+  --bm-roll-result-bg: #193221;
+  --bm-roll-total-bg: #030503;
+  --bm-roll-total-edge: #86a58c;
+}
+
+.chat-message.bm-chat-roll.bm-chat-roll--failure {
+  --bm-roll-result: #f55656;
+  --bm-roll-result-edge: #f55656;
+  --bm-roll-result-bg: #2f0c0d;
+  --bm-roll-total-bg: #050303;
+  --bm-roll-total-edge: #f55656;
+}
+
+/* A critical outcome tints the whole card and the label. */
+.chat-message.bm-chat-roll.bm-chat-roll--crit-success { --bm-roll-tint: #253f2d; --bm-roll-mid: #162019; --bm-roll-kind: #59f184; }
+.chat-message.bm-chat-roll.bm-chat-roll--crit-failure { --bm-roll-tint: #402526; --bm-roll-mid: #201616; --bm-roll-kind: #f55656; }
 
 /* Header */
 
 .chat-message.bm-chat-roll .message-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
+  gap: 4px 8px;
   margin: 0;
-  padding: 12px 14px 10px 20px;
+  padding: 14px 10px 10px;
   border: 0;
   background: transparent;
   color: #fff;
@@ -71,21 +96,36 @@
 }
 
 .chat-message.bm-chat-roll .message-header .message-metadata {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 4px;
   margin-left: auto;
-  font-size: 12px;
+  font-family: var(--bm-roll-font);
+  font-size: 11px;
   color: #fff;
 }
 
-.chat-message.bm-chat-roll .message-header .message-metadata * {
+.chat-message.bm-chat-roll .message-header .message-metadata :is(time, a, i) {
   color: #fff;
+}
+
+/* The outcome line of the header has been copied into the card. */
+.chat-message.bm-chat-roll .message-header.bm-chat-roll-header--outcome-moved .flavor-text {
+  display: none;
+}
+
+.chat-message.bm-chat-roll .message-header .flavor-text {
+  flex: 1 0 100%;
+  font-size: 11px;
+  color: #c9ccd1;
 }
 
 .chat-message.bm-chat-roll .bm-chat-roll-kicker {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
@@ -93,54 +133,57 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
   text-transform: uppercase;
   color: var(--bm-roll-kind);
 }
 
 .chat-message.bm-chat-roll .bm-chat-roll-reroll-tag {
-  padding: 1px 5px;
+  padding: 1px 4px;
   border: 1px solid var(--bm-ds-purple-soft);
   border-radius: 3px;
   background: var(--bm-ds-purple);
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 700;
   color: #dcd3e5;
 }
 
 .chat-message.bm-chat-roll .bm-chat-roll-subject {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 9px;
   font-weight: 600;
+  line-height: 1.25;
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
   color: #fff;
 }
 
-/* Body grid: image on the left, result column on the right. */
+/* Body grid: portrait a third of the card, outcome column on the right. */
 
 .chat-message.bm-chat-roll .message-content {
   margin: 0;
-  padding: 0 14px 14px 0;
+  padding: 0 10px 16px 0;
   background: transparent;
   color: #fff;
-  font-family: var(--bm-ds-font);
+  font-family: var(--bm-roll-font);
 }
 
 .chat-message.bm-chat-roll .bm-chat-roll-frame {
   display: grid;
-  grid-template-columns: minmax(70px, 36%) minmax(0, 1fr);
-  column-gap: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  column-gap: 10px;
   row-gap: 10px;
   padding: 0;
   border: 0;
   background: none;
+  box-shadow: none;
 }
 
-.chat-message.bm-chat-roll :is(.bm-chat-roll-head, .bm-chat-roll-pseudo-wrap, .bm-chat-roll-inner, .bm-char-roll-summary, .bm-char-roll-result) {
+.chat-message.bm-chat-roll :is(.bm-chat-roll-head, .bm-chat-roll-pseudo-wrap, .bm-chat-roll-inner) {
   display: contents;
 }
 
@@ -157,11 +200,11 @@
   grid-row: 1 / span 2;
   width: 100%;
   height: 100%;
-  min-height: 140px;
+  min-height: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 0 8px 8px 0;
-  background: #4a4f57;
+  border-radius: 0 5px 5px 0;
+  background: #4b5057;
   box-shadow: none;
 }
 
@@ -170,42 +213,65 @@
   width: 100%;
   height: 100%;
   border: 0;
+  border-radius: 0;
   object-fit: cover;
+  object-position: center top;
 }
 
-/* Thin line in the colour of the player, along the left edge of the image. */
+/* Thin line in the colour of the player along the left edge of the portrait. */
 .chat-message.bm-chat-roll .bm-chat-roll-accent-band {
   z-index: 1;
   grid-column: 1;
   grid-row: 1 / span 2;
-  width: 2px;
+  width: 1px;
   height: 100%;
-  background: var(--bm-chat-roll-author-accent, #c43c8f);
+  background: var(--bm-chat-roll-author-accent, #cc2891);
 }
 
-/* Result box: only the outcome word is kept from the summary line. */
-.chat-message.bm-chat-roll .bm-char-roll-summary > :not(.bm-char-roll-status) {
-  display: none;
-}
-
-.chat-message.bm-chat-roll .bm-char-roll-status {
+/* Outcome box (copied from the header by the chat script). */
+.chat-message.bm-chat-roll .bm-chat-roll-outcome {
   display: flex;
   grid-column: 2;
   grid-row: 1;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
-  padding: 2px 8px;
-  border: 1px solid var(--bm-roll-result);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--bm-roll-result) 14%, #0b0b0b);
-  font-size: 20px;
+  min-height: 30px;
+  margin: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--bm-roll-result-edge);
+  border-radius: 5px;
+  background: var(--bm-roll-result-bg);
+  font-family: var(--bm-roll-font);
+  font-size: 15px;
   font-weight: 400;
+  line-height: 1.1;
+  text-align: center;
   text-transform: uppercase;
-  color: var(--bm-roll-result);
+  text-shadow: none;
+  color: var(--bm-roll-result) !important;
+  -webkit-text-fill-color: var(--bm-roll-result) !important;
+  box-shadow: none;
 }
 
-/* Formula and total, kept inside Foundry's dice block so the dice details still open on click. */
+/* Critical: the bar runs across the card, the portrait and the dice go under it. */
+.chat-message.bm-chat-roll .bm-chat-roll-outcome.bm-char-roll-title--critical {
+  grid-column: 1 / -1;
+  margin-left: 12px;
+}
+
+.chat-message.bm-chat-roll .bm-chat-roll-outcome.bm-char-roll-title--crit-success {
+  animation: bm-chat-status-success 1.8s ease-in-out infinite;
+}
+
+.chat-message.bm-chat-roll .bm-chat-roll-outcome.bm-char-roll-title--crit-failure {
+  animation: bm-chat-status-failure 1.8s ease-in-out infinite;
+}
+
+.chat-message.bm-chat-roll:has(.bm-chat-roll-outcome.bm-char-roll-title--critical) :is(.bm-chat-roll-token, .bm-chat-roll-accent-band, .dice-roll) {
+  grid-row: 2;
+}
+
+/* Formula and total stay inside Foundry's dice block, so the dice details still open on click. */
 .chat-message.bm-chat-roll .dice-roll {
   grid-column: 2;
   grid-row: 2;
@@ -219,41 +285,35 @@
   gap: 10px;
 }
 
-/* Foundry gives each line of the dice block the full height (flex-basis 100%). */
 .chat-message.bm-chat-roll .dice-roll :is(.dice-formula, .dice-total) {
-  flex: none;
-  line-height: 1.2;
-}
-
-.chat-message.bm-chat-roll .dice-formula {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
   margin: 0;
-  border: 0;
-  border-radius: 6px;
-  background: #0b0b0b;
-  font-family: var(--bm-ds-font);
-  font-size: 18px;
-  color: #fff;
+  font-family: var(--bm-roll-font);
+  line-height: 1.1;
   box-shadow: none;
 }
 
-.chat-message.bm-chat-roll .dice-total {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 64px;
-  margin: 0;
-  border: 1px solid var(--bm-roll-result-edge);
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.6);
-  font-family: var(--bm-ds-font);
-  font-size: 32px;
+.chat-message.bm-chat-roll .dice-roll .dice-formula {
+  min-height: 30px;
+  border: 0;
+  border-radius: 5px;
+  background: #0b0b0c;
+  font-size: 14px;
+  font-weight: 400;
+  color: #fff;
+}
+
+.chat-message.bm-chat-roll .dice-roll .dice-total {
+  min-height: 56px;
+  border: 1px solid var(--bm-roll-total-edge, #3a3d42);
+  border-radius: 5px;
+  background: var(--bm-roll-total-bg);
+  font-size: 23px;
   font-weight: 800;
   color: var(--bm-roll-result);
-  box-shadow: none;
 }
 
 .chat-message.bm-chat-roll .dice-tooltip {
@@ -261,51 +321,14 @@
 }
 
 .chat-message.bm-chat-roll .dice-tooltip .tooltip-part {
-  border-color: var(--bm-ds-border);
+  border-color: #3a3d42;
   background: rgba(0, 0, 0, 0.45);
 }
 
-/* Rolls without an outcome (damage, heal...): the dice block takes the whole right column. */
-.chat-message.bm-chat-roll .bm-chat-roll-frame:not(:has(.bm-char-roll-status, .bm-char-roll-title--critical)) .dice-roll {
+/* Rolls without an outcome (damage, heal...): the dice block fills the right column. */
+.chat-message.bm-chat-roll .bm-chat-roll-frame:not(:has(.bm-chat-roll-outcome)) .dice-roll {
   grid-row: 1 / span 2;
   align-self: center;
-}
-
-/* Critical: a blinking bar across the card, the image and the dice under it. */
-.chat-message.bm-chat-roll .bm-char-roll-title--critical {
-  display: flex;
-  grid-column: 1 / -1;
-  grid-row: 1;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  margin-left: 20px;
-  padding: 2px 8px;
-  border: 1px solid var(--bm-roll-result);
-  border-radius: 6px;
-  font-size: 20px;
-  font-weight: 400;
-  text-transform: uppercase;
-  color: var(--bm-roll-result);
-}
-
-.chat-message.bm-chat-roll .bm-char-roll-title--crit-success {
-  background: linear-gradient(180deg, rgba(19, 48, 29, 0.95) 0%, rgba(8, 22, 13, 0.98) 100%);
-  animation: bm-chat-status-success 1.8s ease-in-out infinite;
-}
-
-.chat-message.bm-chat-roll .bm-char-roll-title--crit-failure {
-  background: linear-gradient(180deg, rgba(78, 19, 19, 0.95) 0%, rgba(28, 8, 8, 0.98) 100%);
-  animation: bm-chat-status-failure 1.8s ease-in-out infinite;
-}
-
-.chat-message.bm-chat-roll .bm-char-roll-result--critical > :not(.bm-char-roll-title--critical),
-.chat-message.bm-chat-roll .bm-char-roll-critical-summary {
-  display: none;
-}
-
-.chat-message.bm-chat-roll:is(.bm-chat-roll--crit-success, .bm-chat-roll--crit-failure) :is(.bm-chat-roll-token, .bm-chat-roll-accent-band, .dice-roll) {
-  grid-row: 2;
 }
 
 @keyframes bm-chat-status-success {
@@ -344,7 +367,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .chat-message.bm-chat-roll,
-  .chat-message.bm-chat-roll .bm-char-roll-title--critical {
+  .chat-message.bm-chat-roll .bm-chat-roll-outcome {
     animation: none !important;
   }
 }

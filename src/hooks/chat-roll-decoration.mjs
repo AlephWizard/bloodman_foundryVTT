@@ -160,7 +160,8 @@ export function buildChatRollDecorationHooks({
     if (contentEl.querySelector(".bm-chat-roll-frame")) return;
 
     const tokenDoc = getChatSpeakerTokenDocument(message);
-    const tokenImage = resolveChatTokenImage(actor, tokenDoc);
+    // The card shows the character portrait (a rectangle), the token image only as a fallback.
+    const tokenImage = String(actor?.img || "").trim() || resolveChatTokenImage(actor, tokenDoc);
     const pseudo = resolveChatPseudoName(actor, message);
     const accent = resolveChatAccentColor(message);
     const chatRollType = resolveChatRollType(message);
@@ -209,12 +210,14 @@ export function buildChatRollDecorationHooks({
         }
       }
     }
-    // Card head (mockup): roll type on top, "NAME - CHARACTERISTIC" under it, in the message header.
-    const headerEl = typeof root.querySelector === "function" ? root.querySelector(".message-header") : null;
+    // Foundry puts the roll flavor (outcome - characteristic - total) in the message header.
+    // The card reads it there: the outcome is copied into the card, the rest of the line is hidden.
+    const findInRoot = selector => (typeof root.querySelector === "function" ? root.querySelector(selector) : null);
+    const headerEl = findInRoot(".message-header");
+    const characteristicLabel = String(
+      findInRoot(".bm-char-roll-summary-label, .bm-char-roll-meta")?.textContent || ""
+    ).trim();
     if (headerEl && typeof headerEl.insertAdjacentHTML === "function" && !headerEl.querySelector?.(".bm-chat-roll-kicker")) {
-      const characteristicLabel = String(
-        frameEl?.querySelector?.(".bm-char-roll-summary-label, .bm-char-roll-meta")?.textContent || ""
-      ).trim();
       const subject = characteristicLabel ? `${pseudo} - ${characteristicLabel}` : pseudo;
       const rerollTag = chatRollIsReroll ? `<span class="bm-chat-roll-reroll-tag">${escapedRerollLabel}</span>` : "";
       headerEl.insertAdjacentHTML(
@@ -222,9 +225,18 @@ export function buildChatRollDecorationHooks({
         `<div class="bm-chat-roll-kicker"><span class="bm-chat-roll-kind">${escapedTypeLabel}${rerollTag}</span><span class="bm-chat-roll-subject">${escapeMarkup(subject)}</span></div>`
       );
     }
-    // Result colour of the card (green success, red failure), read from the characteristic summary.
-    if (frameEl?.querySelector?.(".bm-char-roll-status--success")) root.classList.add("bm-chat-roll--success");
-    else if (frameEl?.querySelector?.(".bm-char-roll-status--failure")) root.classList.add("bm-chat-roll--failure");
+    const outcomeSource = findInRoot(".bm-char-roll-title--critical") || findInRoot(".bm-char-roll-status");
+    if (frameEl && outcomeSource && typeof outcomeSource.cloneNode === "function" && !frameEl.querySelector?.(".bm-chat-roll-outcome")) {
+      const outcomeEl = outcomeSource.cloneNode(true);
+      outcomeEl.classList.add("bm-chat-roll-outcome");
+      frameEl.prepend(outcomeEl);
+      headerEl?.classList?.add?.("bm-chat-roll-header--outcome-moved");
+    }
+    // Card colours: green success, red failure; critical results also tint the whole card.
+    if (findInRoot(".bm-char-roll-title--crit-success")) root.classList.add("bm-chat-roll--crit-success", "bm-chat-roll--success");
+    else if (findInRoot(".bm-char-roll-title--crit-failure")) root.classList.add("bm-chat-roll--crit-failure", "bm-chat-roll--failure");
+    else if (findInRoot(".bm-char-roll-status--success")) root.classList.add("bm-chat-roll--success");
+    else if (findInRoot(".bm-char-roll-status--failure")) root.classList.add("bm-chat-roll--failure");
     root.classList.add("bm-chat-roll", `bm-chat-roll--${chatRollTypeClass}`);
     if (chatRollIsReroll) root.classList.add("bm-chat-roll--reroll");
     root.dataset.bmChatRollType = chatRollTypeClass;
