@@ -35,6 +35,14 @@ function run() {
   assert.equal(data._id, "item-a");
   assert.equal(data.usableEnabled, true);
   assert.equal(data.displayNoteHtml, "a<br>b");
+
+  // A hidden note (eye of the item sheet) goes through the note reader given by the system.
+  const buildForPlayer = createItemDisplayDataBuilder({
+    formatMultilineTextToHtml: value => String(value || ""),
+    resolveItemNote: entry => (entry?.system?.noteHidden ? "" : String(entry?.system?.note || ""))
+  });
+  assert.equal(buildForPlayer({ id: "h1", system: { note: "secret", noteHidden: true } }).displayNoteHtml, "");
+  assert.equal(buildForPlayer({ id: "h2", system: { note: "public", noteHidden: false } }).displayNoteHtml, "public");
   assert.equal(data.showSingleUseCount, true);
   assert.equal(data.singleUseCountLabel, "USES 3");
   assert.equal(data.singleUseCountClass, "item-chip item-meta bm-btn-usage-count");

@@ -3,13 +3,15 @@ export function createItemDisplayDataBuilder({
   formatMultilineTextToHtml = value => String(value || ""),
   resolveItemSingleUseDisplayData = () => ({ show: false, label: "" }),
   normalizeRollDieFormula = (value, fallback = "d4") => String(value || fallback || "d4"),
-  toCheckboxBoolean = (value, fallback = false) => (value == null ? Boolean(fallback) : Boolean(value))
+  toCheckboxBoolean = (value, fallback = false) => (value == null ? Boolean(fallback) : Boolean(value)),
+  // Note shown on the sheets; the system hides notes marked hidden from players.
+  resolveItemNote = item => String(item?.system?.note || item?.system?.notes || "")
 } = {}) {
   return function buildItemDisplayData(item) {
     const data = typeof item?.toObject === "function" ? item.toObject() : { ...(item || {}) };
     data._id = data._id ?? item?.id;
     data.usableEnabled = isPowerUsableEnabled(item?.system?.usableEnabled);
-    data.displayNoteHtml = formatMultilineTextToHtml(item?.system?.note || item?.system?.notes || "");
+    data.displayNoteHtml = formatMultilineTextToHtml(resolveItemNote(item));
 
     const singleUseDisplay = resolveItemSingleUseDisplayData(data.system || item?.system || {});
     data.showSingleUseCount = singleUseDisplay.show;

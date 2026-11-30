@@ -302,6 +302,54 @@
   padding: 5px 9px;
 }
 
+.bm-item-form .bm-item-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Eye: open = notes shown to players, crossed out = hidden from players. */
+.bm-item-form .bm-item-note-eye {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  margin: 0;
+  border-radius: 4px;
+  color: var(--bm-sheet-label);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bm-item-form .bm-item-note-eye:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.bm-item-form .bm-item-note-eye input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bm-item-form .bm-item-note-eye-closed,
+.bm-item-form .bm-item-note-eye:has(input:checked) .bm-item-note-eye-open {
+  display: none;
+}
+
+.bm-item-form .bm-item-note-eye:has(input:checked) .bm-item-note-eye-closed {
+  display: inline;
+  color: var(--bm-item-accent);
+}
+
+.bm-item-form .bm-item-notes.is-hidden-note {
+  outline: 1px dashed color-mix(in srgb, var(--bm-item-accent) 60%, transparent);
+}
+
 .bm-item-form .bm-item-notes textarea {
   height: auto;
   min-height: 52px;

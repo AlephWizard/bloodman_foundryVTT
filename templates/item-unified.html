@@ -29,8 +29,15 @@
         <button type="button" class="file-picker bm-item-icon-btn" data-type="audio" data-target="system.audioFile" data-tooltip="{{localize 'BLOODMAN.Items.AudioBrowse'}}" aria-label="{{localize 'BLOODMAN.Items.AudioBrowse'}}"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>
       </div>
 
-      <label class="bm-item-field bm-item-notes">
-        <span class="bm-item-label">{{localize "BLOODMAN.Notes.Title"}}</span>
+      <div class="bm-item-field bm-item-notes {{#if item.system.noteHidden}}is-hidden-note{{/if}}">
+        <div class="bm-item-notes-head">
+          <span class="bm-item-label">{{localize "BLOODMAN.Notes.Title"}}{{#if item.system.noteHidden}} · {{localize "BLOODMAN.ItemSheet.NoteHiddenLabel"}}{{/if}}</span>
+          <label class="bm-item-note-eye" data-tooltip="{{localize 'BLOODMAN.ItemSheet.NoteHiddenTooltip'}}">
+            <input type="checkbox" name="system.noteHidden" {{checked item.system.noteHidden}} aria-label="{{localize 'BLOODMAN.ItemSheet.NoteHiddenTooltip'}}" />
+            <i class="fa-solid fa-eye bm-item-note-eye-open" aria-hidden="true"></i>
+            <i class="fa-solid fa-eye-slash bm-item-note-eye-closed" aria-hidden="true"></i>
+          </label>
+        </div>
         <textarea
           name="{{itemNoteFieldPath}}"
           rows="3"
@@ -39,7 +46,7 @@
           data-autogrow-max-rows="12"
           placeholder="{{localize 'BLOODMAN.Sheet.FreeNotesPlaceholder'}}"
         >{{itemNoteValue}}</textarea>
-      </label>
+      </div>
 
       <div class="bm-item-economy">
         <label class="bm-item-field">

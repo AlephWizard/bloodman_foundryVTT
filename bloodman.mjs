@@ -418,6 +418,16 @@ function canCurrentUserOpenItemSheets() {
   return canUserRoleOpenItemSheets(game.user?.role);
 }
 
+// A note marked hidden (eye of the item sheet) is only shown to the GM and the assistants,
+// the users who can open item sheets. Players see the item without its note.
+function resolveVisibleItemNote(itemLike) {
+  const system = itemLike?.system || {};
+  const note = String(system.note ?? system.notes ?? "");
+  if (!note) return "";
+  if (toCheckboxBoolean(system.noteHidden, false) && !canCurrentUserOpenItemSheets()) return "";
+  return note;
+}
+
 function normalizeCharacteristicBaseUpdatesForRole(updateData, role, actor = null) {
   if (!updateData || typeof updateData !== "object") return false;
   let changed = false;
@@ -1468,6 +1478,7 @@ function resolveDroppedItemFromDropDataCached(entry) {
 }
 
 const dropDecisionRules = createDropDecisionRules({
+  resolveItemNote: resolveVisibleItemNote,
   parseLooseNumericInput,
   roundCurrencyValue,
   formatCurrencyValue,
@@ -1967,8 +1978,7 @@ function buildLinkedChildDisplayData(childItem, options = {}) {
   display.typeLabel = tl(`TYPES.Item.${runtimeType}`, runtimeType || t("BLOODMAN.Common.Name"));
   display.shortNote = String(
     childItem?.system?.noteSmall
-    || childItem?.system?.note
-    || childItem?.system?.notes
+    || resolveVisibleItemNote(childItem)
     || ""
   ).trim();
   display.shortNoteHtml = formatMultilineTextToHtml(display.shortNote);
@@ -3709,7 +3719,8 @@ const buildItemDisplayData = createItemDisplayDataBuilder({
   formatMultilineTextToHtml,
   resolveItemSingleUseDisplayData,
   normalizeRollDieFormula,
-  toCheckboxBoolean
+  toCheckboxBoolean,
+  resolveItemNote: resolveVisibleItemNote
 });
 
 function getTransportNpcRefs(actor) {
@@ -6151,7 +6162,7 @@ class BloodmanActorSheet extends BaseActorSheet {
       displayItem._id = displayItem._id ?? item.id;
       displayItem.type = String(item.type || displayItem.type || "").trim().toLowerCase();
       displayItem.displayNoteHtml = formatMultilineTextToHtml(
-        displayItem.system?.note || displayItem.system?.notes || ""
+        resolveVisibleItemNote(displayItem)
       );
       displayItem.carryActionLabel = "";
       displayItem.carryActionClass = "";
@@ -6231,7 +6242,7 @@ class BloodmanActorSheet extends BaseActorSheet {
           type: String(weapon.type || item.type || "").trim().toLowerCase()
         });
         weapon.displayNoteHtml = formatMultilineTextToHtml(
-          weapon.system?.note || weapon.system?.notes || ""
+          resolveVisibleItemNote(weapon)
         );
         weapon.displayDamageFormula = normalizeRollDieFormula(weapon.system?.damageDie, "d4");
         const singleUseDisplay = resolveItemSingleUseDisplayData(weapon.system || {});
@@ -6274,7 +6285,7 @@ class BloodmanActorSheet extends BaseActorSheet {
         const protection = item.toObject();
         protection._id = protection._id ?? item.id;
         protection.displayNoteHtml = formatMultilineTextToHtml(
-          protection.system?.note || protection.system?.notes || ""
+          resolveVisibleItemNote(protection)
         );
         const singleUseDisplay = resolveItemSingleUseDisplayData(protection.system || {});
         protection.showSingleUseCount = singleUseDisplay.show;
@@ -8997,6 +9008,7 @@ function prepareBloodmanItemSheetData(sheet, data) {
 
     data.itemNoteFieldPath = "system.note";
     data.itemNoteValue = String(sheet.item.system?.note ?? sheet.item.system?.notes ?? "");
+    systemData.noteHidden = toCheckboxBoolean(sheet.item.system?.noteHidden, false);
     data.itemUsableFieldPath = usableFieldPath;
     data.itemUsableValue = usableValue;
 

@@ -30,6 +30,7 @@ function defaultParseLooseNumericInput(value) {
 }
 
 export function createDropDecisionRules({
+  resolveItemNote = item => String(item?.system?.note || item?.system?.notes || ""),
   parseLooseNumericInput,
   roundCurrencyValue,
   formatCurrencyValue,
@@ -158,7 +159,7 @@ export function createDropDecisionRules({
       const paValue = Math.max(0, Math.floor(toFinite(item.system?.pa, 0)));
       details.push(`PA : ${paValue}`);
     }
-    const noteText = sanitizeDropDialogText(item.system?.note || item.system?.notes || "", 130);
+    const noteText = sanitizeDropDialogText(resolveItemNote(item), 130);
     if (noteText) details.push(`Note : ${noteText}`);
 
     return details;

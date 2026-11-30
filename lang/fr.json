@@ -376,7 +376,9 @@
       "UsesCount": "NOMBRE D'USAGES",
       "EquipWith": "ÉQUIPER AVEC",
       "CountForCarry": "COMPTE DANS LE SAC",
-      "Activate": "Activer ou désactiver"
+      "Activate": "Activer ou désactiver",
+      "NoteHiddenLabel": "cachées aux joueurs",
+      "NoteHiddenTooltip": "Cacher ou montrer ces notes aux joueurs"
     },
     "Sheet": {
       "UnlockCharacteristics": "Déverrouiller les caractéristiques",
