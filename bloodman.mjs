@@ -2969,6 +2969,9 @@ Hooks.on("controlToken", tokenHudLifecycleHooks.onControlToken);
 Hooks.once("ready", tokenHudLifecycleHooks.onReadyTokenHudPatches);
 
 Hooks.once("init", () => {
+  // Public helpers for the bm-* modules: their dialogs get the Bloodman look and the current
+  // window framework (DialogV2) from the same converter as the system's own dialogs.
+  game.bloodman = Object.assign(game.bloodman || {}, { createDialog: createBloodmanDialog });
   registerCreateTypeIconRenderHooks();
   registerBloodmanCoreSettings();
   registerBloodmanMigrationSettings();
