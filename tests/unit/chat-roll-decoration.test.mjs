@@ -96,7 +96,7 @@ async function run() {
 
     // A roll whose flavor is another module's illustrated card stays untouched.
     const foreignContent = { innerHTML: "<p>7</p>", querySelector: () => null };
-    const foreignFlavor = { children: [{}], querySelector: () => null };
+    const foreignFlavor = { children: [{}], querySelector: selector => (String(selector).startsWith(":not(") ? {} : null) };
     const foreignRoot = {
       classList: createClassList(),
       dataset: {},
@@ -114,6 +114,26 @@ async function run() {
     }, foreignRoot);
     assert.equal(foreignRoot.classList.has("bm-chat-roll"), false);
     assert.equal(foreignContent.innerHTML, "<p>7</p>");
+
+    // A heal sentence with a bold name is not a foreign card: the roll gets the Bloodman card.
+    const healContent = { innerHTML: "<p>1</p>", querySelector: () => null };
+    const healFlavor = { children: [{}], querySelector: () => null };
+    const healRoot = {
+      classList: createClassList(),
+      dataset: {},
+      querySelector: selector => {
+        if (selector === ".message-content") return healContent;
+        if (selector === ".message-header .flavor-text") return healFlavor;
+        return null;
+      }
+    };
+    hooks.decorateBloodmanChatRollMessage({
+      user: "u1",
+      speaker: { actor: "a1", token: "t1", scene: "s1", alias: "Alias" },
+      rolls: [{ total: 1 }],
+      flags: { bloodman: { chatRollType: "heal" } }
+    }, healRoot);
+    assert.equal(healRoot.classList.has("bm-chat-roll"), true);
 
     assert.equal(hooks.normalizeChatCssColor("not-a-color", "#ff0000"), "#ff0000");
     assert.equal(hooks.resolveChatRollTypeLabel("heal"), "Soin");

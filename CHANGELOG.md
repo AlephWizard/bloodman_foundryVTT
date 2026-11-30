@@ -2,6 +2,7 @@
 
 ## En préparation (branche developpement)
 
+- Chat : les jets de soin retrouvent la carte Bloodman (le nom en gras de la phrase de soin les faisait prendre pour la carte d'un autre module).
 - Jetons : tremblement et éclair rouge quand le personnage perd des PV, lueur verte quand il en regagne.
 - Jetons : à 0 PV, le jeton devient gris et à moitié transparent tant que les PV restent à 0.
 - Jetons : sous un quart des PV, pouls rouge lent, visible seulement du MJ et du propriétaire.

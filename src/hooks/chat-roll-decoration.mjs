@@ -175,10 +175,12 @@ export function buildChatRollDecorationHooks({
 
     const actor = getChatSpeakerActor(message);
     if (!shouldDecorateChatRollMessage(message, actor)) return;
-    // A roll whose flavor is another module's own card (markup without any Bloodman class, such
-    // as the destiny oracle) keeps its look: the Bloodman card would hide that flavor.
+    // A roll whose flavor is another module's own card (blocks or images without any Bloodman
+    // class, such as the destiny oracle) keeps its look: the Bloodman card would hide that flavor.
+    // Inline formatting (bold name of a heal sentence...) is not a card.
     const flavorEl = root.querySelector(".message-header .flavor-text");
-    if (flavorEl?.children?.length && !flavorEl.querySelector?.('[class*="bm-"]')) return;
+    const hasForeignBlock = Boolean(flavorEl?.querySelector?.(":not(b, strong, i, em, u, span, br, a, small, sup, sub)"));
+    if (hasForeignBlock && !flavorEl.querySelector?.('[class*="bm-"]')) return;
     const contentEl = root.querySelector(".message-content");
     if (!contentEl) return;
     if (contentEl.querySelector(".bm-chat-roll-frame")) return;
