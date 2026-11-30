@@ -225,6 +225,32 @@ async function run() {
     { _id: "a", sort: 3000 }
   ]);
 
+  // With Foundry's own helper: the target is found among the siblings by identity and the
+  // answer is a list of {target, update} pairs, which must become {_id, sort} updates.
+  const previousFoundry = globalThis.foundry;
+  globalThis.foundry = {
+    ...(previousFoundry || {}),
+    utils: {
+      ...(previousFoundry?.utils || {}),
+      performIntegerSort(source, { target, siblings, sortBefore }) {
+        const ordered = Array.from(siblings).filter(sibling => sibling !== source);
+        const index = ordered.findIndex(sibling => sibling === target);
+        assert.notEqual(index, -1, "the sort target must be one of the sibling documents");
+        ordered.splice(index + (sortBefore ? 0 : 1), 0, source);
+        return ordered.map((entry, position) => ({ target: entry, update: { sort: (position + 1) * 100000 } }));
+      }
+    }
+  };
+  try {
+    assert.deepEqual(controller.buildItemReorderUpdates(sheet, itemA, itemC, { sortBefore: false }), [
+      { _id: "b", sort: 100000 },
+      { _id: "c", sort: 200000 },
+      { _id: "a", sort: 300000 }
+    ]);
+  } finally {
+    globalThis.foundry = previousFoundry;
+  }
+
   const list = new FakeElement({
     classes: ["item-list"],
     dataset: { acceptedTypes: "objet,soin", carryColumn: "objects-1", gridColumns: "2" }

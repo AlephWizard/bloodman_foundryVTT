@@ -454,12 +454,24 @@ export function createActorItemDndController({
       || (getFoundryGeneration() < 13 ? globalThis.SortingHelpers?.performIntegerSort : null);
     if (typeof performIntegerSort === "function") {
       try {
-        return performIntegerSort(sourceItem, {
+        // Foundry finds the target among the siblings by identity, so the siblings must be the
+        // same item documents (not copies). It answers with {target, update} pairs, turned here
+        // into the {_id, sort} updates sent to the actor.
+        const sortResults = performIntegerSort(sourceItem, {
           target: targetItem,
-          siblings: scopedSiblings.map(entry => entry.toObject()),
+          siblings: scopedSiblings,
           sortBefore,
           sortKey: "sort"
         });
+        const updates = (Array.isArray(sortResults) ? sortResults : [])
+          .map(entry => {
+            const document = entry?.target;
+            const itemId = String(document?._id || document?.id || "").trim();
+            const nextSort = Number(entry?.update?.sort);
+            return itemId && Number.isFinite(nextSort) ? { _id: itemId, sort: nextSort } : null;
+          })
+          .filter(Boolean);
+        if (updates.length) return updates;
       } catch (_error) {
         // Fallback below if Foundry helper fails in synthetic contexts.
       }
