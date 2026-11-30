@@ -163,8 +163,8 @@
         <span class="bm-char-name">{{localize "BLOODMAN.StateBar.All"}}</span>
       </div>
       {{#if isNpcSheet}}
-        <div class="bm-npc-quick-notes">
-          <label class="bm-field-label" for="bm-quick-notes-{{actor.id}}">{{localize "BLOODMAN.Npc.QuickNotesLabel"}}</label>
+        <label class="bm-npc-quick-notes bm-identity-box" for="bm-quick-notes-{{actor.id}}">
+          <span class="bm-identity-label">{{localize "BLOODMAN.Npc.QuickNotesLabel"}}</span>
           <textarea
             id="bm-quick-notes-{{actor.id}}"
             class="bm-autogrow-field"
@@ -175,7 +175,7 @@
             data-autogrow-max-rows="5"
             placeholder="{{localize 'BLOODMAN.Sheet.FreeNotesPlaceholder'}}"
           >{{profile.quickNotes}}</textarea>
-        </div>
+        </label>
       {{/if}}
     </div>
   </div>

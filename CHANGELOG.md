@@ -2,6 +2,7 @@
 
 ## En préparation (branche developpement)
 
+- Fiche PNJ : le bloc des notes rapides a son libellé à l'intérieur et s'aligne sur les ronds des caractéristiques (de MEL à ALL).
 - Notes des objets : une note longue garde la hauteur normale de la ligne (une ligne terminée par « … ») ; une petite flèche au bout de la ligne la déplie et la replie. La note reste dépliée tant que la fiche est ouverte.
 
 ## 0.16.1 (30 novembre 2026)

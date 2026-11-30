@@ -1136,12 +1136,13 @@
   cursor: default;
 }
 
-.bm-sheet .bm-npc-quick-notes {
+/* NPC quick notes: a box with its label inside (like the NOTES box of the Identity tab), from the
+   left edge of the MEL circle to the right edge of the ALL circle. A column is a tenth of the
+   grid and its 36 px circle is centred in it. */
+.bm-sheet .bm-npc-quick-notes.bm-identity-box {
   grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 14px 28px 0 0;
+  min-height: 0;
+  margin: 14px calc((10% - 36px) / 2) 0;
 }
 
 .bm-sheet .bm-npc-quick-notes textarea {
