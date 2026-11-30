@@ -769,3 +769,74 @@
   text-transform: uppercase;
   color: #c9ccd1;
 }
+
+/* ---------- Initiative: one card for the whole combat ---------- */
+
+.chat-message .bm-initiative-group {
+  display: grid;
+  gap: 8px;
+  font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.chat-message .bm-initiative-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4d8bd4;
+}
+
+.chat-message .bm-initiative-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-message .bm-initiative-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid #3a3d42;
+  border-radius: 5px;
+  background: #101113;
+}
+
+.chat-message .bm-initiative-row.is-first {
+  border-color: #e3bd4f;
+}
+
+.chat-message .bm-initiative-img {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 4px;
+  background: #24262b;
+  object-fit: cover;
+}
+
+.chat-message .bm-initiative-name {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.chat-message .bm-initiative-total {
+  min-width: 56px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #050505;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  color: #fff;
+}

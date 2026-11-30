@@ -55,6 +55,8 @@
                 {{> "systems/bloodman/templates/partials/actor-item-children.html" parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
               {{/if}}
             </li>
+          {{else}}
+            <li class="bm-empty-list">{{localize "BLOODMAN.Sheet.EmptyWeapons"}}</li>
           {{/each}}
         </ol>
       </section>
@@ -147,6 +149,8 @@
                 {{> "systems/bloodman/templates/partials/actor-item-children.html" parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
               {{/if}}
             </li>
+          {{else}}
+            <li class="bm-empty-list">{{localize "BLOODMAN.Sheet.EmptyProtections"}}</li>
           {{/each}}
         </ol>
       </section>
@@ -195,6 +199,8 @@
                 </div>
               </div>
             </li>
+          {{else}}
+            <li class="bm-empty-list">{{localize "BLOODMAN.Sheet.EmptyTransports"}}</li>
           {{/each}}
         </ol>
       </section>
@@ -247,6 +253,8 @@
                 {{> "systems/bloodman/templates/partials/actor-item-children.html" parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
               {{/if}}
             </li>
+          {{else}}
+            <li class="bm-empty-list">{{localize "BLOODMAN.Sheet.EmptyObjects"}}</li>
           {{/each}}
         </ol>
       </section>

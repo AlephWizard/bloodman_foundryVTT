@@ -12,6 +12,14 @@
 - Jauge vide : barre grise et immobile, chiffres éteints.
 - XP de voyage : la valeur actuelle est dorée (même taille, même place).
 - Initiative : un seul résumé par combat. Chaque nouveau jet visible s'y ajoute (ou remplace celui du même combattant), le résumé redescend en bas du chat et les messages séparés sont effacés.
+- Fenêtre réduite (double clic sur la barre de titre) : seule la barre reste, plus de contenu qui déborde.
+- Fiche repliée : tirer le coin de redimensionnement vers le bas la déplie.
+- Initiative : les jets sont enfin reconnus (Foundry 14) et réunis dans une carte unique, avec portrait, nom et score de chaque combattant, du plus haut au plus bas.
+- Munitions : l'alerte « Plus de munitions sur la ligne active » ne s'affiche plus en permanence, seulement pendant 3 minutes après un tir ou un rechargement refusé faute de munitions, ou quand le stock actif vient de tomber à 0.
+- Listes vides : une petite phrase discrète (« Aucune arme », « Le sac est vide »…).
+- Portrait : léger tremblement sous un voile rouge quand le personnage perd des PV, voile vert doux quand il en regagne.
+- Objet ajouté : la nouvelle ligne glisse dans sa liste avec un bref éclat.
+- Jet depuis la fiche : la valeur cliquée s'enfonce comme un bouton.
 - Sac : icône de sac à dos devant le compteur, chiffres alignés, bulle d'aide qui indique que la capacité se modifie.
 
 ## 0.16.2 (30 novembre 2026)

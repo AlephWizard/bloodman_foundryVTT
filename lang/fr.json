@@ -388,6 +388,12 @@
       "CharacteristicsLocked": "Caractéristiques verrouillées",
       "NoteExpand": "Afficher toute la note",
       "NoteCollapse": "Replier la note",
+      "EmptyWeapons": "Aucune arme",
+      "EmptyProtections": "Aucune protection",
+      "EmptyTransports": "Aucun transport",
+      "EmptyObjects": "Le sac est vide",
+      "EmptyAptitudes": "Aucune aptitude",
+      "EmptyPowers": "Aucun pouvoir",
       "FreeNotesPlaceholder": "Notes libres…",
       "FoldToggle": "Replier ou déplier le bas de la fiche"
     }

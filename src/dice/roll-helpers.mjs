@@ -1646,6 +1646,8 @@ export async function doDamageRoll(actor, item) {
       : Number(currentMagazine);
     if (!Number.isFinite(currentAmmo) || currentAmmo <= 0) {
       ui.notifications?.warn(t("BLOODMAN.Notifications.NoAmmo"));
+      // The sheet shows its "no more ammunition" warning for a few minutes.
+      globalThis.Hooks?.callAll?.("bloodmanAmmoEmpty", actor);
       return null;
     }
   }

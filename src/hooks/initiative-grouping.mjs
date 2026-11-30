@@ -30,9 +30,10 @@ export function buildInitiativeGroupingHooks({
   function isInitiativeRollMessage(message) {
     if (!message) return false;
     if (readProperty(message, "flags.bloodman.initiativeGroupSummary")) return false;
-    const coreFlag = readProperty(message, "flags.core.initiativeRoll");
+    // Foundry marks its initiative messages with "core.initiativeRoll", possibly kept as a dotted key.
+    const coreFlag = readProperty(message, "flags.core.initiativeRoll") ?? message?.flags?.["core.initiativeRoll"];
     if (coreFlag != null) return Boolean(coreFlag);
-    if (!message.speaker?.combatant) return false;
+    // Otherwise a roll whose flavor speaks of initiative (Foundry 14 speakers carry no combatant id).
     if (!Array.isArray(message.rolls) || message.rolls.length === 0) return false;
     const flavor = String(message.flavor || "").toLowerCase();
     return flavor.includes("initiative");
@@ -128,22 +129,25 @@ export function buildInitiativeGroupingHooks({
       rowsByKey.set(key, {
         key,
         combatantId: String(combatant?.id || ""),
+        img: String(combatant?.img || combatant?.token?.texture?.src || combatant?.actor?.img || ""),
         name,
         total: getInitiativeRollTotalFromMessage(message, combat)
       });
     }
     const rows = [...rowsByKey.values()].sort((a, b) => Number(b.total) - Number(a.total));
 
+    // One card for the whole combat: a row per combatant (portrait, name, score), highest first.
     const contentRows = rows
-      .map(row => {
+      .map((row, index) => {
         const safeName = escapeMarkup(row.name);
         const safeTotal = escapeMarkup(String(row.total));
-        return `<li><b>${safeName}</b> : ${safeTotal}</li>`;
+        const image = row.img ? `<img class="bm-initiative-img" src="${escapeMarkup(row.img)}" alt="" />` : `<span class="bm-initiative-img"></span>`;
+        return `<li class="bm-initiative-row${index === 0 ? " is-first" : ""}">${image}<span class="bm-initiative-name">${safeName}</span><span class="bm-initiative-total">${safeTotal}</span></li>`;
       })
       .join("");
     const summary = await writeChatMessage({
       speaker: { alias: combat?.name || "Initiative" },
-      content: `<div class="bm-initiative-group"><p><b>Initiative</b></p><ul>${contentRows}</ul></div>`,
+      content: `<div class="bm-initiative-group"><div class="bm-initiative-title">Initiative</div><ol class="bm-initiative-list">${contentRows}</ol></div>`,
       flags: { bloodman: { initiativeGroupSummary: true, initiativeCombatId: combatId, initiativeRows: rows } }
     }).catch(() => null);
     if (!summary) return;

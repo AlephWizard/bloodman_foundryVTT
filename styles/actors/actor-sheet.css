@@ -144,6 +144,17 @@
   --bm-sheet-bg-low: #171013;
 }
 
+/* Minimized window (double click on the header): only the header shows. A folded sheet lets its
+   window overflow for the round button, so the overflow is hidden again here. */
+.application.bm-actor-window:is(.minimized, .minimizing),
+.application.bm-actor-window:is(.minimized, .minimizing) > .window-content {
+  overflow: hidden !important;
+}
+
+.application.bm-actor-window.minimized > .window-content {
+  display: none;
+}
+
 /* ---------- Content frame ---------- */
 
 .application.bm-actor-window > .window-content {
@@ -1787,5 +1798,118 @@
   .bm-sheet .bm-gauge.pv.is-critical :is(.bm-gauge-track, .bm-gauge-fill, .bm-gauge-current),
   .bm-sheet .bm-gauge.pp.is-critical .bm-gauge-fill {
     animation: none;
+  }
+}
+
+/* ---------- Empty lists, portrait hit and heal, new items, roll press ---------- */
+
+.bm-sheet .bm-item-list > li.bm-empty-list {
+  margin: 0;
+  padding: 9px 2px;
+  border: 0;
+  list-style: none;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--bm-sheet-faint);
+}
+
+/* Portrait: veil over the picture, shake when PV are lost. */
+.bm-sheet .bm-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.bm-sheet .bm-portrait.bm-portrait-hit {
+  animation: bm-portrait-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) var(--bm-anim-offset, 0ms);
+}
+
+.bm-sheet .bm-portrait.bm-portrait-hit::after {
+  background: radial-gradient(ellipse at center, rgba(179, 34, 41, 0.15) 30%, rgba(179, 34, 41, 0.6) 100%);
+  animation: bm-portrait-veil 900ms ease-out var(--bm-anim-offset, 0ms);
+}
+
+.bm-sheet .bm-portrait.bm-portrait-heal::after {
+  background: radial-gradient(ellipse at center, rgba(92, 199, 119, 0.12) 30%, rgba(92, 199, 119, 0.45) 100%);
+  animation: bm-portrait-veil 1100ms ease-in-out var(--bm-anim-offset, 0ms);
+}
+
+@keyframes bm-portrait-shake {
+  15%,
+  85% {
+    transform: translateX(-2px);
+  }
+
+  30%,
+  70% {
+    transform: translateX(4px);
+  }
+
+  45% {
+    transform: translateX(-5px);
+  }
+
+  60% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes bm-portrait-veil {
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* New item: slides in with a short flash. */
+.bm-sheet .bm-item-list > li.bm-row-new,
+.bm-sheet li.bm-child-row.bm-row-new {
+  animation: bm-row-new 900ms ease-out var(--bm-anim-offset, 0ms);
+}
+
+@keyframes bm-row-new {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px);
+    background-color: rgba(255, 255, 255, 0.12);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateX(0);
+    background-color: rgba(255, 255, 255, 0.12);
+  }
+
+  100% {
+    background-color: transparent;
+  }
+}
+
+/* Roll launched from the sheet: the clicked value sinks in like a pressed button. */
+.bm-sheet a.bm-char-value {
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.bm-sheet a.bm-char-value:active {
+  transform: scale(0.9);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-sheet .bm-portrait.bm-portrait-hit,
+  .bm-sheet .bm-portrait::after,
+  .bm-sheet .bm-item-list > li.bm-row-new,
+  .bm-sheet li.bm-child-row.bm-row-new {
+    animation: none;
+  }
+
+  .bm-sheet a.bm-char-value {
+    transition: none;
   }
 }

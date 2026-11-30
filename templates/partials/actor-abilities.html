@@ -41,6 +41,8 @@
             {{> "systems/bloodman/templates/partials/actor-item-children.html" parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
           {{/if}}
         </li>
+      {{else}}
+        <li class="bm-empty-list">{{localize "BLOODMAN.Sheet.EmptyAptitudes"}}</li>
       {{/each}}
     </ol>
   </section>
@@ -84,6 +86,8 @@
             {{> "systems/bloodman/templates/partials/actor-item-children.html" parent=this acceptedTypes=../itemLinkAcceptedTypes canOpenItemSheets=../canOpenItemSheets}}
           {{/if}}
         </li>
+      {{else}}
+        <li class="bm-empty-list">{{localize "BLOODMAN.Sheet.EmptyPowers"}}</li>
       {{/each}}
     </ol>
   </section>

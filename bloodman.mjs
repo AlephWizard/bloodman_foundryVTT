@@ -3970,6 +3970,35 @@ Hooks.on("createScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 Hooks.on("updateScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 Hooks.on("deleteScene", actorLifecycleHooks.onActorDocumentCacheInvalidated);
 
+// "No more ammunition" warning of the active ammo line: shown for a few minutes after a shot or a
+// reload refused for lack of ammunition, or right after the active stock reached 0. Not all the time:
+// a character may well fight in melee with an empty stock. Kept per actor in this browser.
+const AMMO_EMPTY_ALERT_MS = 3 * 60 * 1000;
+const ammoEmptyAlerts = new Map();
+const ammoActiveStocks = new Map();
+
+function getAmmoAlertKey(actor) {
+  return String(actor?.uuid || actor?.id || "");
+}
+
+function markAmmoEmptyAlert(actor, { render = true } = {}) {
+  const key = getAmmoAlertKey(actor);
+  if (!key) return;
+  ammoEmptyAlerts.set(key, Date.now() + AMMO_EMPTY_ALERT_MS);
+  if (render && actor?.sheet?.rendered) actor.sheet.render(false);
+  setTimeout(() => {
+    if ((ammoEmptyAlerts.get(key) || 0) > Date.now()) return;
+    ammoEmptyAlerts.delete(key);
+    if (actor?.sheet?.rendered) actor.sheet.render(false);
+  }, AMMO_EMPTY_ALERT_MS + 50);
+}
+
+function isAmmoEmptyAlertActive(actor) {
+  return (ammoEmptyAlerts.get(getAmmoAlertKey(actor)) || 0) > Date.now();
+}
+
+Hooks.on("bloodmanAmmoEmpty", actor => markAmmoEmptyAlert(actor));
+
 // Durations of the gauge flash and of the characteristic pulse (they match styles/actors/actor-sheet.css).
 const GAUGE_FLASH_MS = 720;
 const CHARACTERISTIC_PULSE_MS = 600;
@@ -5989,6 +6018,15 @@ class BloodmanActorSheet {
       ammoActiveIndex,
       ammo
     } = getActorAmmoPoolState(this.actor);
+    // The active stock just reached 0: the warning shows for a few minutes.
+    const ammoStockKey = `${getAmmoAlertKey(this.actor)}:${ammoActiveIndex}`;
+    const activeStock = Math.max(0, Math.floor(toFiniteNumber(ammoPool[ammoActiveIndex]?.stock, 0)));
+    const previousActiveStock = ammoActiveStocks.get(ammoStockKey);
+    ammoActiveStocks.set(ammoStockKey, activeStock);
+    if (Number.isFinite(previousActiveStock) && previousActiveStock > 0 && activeStock <= 0) {
+      markAmmoEmptyAlert(this.actor, { render: false });
+    }
+    const ammoAlertActive = isAmmoEmptyAlertActive(this.actor);
     const ammoLines = ammoPool.map((line, index) => {
       const stock = Math.max(0, Math.floor(toFiniteNumber(line?.stock, 0)));
       const isActive = index === ammoActiveIndex;
@@ -5997,7 +6035,7 @@ class BloodmanActorSheet {
         type: String(line?.type || ""),
         stock,
         isActive,
-        showEmptyState: isActive && stock <= 0,
+        showEmptyState: isActive && stock <= 0 && ammoAlertActive,
         stockInputMax: ammoStockDecreaseOnly ? stock : null
       };
     });
@@ -7027,6 +7065,33 @@ class BloodmanActorSheet {
       const increased = Boolean(previous) && Number.isFinite(previous[`base:${key}`]) && base > previous[`base:${key}`];
       this.replayTrackedAnimation(`base:${key}`, valueElement, "bm-char-bump", 700, increased);
     }
+    // Portrait: a short shake under a red veil when PV are lost, a soft green veil when they come
+    // back. It follows the PV value, not the bar (changing the maximum does not shake it).
+    const pvInput = root.querySelector('input[name="system.resources.pv.current"]');
+    const portrait = root.querySelector(".bm-portrait");
+    if (pvInput && portrait) {
+      const pv = Number(pvInput.value);
+      next.pv = pv;
+      const lost = Boolean(previous) && Number.isFinite(previous.pv) && pv < previous.pv;
+      const healed = Boolean(previous) && Number.isFinite(previous.pv) && pv > previous.pv;
+      if (lost) this.replayTrackedAnimation("portrait", portrait, "bm-portrait-hit", 900, true);
+      else if (healed) this.replayTrackedAnimation("portrait", portrait, "bm-portrait-heal", 1100, true);
+      else {
+        const running = this._bmTrackedAnimations?.portrait;
+        if (running) this.replayTrackedAnimation("portrait", portrait, running.className, running.className === "bm-portrait-hit" ? 900 : 1100);
+      }
+    }
+    // A new item slides into its list with a short flash.
+    const itemIds = Array.from(root.querySelectorAll("li[data-item-id], li[data-linked-child-item-id]"))
+      .map(row => String(row.dataset.itemId || row.dataset.linkedChildItemId || ""))
+      .filter(Boolean);
+    const knownItems = previous?.items instanceof Set ? previous.items : null;
+    for (const row of root.querySelectorAll("li[data-item-id], li[data-linked-child-item-id]")) {
+      const id = String(row.dataset.itemId || row.dataset.linkedChildItemId || "");
+      if (!id) continue;
+      this.replayTrackedAnimation(`item:${id}`, row, "bm-row-new", 900, Boolean(knownItems) && !knownItems.has(id));
+    }
+    next.items = new Set(itemIds);
     const voyageInput = root.querySelector('input[name="system.resources.voyage.current"]');
     const voyage = voyageInput?.closest?.(".bm-voyage");
     if (voyageInput && voyage) {
@@ -7817,6 +7882,7 @@ class BloodmanActorSheet {
     if (!reloadPlan.ok) {
       if (reloadPlan.reason === "no-ammo") {
         ui.notifications?.warn(t("BLOODMAN.Notifications.NoAmmo"));
+        markAmmoEmptyAlert(this.actor);
       }
       return;
     }
@@ -8548,6 +8614,7 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     this.ensureUsableActorSheetPosition();
     this.activateBloodmanActorListeners(this._bloodmanElementWrapper);
     this.applySheetFoldState(this._bloodmanElementWrapper);
+    this.watchSheetResizeHandle();
     this.renderBloodmanWindowBrand();
     this._debugActorSheetRenderCount = Number(this._debugActorSheetRenderCount || 0) + 1;
     logSheetPerformance("actor-sheet-v2.render", {
@@ -8818,7 +8885,27 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     return super.render(sanitizeRenderOptions(options));
   }
 
+  // The resize corner is followed while it is dragged: pulling a folded sheet downwards unfolds it.
+  watchSheetResizeHandle() {
+    const handle = this.element?.querySelector?.(".window-resize-handle");
+    if (!(handle instanceof HTMLElement) || handle.dataset.bmFoldResize === "1") return;
+    handle.dataset.bmFoldResize = "1";
+    handle.addEventListener("pointerdown", () => {
+      this._bmResizeDragActive = true;
+      globalThis.addEventListener("pointerup", () => {
+        this._bmResizeDragActive = false;
+      }, { once: true });
+    }, true);
+  }
+
   setPosition(options = {}) {
+    // Dragging the resize corner of a folded sheet downwards unfolds it, instead of showing an
+    // empty area under the top part.
+    if (this._bmResizeDragActive && this.isSheetFolded?.()
+      && Number(options?.height) > (Number(this.position?.height) || 0) + 24) {
+      this.toggleSheetFold();
+      return this.position;
+    }
     const viewportWidth = Math.max(
       Number(globalThis?.innerWidth) || 0,
       Number(globalThis?.document?.documentElement?.clientWidth) || 0,
