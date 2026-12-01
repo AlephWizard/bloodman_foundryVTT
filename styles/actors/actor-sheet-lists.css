@@ -63,7 +63,7 @@
 .bm-sheet .bm-item-row .bm-item-title {
   overflow: hidden;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -382,8 +382,66 @@
   color: #dcd3e5;
 }
 
-.bm-sheet .bm-panel-title :is(.weapon-simple-attack, .item-reroll):hover {
+.bm-sheet .bm-panel-title .item-reroll:hover {
   filter: brightness(1.15);
+}
+
+/* ATTACK button on hover: red glow and fine screen lines, and while its letters decrypt
+   (is-glitching, src/ui/scramble-hover.mjs) the letters split into cyan and magenta. Nothing moves the
+   button itself, so the pointer never loses it. */
+.bm-sheet .bm-panel-title .weapon-simple-attack {
+  box-sizing: border-box;
+  justify-content: center;
+  transition: box-shadow 160ms ease, filter 160ms ease;
+}
+
+.bm-sheet .bm-panel-title .weapon-simple-attack:hover,
+.bm-sheet .bm-panel-title .weapon-simple-attack:focus-visible {
+  background-image: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), 0 0 10px rgba(224, 96, 90, 0.75);
+  filter: brightness(1.12);
+}
+
+.bm-sheet .bm-panel-title .weapon-simple-attack.is-glitching {
+  animation: bm-attack-glitch 420ms steps(1, end) 1;
+}
+
+@keyframes bm-attack-glitch {
+  0% {
+    text-shadow: 1px 0 #00e5ff, -1px 0 #ff2bd6;
+  }
+
+  18% {
+    text-shadow: -2px 0 #00e5ff, 2px 0 #ff2bd6;
+    filter: brightness(1.35);
+  }
+
+  36% {
+    text-shadow: 1px 1px #00e5ff, -1px -1px #ff2bd6;
+    filter: brightness(0.95);
+  }
+
+  54% {
+    text-shadow: -1px 0 #00e5ff, 1px 0 #ff2bd6;
+    filter: brightness(1.25);
+  }
+
+  72% {
+    text-shadow: 2px 0 #00e5ff, -2px 0 #ff2bd6;
+    filter: brightness(1.1);
+  }
+
+  90%,
+  100% {
+    text-shadow: none;
+    filter: brightness(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-sheet .bm-panel-title .weapon-simple-attack.is-glitching {
+    animation: none;
+  }
 }
 
 .bm-sheet .ammo-line-toolbar-button {

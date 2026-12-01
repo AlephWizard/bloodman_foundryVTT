@@ -60,6 +60,7 @@ import {
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionStowedInBag } from "./src/rules/item-bonus-toggles.mjs";
 import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
+import { attachScrambleHover } from "./src/ui/scramble-hover.mjs";
 import { getNpcDeadStatusFamilyIds } from "./src/rules/status-effect-sync.mjs";
 import {
   getDocumentUuidOrId,
@@ -6740,6 +6741,8 @@ class BloodmanActorSheet {
       ev.stopPropagation();
       await this.rollSimpleAttack();
     });
+    // ATTACK button: its letters decrypt themselves on hover.
+    html.find(".weapon-simple-attack").each((_index, button) => attachScrambleHover(button));
 
     html.find(".ammo-line-add").click(async ev => {
       ev.preventDefault();

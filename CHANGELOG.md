@@ -2,6 +2,8 @@
 
 ## En préparation (branche developpement)
 
+- Fiches joueur et PNJ : les noms des objets, aptitudes et pouvoirs sont un cran moins gras (medium au lieu de semi-gras), plus lisibles.
+- Bouton ATTAQUE : au survol, ses lettres se « décryptent » (caractères qui défilent puis se fixent un à un, avec un dédoublement cyan et magenta), puis il garde une lueur rouge et de fines lignes d'écran. Rien ne bouge si Windows demande de réduire les animations.
 - Relance des dégâts : une relance entièrement arrêtée par l'armure affiche aussi le « 0 » au-dessus du jeton.
 - Relance des dégâts : une relance qui remplace un coup fatal par un coup sans dégâts rend le personnage « à terre » au lieu de mort. À l'inverse, une relance qui fait de vrais dégâts à un personnage à 0 PV le tue.
 - Jetons : deux chiffres qui partent en même temps sur un jeton s'affichent l'un sous l'autre au lieu de se superposer.
