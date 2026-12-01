@@ -7,6 +7,10 @@ assert.equal(scrambleFrame("ATTAQUE", 1, () => 0.5), "ATTAQUE");
 assert.equal(scrambleFrame("ATTAQUE", 3 / 7, () => 0.999).slice(0, 3), "ATT");
 assert.equal(scrambleFrame("A B", 0, () => 0)[1], " ");
 assert.equal(scrambleFrame("", 0.5), "");
+// Dice: only the digits roll, the letters stay.
+const rolled = scrambleFrame("2D6+1", 0, () => 0.5, { digitsOnly: true });
+assert.equal(rolled.replace(/\d/g, "#"), "#D#+#");
+assert.equal(scrambleFrame("2D6+1", 1, () => 0.5, { digitsOnly: true }), "2D6+1");
 
 // Hover: the text decrypts, the button keeps its width, then everything is given back.
 function createButton(text) {

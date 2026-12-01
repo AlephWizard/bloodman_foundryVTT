@@ -2,6 +2,7 @@
 
 ## En préparation (branche developpement)
 
+- Boutons des lignes d'objets : au survol, chaque bouton s'allume en néon de sa couleur et joue un petit effet. Les dés de DÉGÂTS roulent, SOIN bat comme un cœur, MANGER se remplit, UTILISER fait le tour de son bord en lumière, MONTRER MJ envoie deux ondes, RECHARGER charge une barre puis flashe, RELANCE prend un reflet doré. Le crayon s'éclaire, la poubelle grésille en rouge. Les pastilles non cliquables (PA, munitions, compteurs) ne bougent pas.
 - Fiches joueur et PNJ : les noms des objets, aptitudes et pouvoirs sont deux crans moins gras (normal au lieu de semi-gras), plus lisibles.
 - Bouton ATTAQUE : au survol, ses lettres se « décryptent » (caractères qui défilent puis se fixent un à un, avec un dédoublement cyan et magenta), puis il garde une lueur rouge et de fines lignes d'écran. Rien ne bouge si Windows demande de réduire les animations.
 - Relance des dégâts : une relance entièrement arrêtée par l'armure affiche aussi le « 0 » au-dessus du jeton.

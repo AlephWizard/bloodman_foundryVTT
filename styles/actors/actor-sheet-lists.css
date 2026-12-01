@@ -207,8 +207,227 @@
   cursor: not-allowed;
 }
 
-.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-eat, .bm-btn-use, .bm-btn-magic, .item-reroll, .weapon-reload):hover {
-  filter: brightness(1.12);
+/* ---------- Item row buttons on hover: neon light and a short effect of their own ----------
+   Every clickable chip lights up in its own colour while the pointer stays on it (--bm-neon), then
+   plays its effect once: damage dice roll (src/ui/scramble-hover.mjs), heal heartbeat, eat fills
+   up, use traces its edge, show to the GM sends rings, reload loads a bar, reroll gets a gold
+   shine. Nothing moves the chip itself, so the pointer never loses it. Grey chips that cannot be
+   clicked (armour, ammunition, counters) stay still. */
+
+@property --bm-trace-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-eat, .bm-btn-use, .bm-btn-magic, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload) {
+  --bm-neon: 255, 255, 255;
+  --bm-neon-glow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 9px rgba(var(--bm-neon), 0.8);
+  position: relative;
+  transition: box-shadow 160ms ease, filter 160ms ease;
+}
+
+.bm-sheet .bm-item-row .bm-btn-damage { --bm-neon: 224, 96, 90; }
+.bm-sheet .bm-item-row .bm-btn-heal { --bm-neon: 95, 209, 173; }
+.bm-sheet .bm-item-row .bm-btn-eat { --bm-neon: 143, 209, 107; }
+.bm-sheet .bm-item-row .bm-btn-use { --bm-neon: 110, 174, 240; }
+.bm-sheet .bm-item-row .bm-btn-magic { --bm-neon: 184, 156, 240; }
+.bm-sheet .bm-item-row :is(.weapon-reload, .equiper-avec-weapon-reload) { --bm-neon: 240, 160, 74; }
+.bm-sheet .bm-item-row :is(.item-reroll, .equiper-avec-item-reroll) { --bm-neon: 240, 211, 106; }
+
+.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-eat, .bm-btn-use, .bm-btn-magic, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload):not(.is-blocked):is(:hover, :focus-visible) {
+  box-shadow: var(--bm-neon-glow);
+  filter: brightness(1.1);
+}
+
+/* Heal: a heartbeat, two pulses of light. */
+.bm-sheet .bm-item-row .bm-btn-heal:is(:hover, :focus-visible) {
+  animation: bm-chip-heartbeat 700ms ease-out 1;
+}
+
+@keyframes bm-chip-heartbeat {
+  0%,
+  32%,
+  100% {
+    box-shadow: var(--bm-neon-glow);
+    filter: brightness(1.1);
+  }
+
+  14% {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 16px rgba(var(--bm-neon), 1);
+    filter: brightness(1.35);
+  }
+
+  46% {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42), 0 0 13px rgba(var(--bm-neon), 0.95);
+    filter: brightness(1.25);
+  }
+}
+
+/* Eat: the chip fills up from the bottom with a lighter green. */
+.bm-sheet .bm-item-row .bm-btn-eat:is(:hover, :focus-visible) {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.32));
+  background-position: bottom;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: bm-chip-fill-up 450ms ease-out 1;
+}
+
+@keyframes bm-chip-fill-up {
+  from {
+    background-size: 100% 0%;
+  }
+
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+/* Use: a line of light runs once around the edge, like a circuit switching on. */
+.bm-sheet .bm-item-row .bm-btn-use:is(:hover, :focus-visible)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--bm-trace-angle), transparent 0deg 240deg, rgba(255, 255, 255, 0.95) 340deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  animation: bm-chip-trace 650ms linear 1;
+}
+
+@keyframes bm-chip-trace {
+  0% {
+    --bm-trace-angle: 0deg;
+    opacity: 1;
+  }
+
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    --bm-trace-angle: 360deg;
+    opacity: 0;
+  }
+}
+
+/* Show to the GM: two rings leave the chip, like a transmission. */
+.bm-sheet .bm-item-row .bm-btn-magic:is(:hover, :focus-visible) {
+  animation: bm-chip-rings 750ms ease-out 1;
+}
+
+@keyframes bm-chip-rings {
+  0% {
+    box-shadow: var(--bm-neon-glow), 0 0 0 0 rgba(var(--bm-neon), 1), 0 0 0 0 rgba(var(--bm-neon), 1);
+  }
+
+  45% {
+    box-shadow: var(--bm-neon-glow), 0 0 0 10px rgba(var(--bm-neon), 0), 0 0 0 0 rgba(var(--bm-neon), 1);
+  }
+
+  100% {
+    box-shadow: var(--bm-neon-glow), 0 0 0 10px rgba(var(--bm-neon), 0), 0 0 0 10px rgba(var(--bm-neon), 0);
+  }
+}
+
+/* Reload: a loading bar crosses the chip from left to right, a flash, then the bar leaves. */
+.bm-sheet .bm-item-row :is(.weapon-reload, .equiper-avec-weapon-reload):not(.is-blocked):is(:hover, :focus-visible) {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.45));
+  background-position: left;
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  animation: bm-chip-load 600ms ease-in-out 1;
+}
+
+@keyframes bm-chip-load {
+  0% {
+    background-position: left;
+    background-size: 0% 100%;
+  }
+
+  70% {
+    background-position: left;
+    background-size: 100% 100%;
+    filter: brightness(1.1);
+  }
+
+  80% {
+    background-position: right;
+    background-size: 100% 100%;
+    filter: brightness(1.5);
+  }
+
+  100% {
+    background-position: right;
+    background-size: 0% 100%;
+    filter: brightness(1.1);
+  }
+}
+
+/* Reroll: a gold shine crosses the chip. */
+.bm-sheet .bm-item-row :is(.item-reroll, .equiper-avec-item-reroll):is(:hover, :focus-visible) {
+  background-image: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, 0.9) 50%, transparent 62%);
+  background-position: -10% 0;
+  background-repeat: no-repeat;
+  background-size: 250% 100%;
+  animation: bm-chip-shine 650ms ease-out 1;
+}
+
+@keyframes bm-chip-shine {
+  from {
+    background-position: 110% 0;
+  }
+
+  to {
+    background-position: -10% 0;
+  }
+}
+
+/* Pencil and bin: the pencil lights up in white, the bin flickers in red like a warning sign. */
+.bm-sheet .bm-item-row .item-edit.bm-icon-btn:is(:hover, :focus-visible) i {
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+}
+
+.bm-sheet .bm-item-row .item-delete.bm-icon-btn:is(:hover, :focus-visible) i {
+  filter: drop-shadow(0 0 4px rgba(255, 70, 70, 0.9));
+  animation: bm-bin-flicker 520ms steps(1, end) 1;
+}
+
+@keyframes bm-bin-flicker {
+  0%,
+  30%,
+  55%,
+  100% {
+    opacity: 1;
+  }
+
+  12% {
+    opacity: 0.3;
+  }
+
+  42% {
+    opacity: 0.55;
+  }
+
+  68% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-sheet .bm-item-row :is(.bm-btn-heal, .bm-btn-eat, .bm-btn-magic, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload),
+  .bm-sheet .bm-item-row .bm-btn-use::before,
+  .bm-sheet .bm-item-row .item-delete.bm-icon-btn i {
+    animation: none !important;
+  }
+
+  .bm-sheet .bm-item-row .bm-btn-use::before {
+    content: none;
+  }
 }
 
 .bm-sheet .bm-item-row .bm-icon-btn {

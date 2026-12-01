@@ -6741,8 +6741,13 @@ class BloodmanActorSheet {
       ev.stopPropagation();
       await this.rollSimpleAttack();
     });
-    // ATTACK button: its letters decrypt themselves on hover.
+    // ATTACK button: its letters decrypt themselves on hover. Damage chips: their dice roll.
     html.find(".weapon-simple-attack").each((_index, button) => attachScrambleHover(button));
+    html.find(".bm-item-row .bm-btn-damage").each((_index, chip) => attachScrambleHover(chip, {
+      digitsOnly: true,
+      activeClass: "is-rolling",
+      duration: 380
+    }));
 
     html.find(".ammo-line-add").click(async ev => {
       ev.preventDefault();
