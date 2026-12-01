@@ -4,7 +4,9 @@
 
 - Chat : les jets de soin retrouvent la carte Bloodman (le nom en gras de la phrase de soin les faisait prendre pour la carte d'un autre module).
 - Pastilles des lignes d'objets : couleur pleine et claire, texte noir, sans contour, comme le bouton ATTAQUE. Rouge dégâts, vert-bleu soin, vert manger, bleu utiliser, violet montrer au MJ, argent armure, laiton munitions, orange recharger, or relance, gris compteurs.
-- Bonus et malus de caractéristique des objets visibles sur leur ligne (ex. « MOU −10 » pour le malus de mouvement d'une protection), en vert pâle ou saumon.
+- Bonus et malus de caractéristique des objets affichés comme une ligne de note sous leur nom (ex. « MOU −5 » pour le malus de mouvement d'un bouclier), en vert ou saumon.
+- Protection rangée dans le sac (colonne des objets) : son armure (PA) et ses bonus ou malus ne comptent plus ; sa ligne est grisée. Seules les protections de la colonne de gauche comptent.
+- Attaque libre : bouton poing / viseur dans le bloc rouge pour choisir corps à corps ou distance (les bonus passifs « corps à corps » ou « à distance » suivent ce choix).
 - Attaque libre : un seul bloc rouge « ATTAQUE », champ du dé et « + » pour les réglages.
 - Fiche d'objet : BRUT et PÉN avec leur portée juste en dessous (« Quand cet objet attaque » ou « Toujours : … »), DEG avec ses cases distance / corps à corps / ignore armure.
 - Suivi MJ des dégâts : libellés accentués (Dégâts bruts, Pénétration, Résultat final, Perte réelle).

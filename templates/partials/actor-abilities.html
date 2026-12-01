@@ -21,10 +21,10 @@
             <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
             <div class="item-body bm-item-text">
               <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
+                  {{#if this.characteristicChips.length}}<div class="bm-item-modifiers{{#if this.isStowedProtection}} is-inactive{{/if}}"{{#if this.isStowedProtection}} data-tooltip="{{localize 'BLOODMAN.Equipment.StowedProtection'}}"{{/if}}>{{#each this.characteristicChips}}<span class="{{this.className}}">{{this.label}}</span>{{/each}}</div>{{/if}}
               {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
             </div>
             <div class="item-actions bm-item-actions">
-              {{#each this.characteristicChips}}<span class="item-chip {{this.className}}" data-tooltip="{{this.tooltip}}">{{this.label}}</span>{{/each}}
               {{#if this.showAptitudeUseButton}}<button type="button" class="ability-show-gm bm-btn-magic">{{localize "BLOODMAN.Abilities.ShowGm"}}</button>{{/if}}
               {{#if this.displayDamageDie}}<span class="ability-roll bm-btn-damage">{{this.displayDamageDie}}</span>{{/if}}
               {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
@@ -67,10 +67,10 @@
             <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
             <div class="item-body bm-item-text">
               <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
+                  {{#if this.characteristicChips.length}}<div class="bm-item-modifiers{{#if this.isStowedProtection}} is-inactive{{/if}}"{{#if this.isStowedProtection}} data-tooltip="{{localize 'BLOODMAN.Equipment.StowedProtection'}}"{{/if}}>{{#each this.characteristicChips}}<span class="{{this.className}}">{{this.label}}</span>{{/each}}</div>{{/if}}
               {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
             </div>
             <div class="item-actions bm-item-actions">
-              {{#each this.characteristicChips}}<span class="item-chip {{this.className}}" data-tooltip="{{this.tooltip}}">{{this.label}}</span>{{/each}}
               {{#if this.showPowerUseButton}}<button type="button" class="power-use bm-btn-use">{{localize "BLOODMAN.Common.Use"}}</button>{{/if}}
               {{#if this.showPowerRoll}}<span class="{{this.powerRollClass}}" data-roll-mode="{{this.powerRollMode}}">{{this.displayPowerDie}}</span>{{/if}}
               {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}

@@ -1,3 +1,5 @@
+import { isProtectionStowedInBag } from "./item-bonus-toggles.mjs";
+
 export function createItemBonusRules({
   characteristics = [],
   characteristicBonusItemTypes = new Set(),
@@ -11,6 +13,8 @@ export function createItemBonusRules({
     return (actor?.items || []).filter(item => {
       if (!item) return false;
       if (isActorItemLinkedChild(item, actor)) return false;
+      // Protections stored in the bag give nothing (only the worn ones count).
+      if (isProtectionStowedInBag(item)) return false;
       return true;
     });
   }

@@ -745,3 +745,49 @@
     transition: none;
   }
 }
+
+/* Characteristic bonuses and maluses of an item: a line under its name, like a note. */
+.bm-sheet .bm-item-row .bm-item-modifiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.bm-sheet .bm-item-row .bm-item-modifiers .bm-mod-bonus {
+  color: #8fd89a;
+}
+
+.bm-sheet .bm-item-row .bm-item-modifiers .bm-mod-malus {
+  color: #f0956f;
+}
+
+/* A protection stored in the bag counts for nothing: its line and its armour chip fade out. */
+.bm-sheet .bm-item-row .bm-item-modifiers.is-inactive,
+.bm-sheet .bm-item-row .bm-btn-armor.is-inactive {
+  opacity: 0.45;
+}
+
+/* Free attack: melee / ranged switch inside the red block. */
+.bm-sheet .bm-panel-title .weapon-simple-attack-type {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 16px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #000;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.bm-sheet .bm-panel-title .weapon-simple-attack-type:hover,
+.bm-sheet .bm-panel-title .weapon-simple-attack-type:focus-visible {
+  color: #fff;
+}

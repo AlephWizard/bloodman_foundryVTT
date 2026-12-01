@@ -57,7 +57,8 @@ import {
   getSheetElementWrapper,
   getSheetHTMLElement
 } from "./src/sheets/sheet-dom.mjs";
-import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "./src/rules/item-bonus-toggles.mjs";
+import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionStowedInBag } from "./src/rules/item-bonus-toggles.mjs";
+import { buildCharacteristicChips } from "./src/ui/item-display-data.mjs";
 import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
 import { DAMAGE_BONUS_SCOPES, normalizeDamageBonusScope } from "./src/rules/damage-bonuses.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
@@ -2249,6 +2250,7 @@ function getProtectionPA(actor) {
   let total = 0;
   for (const item of actor.items) {
     if (isActorItemLinkedChild(item, actor)) continue;
+    if (isProtectionStowedInBag(item)) continue;
     const type = String(item?.type || "").trim().toLowerCase();
     if (!PA_BONUS_ITEM_TYPES.has(type)) continue;
     const rawPa = toFiniteNumber(item?.system?.pa, 0);
@@ -6180,7 +6182,9 @@ class BloodmanActorSheet {
       displayItem.carryActionLabel = "";
       displayItem.carryActionClass = "";
       displayItem.carryProtectionLabel = resolveItemProtectionLabel(displayItem, { type: displayItem.type });
-      displayItem.carryProtectionClass = "item-chip item-meta bm-btn-armor";
+      displayItem.characteristicChips = buildCharacteristicChips(item);
+      displayItem.isStowedProtection = isProtectionStowedInBag(item);
+      displayItem.carryProtectionClass = `item-chip item-meta bm-btn-armor${displayItem.isStowedProtection ? " is-inactive" : ""}`;
       const markValue = String(displayItem.system?.mark || "").trim();
       const noteSmallValue = String(displayItem.system?.noteSmall || "").trim();
       const markIsPa = /^PA\b/i.test(markValue);
@@ -6331,6 +6335,7 @@ class BloodmanActorSheet {
       moveResetLabel,
       simpleAttackRerollId: SIMPLE_ATTACK_REROLL_ID,
       simpleAttackDie: String(data.actor.system?.simpleAttackDie || "").trim() || "1d4",
+      simpleAttackRanged: data.actor.system?.simpleAttackType === "ranged",
       showSimpleAttackReroll,
       characteristicsEditEnabled,
       characteristics,
@@ -6727,6 +6732,13 @@ class BloodmanActorSheet {
       ev.preventDefault();
       ev.stopPropagation();
       await this.rollSimpleAttack({ openDialog: true });
+    });
+
+    html.find(".weapon-simple-attack-type").click(async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const next = this.actor?.system?.simpleAttackType === "ranged" ? "melee" : "ranged";
+      await this.applyActorUpdate({ "system.simpleAttackType": next });
     });
 
     html.find(".bm-simple-attack-die").on("change", async ev => {
@@ -8056,11 +8068,12 @@ class BloodmanActorSheet {
       rememberConfig: false
     };
     const die = String(this.actor.system?.simpleAttackDie || "").trim() || "1d4";
+    const attackCategory = this.actor.system?.simpleAttackType === "ranged" ? "ranged" : "melee";
     const result = await doDirectDamageRoll(this.actor, die, sourceName, {
       itemId: SIMPLE_ATTACK_REROLL_ID,
       itemType: "arme",
       itemName: sourceName,
-      attackCategory: "melee",
+      attackCategory,
       openDialog,
       damageDialog
     });

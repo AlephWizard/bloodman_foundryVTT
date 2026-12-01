@@ -16,7 +16,7 @@ export function buildCharacteristicChips(item) {
       key,
       value,
       label: `${key} ${value > 0 ? "+" : "−"}${Math.abs(value)}`,
-      className: value > 0 ? "bm-btn-bonus" : "bm-btn-malus",
+      className: value > 0 ? "bm-mod-bonus" : "bm-mod-malus",
       tooltip: value > 0 ? `Bonus de ${key}` : `Malus de ${key}`
     });
   }

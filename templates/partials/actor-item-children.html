@@ -9,10 +9,10 @@
           <img class="equiper-avec-icon bm-item-image" src="{{this.img}}" alt="" />
           <div class="equiper-avec-body bm-item-text">
             <span class="equiper-avec-name equiper-avec-item-open bm-item-title" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}">{{this.name}}</span>
+                  {{#if this.characteristicChips.length}}<div class="bm-item-modifiers{{#if this.isStowedProtection}} is-inactive{{/if}}"{{#if this.isStowedProtection}} data-tooltip="{{localize 'BLOODMAN.Equipment.StowedProtection'}}"{{/if}}>{{#each this.characteristicChips}}<span class="{{this.className}}">{{this.label}}</span>{{/each}}</div>{{/if}}
             {{#if this.shortNoteHtml}}<div class="equiper-avec-note bm-item-description">{{{this.shortNoteHtml}}}</div>{{/if}}
           </div>
           <div class="equiper-avec-meta bm-item-actions">
-            {{#each this.characteristicChips}}<span class="item-chip {{this.className}}" data-tooltip="{{this.tooltip}}">{{this.label}}</span>{{/each}}
             {{#if this.childProtectionLabel}}<span class="item-chip item-meta bm-btn-armor">{{this.childProtectionLabel}}</span>{{/if}}
             {{#if this.childShowPowerUseButton}}<button type="button" class="equiper-avec-power-use bm-btn-use">{{localize "BLOODMAN.Common.Use"}}</button>{{/if}}
             {{#if this.childShowAptitudeUseButton}}<button type="button" class="equiper-avec-aptitude-use bm-btn-magic">{{localize "BLOODMAN.Abilities.ShowGm"}}</button>{{/if}}

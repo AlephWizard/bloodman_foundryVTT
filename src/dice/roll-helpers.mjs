@@ -5,7 +5,7 @@ import { bmLog } from "../core/logger.mjs";
 import { createBloodmanDialog as createDialog } from "../ui/dialog-rendering.mjs";
 import { SYSTEM_ID, SYSTEM_SOCKET } from "../core/constants.mjs";
 import { toCheckboxBoolean } from "../core/value-normalization.mjs";
-import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "../rules/item-bonus-toggles.mjs";
+import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionStowedInBag } from "../rules/item-bonus-toggles.mjs";
 import { createActorModifierRules } from "../rules/actor-modifiers.mjs";
 import { CHARACTERISTICS } from "../config/actors.mjs";
 import {
@@ -137,6 +137,7 @@ function getItemBonus(actor, key) {
   let total = 0;
   for (const item of actor.items) {
     if (isActorItemLinkedChild(item, actor)) continue;
+    if (isProtectionStowedInBag(item)) continue;
     const type = String(item?.type || "").trim().toLowerCase();
     if (!CHARACTERISTIC_BONUS_ITEM_TYPES.has(type)) continue;
     if (!isItemCharacteristicBonusEnabled(item?.system, characteristicKey)) continue;
@@ -220,6 +221,7 @@ function getProtectionPA(actor) {
   let total = 0;
   for (const item of actor.items) {
     if (isActorItemLinkedChild(item, actor)) continue;
+    if (isProtectionStowedInBag(item)) continue;
     const type = String(item?.type || "").trim().toLowerCase();
     if (!PA_BONUS_ITEM_TYPES.has(type)) continue;
     const rawPa = Number(item?.system?.pa || 0);
