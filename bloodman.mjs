@@ -2079,7 +2079,7 @@ function buildLinkedChildDisplayData(childItem, options = {}) {
 
   if (runtimeType === "ration") {
     display.childUseLabel = t("BLOODMAN.Common.Eat");
-    display.childUseClass = "item-use bm-btn-heal";
+    display.childUseClass = "item-use bm-btn-eat";
     return display;
   }
 
@@ -2094,7 +2094,7 @@ function buildLinkedChildDisplayData(childItem, options = {}) {
       display.childUseClass = "item-use bm-btn-damage";
     } else {
       display.childUseLabel = t("BLOODMAN.Common.Use");
-      display.childUseClass = "item-use bm-btn-magic";
+      display.childUseClass = "item-use bm-btn-use";
     }
     return display;
   }
@@ -6224,7 +6224,7 @@ class BloodmanActorSheet {
         displayItem.carryActionClass = "item-use bm-btn-heal";
       } else if (displayItem.type === "ration") {
         displayItem.carryActionLabel = t("BLOODMAN.Common.Eat");
-        displayItem.carryActionClass = "item-use bm-btn-heal";
+        displayItem.carryActionClass = "item-use bm-btn-eat";
       } else if (displayItem.type === "objet" && toCheckboxBoolean(displayItem.system?.useEnabled, false)) {
         const objectDamageEnabled = toCheckboxBoolean(
           displayItem.system?.damageEnabled,
@@ -6236,7 +6236,7 @@ class BloodmanActorSheet {
           displayItem.carryActionClass = "item-use bm-btn-damage";
         } else {
           displayItem.carryActionLabel = t("BLOODMAN.Common.Use");
-          displayItem.carryActionClass = "item-use bm-btn-magic";
+          displayItem.carryActionClass = "item-use bm-btn-use";
         }
       }
 

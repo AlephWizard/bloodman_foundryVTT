@@ -13,9 +13,11 @@
               <button type="button" class="item-reroll bm-chip-reroll" data-item-id="{{simpleAttackRerollId}}">{{localize "BLOODMAN.Common.Reroll"}}</button>
               <button type="button" class="item-reroll-clear bm-chip-clear" data-item-id="{{simpleAttackRerollId}}" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
             {{/if}}
-            <input type="text" class="bm-simple-attack-die" value="{{simpleAttackDie}}" placeholder="1d4" spellcheck="false" aria-label="{{localize 'BLOODMAN.Equipment.SimpleAttackDie'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.SimpleAttackDie'}}" />
-            <button type="button" class="weapon-simple-attack">{{localize "BLOODMAN.Common.Attack"}}</button>
-            <button type="button" class="weapon-simple-attack-config" aria-label="{{localize 'BLOODMAN.Equipment.SimpleAttackSettings'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.SimpleAttackSettings'}}"><i class="fa-solid fa-gear" aria-hidden="true"></i></button>
+            <span class="bm-attack-group">
+              <button type="button" class="weapon-simple-attack">{{localize "BLOODMAN.Common.Attack"}}</button>
+              <input type="text" class="bm-simple-attack-die" value="{{simpleAttackDie}}" placeholder="1d4" spellcheck="false" aria-label="{{localize 'BLOODMAN.Equipment.SimpleAttackDie'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.SimpleAttackDie'}}" />
+              <button type="button" class="weapon-simple-attack-config" aria-label="{{localize 'BLOODMAN.Equipment.SimpleAttackSettings'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.SimpleAttackSettings'}}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+            </span>
           </span>
         </h2>
         <textarea
@@ -38,6 +40,7 @@
                   {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
                 </div>
                 <div class="item-actions bm-item-actions">
+                  {{#each this.characteristicChips}}<span class="item-chip {{this.className}}" data-tooltip="{{this.tooltip}}">{{this.label}}</span>{{/each}}
                   {{#if this.protectionLabel}}<span class="item-chip item-meta bm-btn-armor">{{this.protectionLabel}}</span>{{/if}}
                   {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
                   {{#if this.showAmmoState}}<span class="weapon-ammo">{{this.ammoMagazine}} / {{this.ammoCapacityDisplay}}</span>{{/if}}
@@ -139,6 +142,7 @@
                   {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
                 </div>
                 <div class="item-actions bm-item-actions">
+                  {{#each this.characteristicChips}}<span class="item-chip {{this.className}}" data-tooltip="{{this.tooltip}}">{{this.label}}</span>{{/each}}
                   <span class="item-chip item-meta bm-btn-armor">{{#if this.system.pa}}PA {{this.system.pa}}{{else}}PA 0{{/if}}</span>
                   {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
                   {{#if ../canOpenItemSheets}}
@@ -234,6 +238,7 @@
                   {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
                 </div>
                 <div class="item-actions bm-item-actions">
+                  {{#each this.characteristicChips}}<span class="item-chip {{this.className}}" data-tooltip="{{this.tooltip}}">{{this.label}}</span>{{/each}}
                   {{#if this.system.mark}}<span class="{{this.carryMarkClass}}">{{this.system.mark}}</span>{{/if}}
                   {{#if this.system.noteSmall}}<span class="{{this.carryNoteSmallClass}}">{{this.system.noteSmall}}</span>{{/if}}
                   {{#if this.carryProtectionLabel}}<span class="{{this.carryProtectionClass}}">{{this.carryProtectionLabel}}</span>{{/if}}

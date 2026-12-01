@@ -94,7 +94,7 @@
       "Protections": "PROTECTIONS",
       "BagCapacity": "Sac : objets portés / capacité (modifiable)",
       "SimpleAttackDie": "Dé de l'attaque libre (1d4, 1d6...)",
-      "SimpleAttackSettings": "Réglages du jet (dé, dégâts bruts, pénétration)",
+      "SimpleAttackSettings": "Ouvrir les réglages du jet (dé, dégâts bruts, pénétration)",
       "Objects": "OBJETS",
       "Currencies": "MONNAIES",
       "CurrencyCurrentLabel": "Actuel",
@@ -376,13 +376,13 @@
       "DamageBonusTooltip": "Dégâts bruts ajoutés au jet de dégâts",
       "DamagePenetration": "PÉN",
       "DamagePenetrationTooltip": "Pénétration : points d'armure ignorés",
-      "DamageBonusScope": "Bonus pour",
-      "DamageBonusScopeTooltip": "Cet objet seulement, ou bonus passif pour les autres attaques du personnage",
+      "DamageBonusScope": "BRUT et PÉN",
+      "DamageBonusScopeTooltip": "« Quand cet objet attaque » : seulement les jets de cet objet. « Toujours » : bonus passif ajouté aux autres attaques du personnage (ex. Vétéran au corps à corps).",
       "DamageBonusScopes": {
-        "self": "Cet objet",
-        "all": "Toutes les attaques",
-        "melee": "Attaques au corps à corps",
-        "ranged": "Attaques à distance"
+        "self": "Quand cet objet attaque",
+        "all": "Toujours : toutes les attaques",
+        "melee": "Toujours : corps à corps",
+        "ranged": "Toujours : à distance"
       },
       "PowerCostTooltip": "Coût en points de puissance",
       "LifeBonus": "PV",

@@ -20,9 +20,9 @@ async function run() {
   });
   assert.equal(publicMarkup.includes("Croize"), true);
   assert.equal(publicMarkup.includes("Goule"), true);
-  assert.equal(publicMarkup.includes("Degats bruts"), true);
-  assert.equal(publicMarkup.includes("Penetration"), true);
-  assert.equal(publicMarkup.includes("Resultat final"), true);
+  assert.equal(publicMarkup.includes("Dégâts bruts"), true);
+  assert.equal(publicMarkup.includes("Pénétration"), true);
+  assert.equal(publicMarkup.includes("Résultat final"), true);
   assert.equal(publicMarkup.includes("PA 2"), false);
   assert.equal(publicMarkup.includes(">2<"), true);
   assert.equal(publicMarkup.includes("Source :"), false);
@@ -42,13 +42,13 @@ async function run() {
   });
   assert.equal(gmMarkup.includes("Suivi MJ"), true);
   assert.equal(gmMarkup.includes(">G<"), false);
-  assert.equal(gmMarkup.includes("Degats bruts"), true);
-  assert.equal(gmMarkup.includes("Penetration"), true);
-  assert.equal(gmMarkup.includes("Resultat final"), true);
+  assert.equal(gmMarkup.includes("Dégâts bruts"), true);
+  assert.equal(gmMarkup.includes("Pénétration"), true);
+  assert.equal(gmMarkup.includes("Résultat final"), true);
   assert.equal(gmMarkup.includes("PA 2"), false);
   assert.equal(gmMarkup.includes("Total avant armure"), true);
   assert.equal(gmMarkup.includes("Armure"), true);
-  assert.equal(gmMarkup.includes("Perte reelle"), true);
+  assert.equal(gmMarkup.includes("Perte réelle"), true);
   assert.equal(gmMarkup.includes("PV actuels"), true);
   assert.equal(gmMarkup.includes("Source :"), false);
 

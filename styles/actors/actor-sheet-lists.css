@@ -163,9 +163,12 @@
   margin-left: auto;
 }
 
-/* Chips: dice, use buttons, protection, uses left, reroll. */
+/* Chips: solid light colour, black text, no outline, like the ATTACK button. The colour tells the
+   kind of action: red damage, green-teal heal, green eat, blue use, violet show to the GM, silver
+   armour, brass ammunition, orange reload, gold reroll, grey counters; characteristic bonus in
+   pale green, malus in salmon. */
 
-.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-magic, .bm-btn-armor, .bm-btn-usage-count, .item-chip, .weapon-ammo, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload) {
+.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-eat, .bm-btn-use, .bm-btn-magic, .bm-btn-armor, .bm-btn-usage-count, .bm-btn-bonus, .bm-btn-malus, .item-chip, .weapon-ammo, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -173,10 +176,10 @@
   min-width: 30px;
   margin: 0;
   padding: 0 6px;
-  border: 1px solid var(--bm-sheet-border);
-  border-radius: 4px;
-  background: var(--bm-sheet-field);
-  color: var(--bm-sheet-text);
+  border: 0;
+  border-radius: 3px;
+  background: #b9bdc3;
+  color: #000;
   font-family: var(--bm-sheet-font);
   font-size: 10px;
   font-weight: 700;
@@ -185,47 +188,30 @@
   white-space: nowrap;
 }
 
-.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-magic, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload, .ability-roll, .weapon-roll, .item-use) {
+.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-eat, .bm-btn-use, .bm-btn-magic, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload, .ability-roll, .weapon-roll, .item-use) {
   cursor: pointer;
 }
 
-.bm-sheet .bm-item-row .bm-btn-damage {
-  border-color: #d08e80;
-  background: #b66257;
-  color: #211716;
-}
-
-.bm-sheet .bm-item-row .bm-btn-heal {
-  border-color: #4cae67;
-  background: #24502f;
-  color: #d9f3df;
-}
-
-.bm-sheet .bm-item-row .bm-btn-magic {
-  border-color: var(--bm-sheet-purple-soft);
-  background: var(--bm-sheet-purple);
-  color: #fff;
-}
-
-.bm-sheet .bm-item-row :is(.item-reroll, .equiper-avec-item-reroll) {
-  border-color: #c0a6d9;
-  background: var(--bm-sheet-purple);
-  color: #dcd3e5;
-}
-
-.bm-sheet .bm-item-row .bm-btn-armor {
-  border-color: #5b7894;
-  background: #26394b;
-  color: #dbe8f4;
-}
+.bm-sheet .bm-item-row .bm-btn-damage { background: #e0605a; }
+.bm-sheet .bm-item-row .bm-btn-heal { background: #5fd1ad; }
+.bm-sheet .bm-item-row .bm-btn-eat { background: #8fd16b; }
+.bm-sheet .bm-item-row .bm-btn-use { background: #6eaef0; }
+.bm-sheet .bm-item-row .bm-btn-magic { background: #b89cf0; }
+.bm-sheet .bm-item-row .bm-btn-armor { background: #c9ced6; }
+.bm-sheet .bm-item-row .bm-btn-bonus { background: #a8dcae; }
+.bm-sheet .bm-item-row .bm-btn-malus { background: #f0a483; }
+.bm-sheet .bm-item-row .weapon-ammo { background: #d3b673; }
+.bm-sheet .bm-item-row :is(.weapon-reload, .equiper-avec-weapon-reload) { background: #f0a04a; }
+.bm-sheet .bm-item-row :is(.item-reroll, .equiper-avec-item-reroll) { background: #f0d36a; }
+.bm-sheet .bm-item-row .bm-btn-usage-count { background: #9aa0a8; }
 
 .bm-sheet .bm-item-row .is-blocked {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-magic, .item-reroll, .weapon-reload):hover {
-  filter: brightness(1.15);
+.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-eat, .bm-btn-use, .bm-btn-magic, .item-reroll, .weapon-reload):hover {
+  filter: brightness(1.12);
 }
 
 .bm-sheet .bm-item-row .bm-icon-btn {
@@ -393,16 +379,39 @@
   cursor: pointer;
 }
 
-/* Free attack: its die (dark red field) before the button, settings gear after it. */
+/* Free attack (mockup): one red block with ATTACK in black, the dark die field and "+" for the
+   settings window. */
+.bm-sheet .bm-panel-title .bm-attack-group {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 2px 0 0;
+  border-radius: 4px;
+  background: var(--bm-sheet-red);
+}
+
+.bm-sheet .bm-panel-title .bm-attack-group .weapon-simple-attack {
+  height: 20px;
+  padding: 0 4px 0 7px;
+  background: transparent;
+}
+
+.bm-sheet .bm-panel-title .bm-attack-group .weapon-simple-attack:hover {
+  filter: none;
+  color: #fff;
+}
+
 .bm-sheet .bm-panel-title .bm-simple-attack-die {
   flex: 0 0 auto;
-  width: 44px;
-  height: 18px;
+  width: 40px;
+  height: 16px;
   margin: 0;
-  padding: 0 4px;
-  border: 1px solid #8f1d23;
-  border-radius: 2px;
-  background: #4a1014;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 3px;
+  background: #2a0507;
   color: #fff;
   font-family: var(--bm-sheet-font);
   font-size: 11px;
@@ -412,23 +421,22 @@
 }
 
 .bm-sheet .bm-panel-title .bm-simple-attack-die:focus {
-  border-color: var(--bm-sheet-red-soft);
-  outline: none;
+  outline: 1px solid #000;
+  outline-offset: 0;
 }
 
 .bm-sheet .bm-panel-title .weapon-simple-attack-config {
   display: inline-grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 18px;
+  width: 16px;
   height: 18px;
   min-height: 0;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 2px;
   background: transparent;
-  color: var(--bm-sheet-muted);
+  color: #000;
   font-size: 11px;
   cursor: pointer;
 }
@@ -677,6 +685,21 @@
 .bm-sheet :is(.char-reroll-clear, .item-reroll-clear, .equiper-avec-item-reroll-clear):focus-visible {
   border-color: var(--bm-sheet-red-soft);
   background: var(--bm-sheet-red);
+}
+
+/* In the item rows, the cross goes with the gold RELANCE chip (black on gold, no outline). */
+.bm-sheet .bm-item-row :is(.item-reroll-clear, .equiper-avec-item-reroll-clear) {
+  border: 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.25);
+  background: #d9b84f;
+  color: #000;
+}
+
+.bm-sheet .bm-item-row :is(.item-reroll-clear, .equiper-avec-item-reroll-clear):hover,
+.bm-sheet .bm-item-row :is(.item-reroll-clear, .equiper-avec-item-reroll-clear):focus-visible {
+  border-color: rgba(0, 0, 0, 0.25);
+  background: #f0d36a;
+  color: #000;
 }
 
 /* ---------- Collapsible list blocks (arrow at the start of the title) ---------- */

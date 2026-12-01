@@ -105,9 +105,9 @@ export function buildDamageRollFlavorMarkup({
   const safeTotalDamage = toNonNegativeInt(totalDamage, 0);
   const safeModeTag = normalizeLabel(modeTag, "");
   const cards = [
-    safeBonusBrut > 0 ? { label: "Degats bruts", value: `+${safeBonusBrut}` } : null,
-    safePenetration > 0 ? { label: "Penetration", value: String(safePenetration) } : null,
-    { label: "Resultat final", value: String(safeTotalDamage), modifierClass: "bm-damage-chat-card--result" }
+    safeBonusBrut > 0 ? { label: "Dégâts bruts", value: `+${safeBonusBrut}` } : null,
+    safePenetration > 0 ? { label: "Pénétration", value: String(safePenetration) } : null,
+    { label: "Résultat final", value: String(safeTotalDamage), modifierClass: "bm-damage-chat-card--result" }
   ];
   const metaEntries = [];
   if (safeModeTag) metaEntries.push(safeModeTag);
@@ -151,12 +151,12 @@ export function buildGmDamageSummaryMarkup({
       ? `${safePaInitial} -> ${safePaEffective}`
       : String(safePaEffective || safePaInitial);
   const cards = [
-    safeBonusBrut > 0 ? { label: "Degats bruts", value: `+${safeBonusBrut}` } : null,
-    safePenetration > 0 ? { label: "Penetration", value: String(safePenetration) } : null,
-    { label: "Resultat final", value: String(safeRolledTotal || safeAssignedDamage || safeFinalDamage) },
+    safeBonusBrut > 0 ? { label: "Dégâts bruts", value: `+${safeBonusBrut}` } : null,
+    safePenetration > 0 ? { label: "Pénétration", value: String(safePenetration) } : null,
+    { label: "Résultat final", value: String(safeRolledTotal || safeAssignedDamage || safeFinalDamage) },
     { label: "Total avant armure", value: String(safeAssignedDamage || safeRolledTotal || safeFinalDamage) },
     { label: "Armure", value: armorValue },
-    { label: "Perte reelle", value: String(safeFinalDamage), modifierClass: "bm-damage-chat-card--result" },
+    { label: "Perte réelle", value: String(safeFinalDamage), modifierClass: "bm-damage-chat-card--result" },
     Number.isFinite(safeHpAfter) ? { label: "PV actuels", value: String(toNonNegativeInt(safeHpAfter, 0)) } : null
   ];
 
