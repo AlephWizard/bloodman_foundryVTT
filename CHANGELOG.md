@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.18.1 (1er décembre 2026)
 
 - Fiches PNJ : le cadenas des caractéristiques est de retour en haut de la fenêtre, et l'ouvrir rend bien les valeurs modifiables. Depuis la refonte, les valeurs des PNJ restaient verrouillées et ne pouvaient plus être modifiées.
 
