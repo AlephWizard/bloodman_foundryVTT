@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.18.2 (1er décembre 2026)
 
 - Fiches joueur et PNJ : ESP passe avant PHY. L'ordre des caractéristiques est maintenant MEL, VIS, ESP, PHY, MOU, ADR, PER, SOC, SAV, pour les valeurs comme pour la ligne des états au-dessus. Les bonus de caractéristiques de la fiche d'objet suivent le même ordre.
 
