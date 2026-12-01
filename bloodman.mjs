@@ -8778,13 +8778,14 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
 
   // The window header keeps Foundry's native controls; the brand and the characteristics
   // lock live next to them. The lock sits outside the sheet form, so it gets its own listener.
+  // Player and NPC sheets share the characteristic values, locked by default: both need the lock.
   renderBloodmanWindowBrand() {
     const header = this.window?.header;
     if (!(header instanceof HTMLElement)) return;
     header.querySelector(":scope > .bm-window-brand")?.remove();
     const brand = document.createElement("div");
     brand.className = "bm-window-brand";
-    if (this.actor?.type === PLAYER_ACTOR_TYPE) {
+    if (this.actor?.type === PLAYER_ACTOR_TYPE || this.actor?.type === NPC_ACTOR_TYPE) {
       const lock = document.createElement("button");
       lock.type = "button";
       lock.className = "header-control bm-sheet-lock";

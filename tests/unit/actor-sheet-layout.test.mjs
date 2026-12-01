@@ -5,6 +5,13 @@ import { createActorSheetLayoutRules } from "../../src/ui/actor-sheet-layout.mjs
 async function run() {
   const rules = createActorSheetLayoutRules();
 
+  // The characteristics lock is shown on player AND NPC sheets: without it, the locked values of
+  // an NPC could never be edited.
+  const mainSource = readFileSync(new URL("../../bloodman.mjs", import.meta.url), "utf8");
+  const brandSource = mainSource.slice(mainSource.indexOf("renderBloodmanWindowBrand() {"), mainSource.indexOf("applyBloodmanWindowLockState("));
+  assert.ok(brandSource.includes("if (this.actor?.type === PLAYER_ACTOR_TYPE || this.actor?.type === NPC_ACTOR_TYPE) {"));
+  assert.ok(brandSource.includes('lock.className = "header-control bm-sheet-lock";'));
+
   assert.equal(
     rules.resolveAutoResizeKey({
       activeTab: " equipement ",

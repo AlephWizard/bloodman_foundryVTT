@@ -1,5 +1,9 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Fiches PNJ : le cadenas des caractéristiques est de retour en haut de la fenêtre. Sans lui, les valeurs des PNJ restaient verrouillées et ne pouvaient plus être modifiées depuis la refonte.
+
 ## 0.18.0 (1er décembre 2026)
 
 - Boutons des lignes d'objets : au survol, chaque bouton s'allume en néon de sa couleur et joue un petit effet. Les dés de DÉGÂTS roulent, SOIN bat comme un cœur, MANGER se remplit, UTILISER fait le tour de son bord en lumière, MONTRER MJ envoie deux ondes, RECHARGER charge une barre puis flashe, RELANCE prend un reflet doré. Le crayon s'éclaire, la poubelle grésille en rouge. Les pastilles non cliquables (PA, munitions, compteurs) ne bougent pas.
