@@ -376,10 +376,35 @@
 
 /* ---------- Panels and round values ---------- */
 
+/* Attack on its own full-width row (DEG, BRUT, PÉN, attack type, ammunition), then resources and
+   usage side by side. */
 .bm-item-form .bm-item-panels {
   display: grid;
-  grid-template-columns: minmax(0, 330fr) minmax(0, 290fr) minmax(0, 165fr);
+  grid-template-columns: minmax(0, 620fr) minmax(0, 165fr);
   gap: 9px;
+}
+
+.bm-item-form .bm-item-panel-weapon {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+}
+
+.bm-item-form .bm-item-bonus-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 2px 0 0;
+}
+
+.bm-item-form .bm-item-bonus-scope select {
+  height: 24px;
+  min-width: 150px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--bm-item-field, #242527);
+  color: #fff;
+  font-size: 12px;
 }
 
 .bm-item-form .bm-item-panel {

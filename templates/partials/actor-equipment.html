@@ -13,7 +13,9 @@
               <button type="button" class="item-reroll bm-chip-reroll" data-item-id="{{simpleAttackRerollId}}">{{localize "BLOODMAN.Common.Reroll"}}</button>
               <button type="button" class="item-reroll-clear bm-chip-clear" data-item-id="{{simpleAttackRerollId}}" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
             {{/if}}
+            <input type="text" class="bm-simple-attack-die" value="{{simpleAttackDie}}" placeholder="1d4" spellcheck="false" aria-label="{{localize 'BLOODMAN.Equipment.SimpleAttackDie'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.SimpleAttackDie'}}" />
             <button type="button" class="weapon-simple-attack">{{localize "BLOODMAN.Common.Attack"}}</button>
+            <button type="button" class="weapon-simple-attack-config" aria-label="{{localize 'BLOODMAN.Equipment.SimpleAttackSettings'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.SimpleAttackSettings'}}"><i class="fa-solid fa-gear" aria-hidden="true"></i></button>
           </span>
         </h2>
         <textarea

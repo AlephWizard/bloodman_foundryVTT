@@ -3,6 +3,9 @@
 ## En préparation (branche developpement)
 
 - Chat : les jets de soin retrouvent la carte Bloodman (le nom en gras de la phrase de soin les faisait prendre pour la carte d'un autre module).
+- Dégâts sans fenêtre : un jet de dégâts (arme, pouvoir, aptitude) part directement avec le dé, les dégâts bruts (BRUT) et la pénétration (PÉN) de l'objet, plus les bonus passifs du personnage.
+- Fiche d'objet : nouveaux ronds BRUT et PÉN à côté de DEG, chacun avec son cadenas. Pour les aptitudes et pouvoirs, « Bonus pour » en fait un bonus passif : toutes les attaques, attaques au corps à corps (ex. Vétéran) ou à distance. La ligne d'attaque prend toute la largeur de la fiche.
+- Attaque libre : champ de dé rouge foncé à côté du bouton ATTAQUE (1d4, 1d6…), gardé par personnage ; l'engrenage ouvre la fenêtre de réglage (dé, brut, pénétration), préremplie.
 - Coup fatal : un personnage ou un PNJ qui subit des dégâts alors qu'il est déjà à 0 PV meurt. La goutte de sang est remplacée par le crâne de l'état « mort », le jeton devient gris et ne respire plus. Il reste mort tant que ses PV restent à 0.
 - Menu des états, trèfle : plus de clignotement au survol (le bouton ne change plus de taille sous la souris).
 - Jetons : chiffres flottants au-dessus du jeton (« −5 » en rouge, « +3 » en vert) quand ses PV changent.

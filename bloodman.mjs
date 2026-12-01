@@ -59,6 +59,7 @@ import {
 } from "./src/sheets/sheet-dom.mjs";
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "./src/rules/item-bonus-toggles.mjs";
 import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
+import { DAMAGE_BONUS_SCOPES, normalizeDamageBonusScope } from "./src/rules/damage-bonuses.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
 import { getNpcDeadStatusFamilyIds } from "./src/rules/status-effect-sync.mjs";
 import {
@@ -6329,6 +6330,7 @@ class BloodmanActorSheet {
       canResetMoveGauge,
       moveResetLabel,
       simpleAttackRerollId: SIMPLE_ATTACK_REROLL_ID,
+      simpleAttackDie: String(data.actor.system?.simpleAttackDie || "").trim() || "1d4",
       showSimpleAttackReroll,
       characteristicsEditEnabled,
       characteristics,
@@ -6719,6 +6721,17 @@ class BloodmanActorSheet {
       ev.preventDefault();
       ev.stopPropagation();
       await this.rollSimpleAttack();
+    });
+
+    html.find(".weapon-simple-attack-config").click(async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      await this.rollSimpleAttack({ openDialog: true });
+    });
+
+    html.find(".bm-simple-attack-die").on("change", async ev => {
+      const value = String(ev.currentTarget?.value || "").trim().toLowerCase().replace(/\s+/g, "");
+      await this.applyActorUpdate({ "system.simpleAttackDie": value || "1d4" });
     });
 
     html.find(".ammo-line-add").click(async ev => {
@@ -8033,17 +8046,22 @@ class BloodmanActorSheet {
     this.render(false);
   }
 
-  async rollSimpleAttack() {
+  // Free attack (no weapon, or a plain roll): the die written next to the ATTACK button, as a melee
+  // attack (passive bonuses apply). The gear opens the settings window (penetration...).
+  async rollSimpleAttack({ openDialog = false } = {}) {
     if (!this.actor) return;
     const sourceName = getSimpleAttackRerollLabel();
     const damageDialog = {
       variant: "simple-attack",
       rememberConfig: false
     };
-    const result = await doDirectDamageRoll(this.actor, "1d4", sourceName, {
+    const die = String(this.actor.system?.simpleAttackDie || "").trim() || "1d4";
+    const result = await doDirectDamageRoll(this.actor, die, sourceName, {
       itemId: SIMPLE_ATTACK_REROLL_ID,
       itemType: "arme",
       itemName: sourceName,
+      attackCategory: "melee",
+      openDialog,
       damageDialog
     });
     if (!result) return;
@@ -9314,6 +9332,20 @@ function prepareBloodmanItemSheetData(sheet, data) {
     data.itemUsableValue = usableValue;
 
     data.damageInputDisabled = !systemData.damageEnabled;
+    // Raw damage and penetration of the item, and for aptitudes and powers, which attacks they boost.
+    systemData.damageBonusEnabled = toCheckboxBoolean(sheet.item.system?.damageBonusEnabled, false);
+    systemData.damagePenetrationEnabled = toCheckboxBoolean(sheet.item.system?.damagePenetrationEnabled, false);
+    systemData.damageBonus = Math.max(0, Math.floor(toFiniteNumber(sheet.item.system?.damageBonus, 0)));
+    systemData.damagePenetration = Math.max(0, Math.floor(toFiniteNumber(sheet.item.system?.damagePenetration, 0)));
+    systemData.damageBonusScope = normalizeDamageBonusScope(sheet.item.system?.damageBonusScope);
+    data.damageBonusInputDisabled = !systemData.damageBonusEnabled;
+    data.damagePenetrationInputDisabled = !systemData.damagePenetrationEnabled;
+    data.showDamageBonusScope = ["aptitude", "pouvoir"].includes(String(sheet.item.type || ""));
+    data.damageBonusScopeOptions = DAMAGE_BONUS_SCOPES.map(scope => ({
+      value: scope,
+      label: t(`BLOODMAN.ItemSheet.DamageBonusScopes.${scope}`),
+      selected: scope === systemData.damageBonusScope
+    }));
     data.powerCostInputDisabled = !systemData.powerCostEnabled;
     data.protectionInputDisabled = !systemData.protectionEnabled;
     data.rawBonusInputDisabled = !systemData.rawBonusEnabled;

@@ -393,6 +393,51 @@
   cursor: pointer;
 }
 
+/* Free attack: its die (dark red field) before the button, settings gear after it. */
+.bm-sheet .bm-panel-title .bm-simple-attack-die {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 18px;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid #8f1d23;
+  border-radius: 2px;
+  background: #4a1014;
+  color: #fff;
+  font-family: var(--bm-sheet-font);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.bm-sheet .bm-panel-title .bm-simple-attack-die:focus {
+  border-color: var(--bm-sheet-red-soft);
+  outline: none;
+}
+
+.bm-sheet .bm-panel-title .weapon-simple-attack-config {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--bm-sheet-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.bm-sheet .bm-panel-title .weapon-simple-attack-config:hover,
+.bm-sheet .bm-panel-title .weapon-simple-attack-config:focus-visible {
+  color: #fff;
+}
+
 .bm-sheet .bm-panel-title .item-reroll {
   border: 1px solid #c0a6d9;
   background: var(--bm-sheet-purple);

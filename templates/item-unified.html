@@ -77,6 +77,16 @@
         <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.Damage"}}</span>
         {{> bmItemLock name="system.damageEnabled" on=item.system.damageEnabled}}
       </div>
+      <div class="bm-item-stat">
+        <input class="bm-item-circle" type="number" name="system.damageBonus" value="{{item.system.damageBonus}}" min="0" step="1" data-dtype="Number" data-tooltip="{{localize 'BLOODMAN.ItemSheet.DamageBonusTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.DamageBonusTooltip'}}" {{#if damageBonusInputDisabled}}disabled{{/if}} />
+        <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.DamageBonus"}}</span>
+        {{> bmItemLock name="system.damageBonusEnabled" on=item.system.damageBonusEnabled}}
+      </div>
+      <div class="bm-item-stat">
+        <input class="bm-item-circle" type="number" name="system.damagePenetration" value="{{item.system.damagePenetration}}" min="0" step="1" data-dtype="Number" data-tooltip="{{localize 'BLOODMAN.ItemSheet.DamagePenetrationTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.DamagePenetrationTooltip'}}" {{#if damagePenetrationInputDisabled}}disabled{{/if}} />
+        <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.DamagePenetration"}}</span>
+        {{> bmItemLock name="system.damagePenetrationEnabled" on=item.system.damagePenetrationEnabled}}
+      </div>
 
       <div class="bm-item-checks">
         <label class="bm-item-check">
@@ -91,6 +101,14 @@
           <input type="checkbox" name="system.ignoreArmor" {{checked item.system.ignoreArmor}} />
           <span>{{localize "BLOODMAN.ItemSheet.IgnoreArmor"}}</span>
         </label>
+        {{#if showDamageBonusScope}}
+          <label class="bm-item-bonus-scope" data-tooltip="{{localize 'BLOODMAN.ItemSheet.DamageBonusScopeTooltip'}}">
+            <span class="bm-item-label">{{localize "BLOODMAN.ItemSheet.DamageBonusScope"}}</span>
+            <select name="system.damageBonusScope">
+              {{#each damageBonusScopeOptions}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+            </select>
+          </label>
+        {{/if}}
       </div>
 
       <div class="bm-item-stat">
