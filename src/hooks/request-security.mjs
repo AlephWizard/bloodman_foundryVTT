@@ -102,6 +102,12 @@ export async function authorizeSystemRequest(rawData, senderId, gameRef = global
   const type = String(data.type || "");
   if (ACTOR_REQUEST_TYPES.has(type)) return { data, context };
   if (type === "damageApplied") return isPrivilegedRequester(requester) ? { data, context } : null;
+  // Visual only: the "0" over a token after a hit with no damage. Sent by whoever applied the
+  // damage, the GM or the owner of the target.
+  if (type === "tokenDamageAbsorbed") {
+    const actor = await resolveRequestActor({ uuid: data.actorUuid }, gameRef);
+    return actor && userOwnsDocument(actor, requester) ? { data, context } : null;
+  }
   if (type === "adjustChaosDice") {
     const delta = Number(data.delta);
     if (!Number.isFinite(delta) || delta === 0) return null;

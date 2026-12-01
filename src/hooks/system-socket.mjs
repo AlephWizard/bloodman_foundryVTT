@@ -11,6 +11,7 @@ export function buildSystemSocketHooks({
   handleDamageSplitPopupMessage,
   handlePowerUsePopupMessage,
   handleDamageAppliedMessage,
+  handleTokenDamageAbsorbedMessage,
   handleDamageRerollRequest,
   handleVitalResourceUpdateRequest,
   handleActorSheetUpdateRequest,
@@ -37,6 +38,9 @@ export function buildSystemSocketHooks({
     : async () => {};
   const onDamageApplied = typeof handleDamageAppliedMessage === "function"
     ? handleDamageAppliedMessage
+    : async () => {};
+  const onTokenDamageAbsorbed = typeof handleTokenDamageAbsorbedMessage === "function"
+    ? handleTokenDamageAbsorbedMessage
     : async () => {};
   const onDamageReroll = typeof handleDamageRerollRequest === "function"
     ? handleDamageRerollRequest
@@ -88,6 +92,10 @@ export function buildSystemSocketHooks({
       }
       if (data.type === "damageApplied") {
         await onDamageApplied(data);
+        return;
+      }
+      if (data.type === "tokenDamageAbsorbed") {
+        await onTokenDamageAbsorbed(data);
         return;
       }
       if (data.type === "rerollDamage") {

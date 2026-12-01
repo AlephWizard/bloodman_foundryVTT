@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   breathFactor,
+  createTokenFeedbackController,
   heartbeatIntensity,
   isLowPv,
   mixColor,
@@ -34,5 +35,35 @@ assert.ok(Math.abs(heartbeatIntensity(1.12) - 1) < 1e-9);
 assert.equal(readCriticalKind({ flavor: '<div class="bm-char-roll-title bm-char-roll-title--crit-success">' }), "success");
 assert.equal(readCriticalKind({ flavor: '<div class="bm-char-roll-title--crit-failure">' }), "failure");
 assert.equal(readCriticalKind({ flavor: "Réussite" }), null);
+
+// Hit with no damage: a silver "0" rises over each token of the actor, without any PV change.
+{
+  const texts = [];
+  class FakeText {
+    constructor(label, style) {
+      this.label = label;
+      this.style = style;
+      this.position = { y: 0, set(x, y) { this.x = x; this.y = y; } };
+      this.scale = { set() {} };
+      this.anchor = { set() {} };
+      texts.push(this);
+    }
+  }
+  const children = [];
+  const token = { visible: true, w: 100, h: 100, addChild: child => children.push(child) };
+  const controller = createTokenFeedbackController({
+    getCanvas: () => ({ app: { ticker: { add() {}, remove() {} } }, tokens: { placeables: [token] } }),
+    getPixi: () => ({ Text: FakeText }),
+    prefersReducedMotion: () => false
+  });
+  controller.onDamageAbsorbed({ isToken: true, token: { object: token } });
+  assert.equal(texts.length, 1);
+  assert.equal(texts[0].label, "0");
+  assert.equal(texts[0].style.fill, 0xc9ced6, "The 0 is silver, like the armour");
+  assert.equal(children[0], texts[0]);
+
+  controller.onDamageAbsorbed({ isToken: false, getActiveTokens: () => [token, { ...token, visible: false }] });
+  assert.equal(texts.length, 2, "Hidden tokens show nothing");
+}
 
 console.log("token-feedback.test.mjs: OK");

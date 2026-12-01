@@ -1262,6 +1262,9 @@ export async function applyDamageToActor(targetActor, damage, options = {}) {
   );
   // Killing blow: real damage taken while already at 0 PV.
   if (current <= 0 && finalDamage > 0) globalThis.Hooks?.callAll?.("bloodmanKillingBlow", targetActor);
+  // A hit with no real damage (all stopped by the armour): the PV do not move, so the token
+  // animation is triggered here to show a "0".
+  if (finalDamage === 0) globalThis.Hooks?.callAll?.("bloodmanDamageAbsorbed", targetActor);
 
   await postDamageTakenChatMessage({
     name: displayName,

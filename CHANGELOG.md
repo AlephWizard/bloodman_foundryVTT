@@ -10,6 +10,7 @@
 - Coup fatal : un personnage ou un PNJ qui subit des dégâts alors qu'il est déjà à 0 PV meurt. La goutte de sang est remplacée par le crâne de l'état « mort », le jeton devient gris et ne respire plus. Il reste mort tant que ses PV restent à 0.
 - Menu des états, trèfle : plus de clignotement au survol (le bouton ne change plus de taille sous la souris).
 - Jetons : chiffres flottants au-dessus du jeton (« −5 » en rouge, « +3 » en vert) quand ses PV changent.
+- Jetons : un coup entièrement arrêté par l'armure affiche aussi son chiffre, un « 0 » argenté au-dessus du jeton, visible par tous les joueurs.
 - Jetons : à 0 PV, le personnage est à terre et non mort (tremblement, éclair rouge, puis un peu de couleur en moins et légère transparence, la respiration continue). Avec l'état « mort », le jeton devient entièrement gris, plus transparent, et ne respire plus.
 - Jetons : les jetons encore en vie respirent doucement (réglage client « Bloodman : respiration des jetons »).
 - Voile de blessure : les bords de l'écran du joueur rougissent quand son personnage passe sous la moitié de ses PV, de plus en plus fort, avec un éclair à chaque coup (réglage client « Bloodman : voile de blessure »).

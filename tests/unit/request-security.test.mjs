@@ -38,6 +38,9 @@ async function run() {
     assert.equal(await authorizeSystemRequest({ type: "damageApplied", attackerUserId: "other" }, "player"), null);
     assert.equal((await authorizeSystemRequest({ type: "damageApplied", attackerUserId: "player" }, "gm")).data.attackerUserId, "player", "GM confirmation retains intended recipient");
     assert.equal(await authorizeSystemRequest({ type: "damageConfigPopup", actorId: "target", requesterUserId: "gm" }, "player"), null);
+    assert.ok(await authorizeSystemRequest({ type: "tokenDamageAbsorbed", actorUuid: "Actor.target" }, "gm"), "The GM announces a 0 on any token");
+    assert.ok(await authorizeSystemRequest({ type: "tokenDamageAbsorbed", actorUuid: "Actor.target" }, "other"), "The owner of the target announces its 0");
+    assert.equal(await authorizeSystemRequest({ type: "tokenDamageAbsorbed", actorUuid: "Actor.target" }, "player"), null, "Nobody else can announce a 0");
     assert.equal((await authorizeSystemRequest({ type: "powerUsePopup", actorId: "own", itemId: "power", requesterUserId: "gm" }, "player")).data.requesterUserId, "player");
     const ownPopup = await authorizeSystemRequest({ type: "damageConfigPopup", actorId: "own", requestId: "shared", eventId: "event" }, "player");
     const otherPopup = await authorizeSystemRequest({ type: "damageConfigPopup", actorId: "target", requestId: "shared", eventId: "event" }, "other");

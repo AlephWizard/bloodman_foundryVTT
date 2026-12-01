@@ -1,6 +1,6 @@
 // Token animations on the battle map, in the spirit of the sheet portrait:
 // - PV lost: short shake and red flash, a red number rises over the token; PV regained: soft green
-//   glow and a green number.
+//   glow and a green number. A hit with no damage (all stopped by the armour) shows a silver "0".
 // - PV falling to 0: the character is down, not dead (a second blow kills): shake, red flash, then
 //   the token keeps a little of its colour, a bit transparent, and still breathes.
 // - Dead (the "dead" status of the system): fully grey, more transparent, no more breathing.
@@ -20,6 +20,7 @@ const LOW_PV_PERIOD_MS = 1400;
 const BREATH_PERIOD_MS = 3800;
 const BREATH_AMPLITUDE = 0.014;
 const HIT_TINT = 0xff4a4a;
+const ZERO_DAMAGE_FILL = 0xc9ced6;
 const HEAL_TINT = 0x7dffa0;
 const LOW_TINT = 0xff6060;
 const DOWN_ALPHA = 0.8;
@@ -239,16 +240,18 @@ export function createTokenFeedbackController({
     startTicker();
   }
 
-  // Floating number: "-5" in red or "+3" in green rises over the token and fades away.
+  // Floating number: "-5" in red or "+3" in green rises over the token and fades away. A "0" (hit
+  // with no damage) is silver, the colour of the armour.
   function playNumber(token, delta) {
     const PIXIClass = getPixi();
-    if (!token?.visible || !PIXIClass?.Text || !Number.isFinite(delta) || delta === 0 || prefersReducedMotion()) return;
+    if (!token?.visible || !PIXIClass?.Text || !Number.isFinite(delta) || prefersReducedMotion()) return;
     const size = Math.max(18, Math.min(token.w || 100, token.h || 100) * 0.3);
-    const text = new PIXIClass.Text(`${delta > 0 ? "+" : "−"}${Math.abs(delta)}`, {
+    const label = delta === 0 ? "0" : `${delta > 0 ? "+" : "−"}${Math.abs(delta)}`;
+    const text = new PIXIClass.Text(label, {
       fontFamily: "Oswald, Arial Narrow, sans-serif",
       fontSize: size,
       fontWeight: "700",
-      fill: delta > 0 ? 0x6fe39a : 0xff5a5a,
+      fill: delta === 0 ? ZERO_DAMAGE_FILL : (delta > 0 ? 0x6fe39a : 0xff5a5a),
       stroke: 0x000000,
       strokeThickness: Math.max(3, size * 0.12)
     });
@@ -381,6 +384,10 @@ export function createTokenFeedbackController({
     },
     onUpdateToken(tokenDocument) {
       checkToken(tokenDocument?.object);
+    },
+    // Hit with no damage: the PV do not change, so the "0" is played on request.
+    onDamageAbsorbed(actor) {
+      for (const token of tokensOfActor(actor)) playNumber(token, 0);
     },
     onCreateChatMessage(message) {
       const kind = readCriticalKind(message);

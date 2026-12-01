@@ -141,6 +141,22 @@ async function run() {
     assert.equal(carryingResult.paInitial, 3, "Bag protections give no armour, worn ones still do");
     assert.equal(carryingResult.finalDamage, 5);
     assert.equal(carrying.items.length, 4, "No protection is removed from the actor");
+
+    // A hit fully stopped by the armour announces a "0" for the token animation.
+    const previousHooks = globalThis.Hooks;
+    const announced = [];
+    globalThis.Hooks = { callAll: (name, actor) => announced.push([name, actor?.id]) };
+    try {
+      const armored = buildActor({ id: "armored", name: "Cible", type: "personnage", currentPv: 10, pa: 4 });
+      const stopped = await applyDamageToActor(armored, 3, { penetration: 0 });
+      assert.equal(stopped.finalDamage, 0);
+      assert.deepEqual(announced, [["bloodmanDamageAbsorbed", "armored"]]);
+      announced.length = 0;
+      await applyDamageToActor(buildActor({ id: "hurt", name: "Cible", type: "personnage", currentPv: 10, pa: 1 }), 3, { penetration: 0 });
+      assert.deepEqual(announced, [], "Real damage plays the usual animation, not the 0");
+    } finally {
+      globalThis.Hooks = previousHooks;
+    }
   });
 }
 

@@ -2741,6 +2741,11 @@ const systemSocketHooks = buildSystemSocketHooks({
   handleDamageSplitPopupMessage,
   handlePowerUsePopupMessage,
   handleDamageAppliedMessage,
+  handleTokenDamageAbsorbedMessage: async data => {
+    const actorUuid = String(data?.actorUuid || "");
+    const actor = actorUuid && typeof globalThis.fromUuid === "function" ? await globalThis.fromUuid(actorUuid) : null;
+    if (actor?.documentName === "Actor") tokenFeedback.onDamageAbsorbed(actor);
+  },
   handleDamageRerollRequest,
   handleVitalResourceUpdateRequest,
   handleHealActorRequest,
@@ -3018,6 +3023,12 @@ Hooks.on("bloodmanKillingBlow", actor => {
   void getZeroPvStatusController().markActorDead(actor).catch(error => {
     bmLog.warn("killing blow status failed", { actorId: actor?.id || "", error });
   });
+});
+// Hit with no damage (all stopped by the armour): a "0" over the token, here and for the others.
+Hooks.on("bloodmanDamageAbsorbed", actor => {
+  tokenFeedback.onDamageAbsorbed(actor);
+  const actorUuid = String(actor?.uuid || "");
+  if (actorUuid && hasSocket()) socketEmit(SYSTEM_SOCKET, { type: "tokenDamageAbsorbed", actorUuid });
 });
 Hooks.on("updateUser", user => woundVignette.onUpdateUser(user));
 Hooks.once("ready", () => woundVignette.onReady());
