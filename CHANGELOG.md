@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.17.0 (1er décembre 2026)
 
 - Armure : seules les protections de la colonne de gauche comptent leurs PA. Une protection rangée dans le sac reste visible sur la fiche, mais ses PA ne réduisent plus les dégâts.
 - Chat : les jets de soin retrouvent la carte Bloodman (le nom en gras de la phrase de soin les faisait prendre pour la carte d'un autre module).
