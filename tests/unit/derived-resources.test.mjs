@@ -125,6 +125,20 @@ function run() {
   });
   assert.deepEqual(lockedTotals, { PHY: 2, ESP: 0, MOU: -1 });
 
+  // Rule of the game: the weight of an item (inventorySlots) only counts the places it takes in the
+  // bag. It never changes MOU; only a MOU value with its lock switched on does.
+  const weightTotals = computeItemCharacteristicBonusTotals({
+    items: [
+      { type: "arme", system: { inventorySlots: 6, characteristicBonuses: {} } },
+      { type: "arme", system: { inventorySlots: 3, characteristicBonusToggles: { MOU: false }, characteristicBonuses: { MOU: -24 } } },
+      { type: "armure", system: { inventorySlots: 2, characteristicBonusToggles: { MOU: true }, characteristicBonuses: { MOU: -5 } } }
+    ],
+    characteristics,
+    characteristicBonusItemTypes: types,
+    isBonusEnabled: value => value === true
+  });
+  assert.equal(weightTotals.MOU, -5, "Only the switched-on MOU malus counts, never the weight");
+
   assert.deepEqual(
     computeNormalizedMoveGauge({
       max: 6.8,
