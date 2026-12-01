@@ -262,8 +262,11 @@ export function createZeroPvStatusController({
       return true;
     }
     for (const tokenDoc of tokenDocs) {
-      if (bleeding) await setTokenStatusEffect(tokenDoc, bleeding, false, bleedingFamily);
-      await setTokenStatusEffect(tokenDoc, dead, true, deadFamily);
+      const lockKey = getStatusEffectSyncLockKey(tokenDoc, tokenDoc?.actor || actor, ["bloodman-zero-pv-state"]);
+      await runStatusEffectSyncLocked(lockKey, async () => {
+        if (bleeding) await setTokenStatusEffect(tokenDoc, bleeding, false, bleedingFamily);
+        await setTokenStatusEffect(tokenDoc, dead, true, deadFamily);
+      });
       if (typeof tokenDoc?.object?.drawEffects === "function") {
         tokenDoc.object.drawEffects();
         applyTransparentTokenEffectBackground(tokenDoc.object);
@@ -304,16 +307,25 @@ export function createZeroPvStatusController({
     const targetDocs = tokenDocs.length ? tokenDocs : [{ actor, actorLink: true, id: actor.id }];
 
     for (const tokenDoc of targetDocs) {
-      const pvCurrent = getTokenCurrentPv(tokenDoc);
-      const desired = automaticZeroPv && Number.isFinite(pvCurrent) ? pvCurrent <= 0 : Boolean(active);
-      const options = { automaticZeroPv,
-        isCurrent: automaticZeroPv ? () => (getTokenCurrentPv(tokenDoc) <= 0) === desired : undefined };
-      const okPrimary = await setTokenStatusEffect(tokenDoc, primaryEffect, desired, primaryFamily, options);
-      changed = changed || okPrimary;
-      if (secondaryEffect) {
-        const okSecondary = await setTokenStatusEffect(tokenDoc, secondaryEffect, false, secondaryFamily, options);
-        changed = changed || okSecondary;
-      }
+      // Same queue as the 0 PV sync and the killing blow, so they never cross each other.
+      const lockKey = getStatusEffectSyncLockKey(tokenDoc, tokenDoc?.actor || actor, ["bloodman-zero-pv-state"]);
+      const result = await runStatusEffectSyncLocked(lockKey, async () => {
+        const pvCurrent = getTokenCurrentPv(tokenDoc);
+        const desired = automaticZeroPv && Number.isFinite(pvCurrent) ? pvCurrent <= 0 : Boolean(active);
+        const options = { automaticZeroPv,
+          isCurrent: automaticZeroPv ? () => (getTokenCurrentPv(tokenDoc) <= 0) === desired : undefined };
+        // A character killed by a blow taken at 0 PV keeps the dead status: no bleeding then.
+        const tokenActor = tokenDoc?.actor || actor;
+        const keepDead = actorType === "personnage" && desired && Number.isFinite(pvCurrent) && pvCurrent <= 0
+          && Boolean((tokenActor && actorHasStatusInFamily(tokenActor, deadFamily)) || tokenHasStatusInFamily(tokenDoc, deadFamily));
+        let stepChanged = await setTokenStatusEffect(tokenDoc, primaryEffect, keepDead ? false : desired, primaryFamily, options);
+        if (secondaryEffect && !keepDead) {
+          const okSecondary = await setTokenStatusEffect(tokenDoc, secondaryEffect, false, secondaryFamily, options);
+          stepChanged = stepChanged || okSecondary;
+        }
+        return stepChanged;
+      });
+      changed = changed || Boolean(result);
       if (typeof tokenDoc?.object?.drawEffects === "function") {
         tokenDoc.object.drawEffects();
         applyTransparentTokenEffectBackground(tokenDoc.object);
