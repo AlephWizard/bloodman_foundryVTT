@@ -89,6 +89,21 @@ export async function rememberAppliedDamage(document, data, target, result, shar
   });
 }
 
+// What a reroll changes besides the PV, like a first hit does: a "0" over the token when nothing
+// gets through the armour, and the killing blow (real damage taken at 0 PV) gained or lost. Both
+// hits are judged on the PV the target had before the replaced hit.
+function announceRerollOutcome(document, result) {
+  const hooks = globalThis.Hooks;
+  if (typeof hooks?.callAll !== "function") return;
+  const actor = document?.actor || document;
+  const pvBeforeHit = result.hpBefore + result.previousAppliedDamage;
+  const wasKillingBlow = pvBeforeHit <= 0 && nonNegative(result.previousFinalDamage) > 0;
+  const isKillingBlow = pvBeforeHit <= 0 && result.finalDamage > 0;
+  if (result.finalDamage === 0 && result.share > 0) hooks.callAll("bloodmanDamageAbsorbed", actor);
+  if (isKillingBlow && !wasKillingBlow) hooks.callAll("bloodmanKillingBlow", actor);
+  if (wasKillingBlow && !isKillingBlow) hooks.callAll("bloodmanKillingBlowUndone", actor);
+}
+
 export async function applyDamageReroll({
   document, data, target, currentHp, maxHp, hpPath,
   paInitial = 0, penetration = 0, share = 0
@@ -132,6 +147,7 @@ export async function applyDamageReroll({
       [`${LEDGER_PATH}.${key}`]: { at: Date.now(), revision, share: nonNegative(share), finalDamage, appliedDamage,
         penetration: result.penetration, ignoreArmor, requestId }
     }, { bloodmanAllowVitalResourceUpdate: true });
+    announceRerollOutcome(document, result);
     return result;
   });
 }

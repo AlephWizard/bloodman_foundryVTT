@@ -17,7 +17,39 @@ function reroll(document, { revision = 1, share = 8, requestId = "reroll", data 
   });
 }
 
+async function verifyRerollAnnouncements() {
+  const previousHooks = globalThis.Hooks;
+  const calls = [];
+  globalThis.Hooks = { callAll: (name, actor) => calls.push([name, actor?.id]) };
+  try {
+    // Killing blow (5 damage taken at 0 PV) replaced by a roll stopped by the armour: a "0" and
+    // the character is no longer dead.
+    const fallen = createDamageActor({ id: "fallen", hp: 0, pa: 5 });
+    await rememberAppliedDamage(fallen, initialData, target, { finalDamage: 5, hpBefore: 0, hpAfter: 0, penetration: 0 }, 10);
+    const saved = await reroll(fallen, { share: 3, paInitial: 5 });
+    assert.equal(saved.finalDamage, 0);
+    assert.equal(saved.hpAfter, 0);
+    assert.deepEqual(calls, [["bloodmanDamageAbsorbed", "fallen"], ["bloodmanKillingBlowUndone", "fallen"]]);
+
+    // The next reroll gets through the armour again: the blow taken at 0 PV kills.
+    calls.length = 0;
+    const killed = await reroll(fallen, { revision: 2, share: 9, paInitial: 5, requestId: "reroll-kill" });
+    assert.equal(killed.finalDamage, 4);
+    assert.deepEqual(calls, [["bloodmanKillingBlow", "fallen"]]);
+
+    // A plain reroll above 0 PV announces nothing.
+    calls.length = 0;
+    const standing = createDamageActor({ id: "standing", hp: 14 });
+    await seed(standing);
+    await reroll(standing);
+    assert.deepEqual(calls, []);
+  } finally {
+    globalThis.Hooks = previousHooks;
+  }
+}
+
 async function run() {
+  await verifyRerollAnnouncements();
   const actor = createDamageActor();
   await seed(actor);
   const first = await reroll(actor);

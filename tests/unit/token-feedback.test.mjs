@@ -64,6 +64,46 @@ assert.equal(readCriticalKind({ flavor: "Réussite" }), null);
 
   controller.onDamageAbsorbed({ isToken: false, getActiveTokens: () => [token, { ...token, visible: false }] });
   assert.equal(texts.length, 2, "Hidden tokens show nothing");
+  assert.ok(texts[1].position.y > texts[0].position.y, "Two numbers at the same moment are stacked, not drawn on each other");
+}
+
+// Chat card hover: the ring goes away when the card leaves the page, even without "mouseleave".
+{
+  let tick = null;
+  const rings = [];
+  class FakeGraphics {
+    constructor() {
+      this.position = { set() {} };
+      this.destroyed = false;
+      rings.push(this);
+    }
+    lineStyle() {}
+    drawCircle() {}
+    destroy() { this.destroyed = true; }
+  }
+  const token = { id: "speaker", visible: true, w: 100, h: 100, addChild() {} };
+  const controller = createTokenFeedbackController({
+    getCanvas: () => ({
+      app: { ticker: { add(callback) { tick = callback; }, remove() { tick = null; } } },
+      scene: { id: "scene" },
+      tokens: { placeables: [], get: id => (id === "speaker" ? token : null) }
+    }),
+    getPixi: () => ({ Graphics: FakeGraphics }),
+    isBreathingEnabled: () => false,
+    prefersReducedMotion: () => false
+  });
+  const message = { speaker: { token: "speaker", scene: "scene" } };
+  const card = { isConnected: true };
+  controller.onChatMessageHover(message, true, card);
+  assert.equal(rings.length, 1);
+  tick();
+  assert.equal(rings[0].destroyed, false);
+  card.isConnected = false;
+  tick();
+  assert.equal(rings[0].destroyed, true, "A deleted card does not leave its ring on the token");
+  controller.onChatMessageHover(message, true, { isConnected: true });
+  controller.onChatMessageHover(message, false);
+  assert.equal(rings[1].destroyed, true, "Leaving the card still removes the ring");
 }
 
 console.log("token-feedback.test.mjs: OK");

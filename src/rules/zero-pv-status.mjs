@@ -277,6 +277,39 @@ export function createZeroPvStatusController({
     return true;
   }
 
+  // A reroll replaces a killing blow by a hit with no damage: the character is down again, not dead
+  // (dead removed, bleeding back while the PV stay at 0). An NPC at 0 PV stays dead by its own rule.
+  async function clearKillingBlowDeath(actor) {
+    if (actor?.type !== "personnage") return false;
+    const dead = getDeadStatusEffect();
+    if (!dead) return false;
+    const bleeding = getBleedingStatusEffect();
+    const bleedingFamily = buildStatusFamilyIds(bleeding, PLAYER_ZERO_PV_STATUS_CANDIDATES);
+    const deadFamily = getNpcDeadStatusFamilyIds(dead);
+    const tokenDocs = actor.isToken ? [actor.token].filter(Boolean) : getTokenDocumentsForActor(actor);
+    if (!tokenDocs.length) {
+      if (typeof actor.toggleStatusEffect !== "function") return false;
+      await actor.toggleStatusEffect(dead.id, { active: false });
+      if (bleeding?.id && Number(actor.system?.resources?.pv?.current) <= 0) {
+        await actor.toggleStatusEffect(bleeding.id, { active: true, overlay: false });
+      }
+      return true;
+    }
+    for (const tokenDoc of tokenDocs) {
+      const lockKey = getStatusEffectSyncLockKey(tokenDoc, tokenDoc?.actor || actor, ["bloodman-zero-pv-state"]);
+      await runStatusEffectSyncLocked(lockKey, async () => {
+        await setTokenStatusEffect(tokenDoc, dead, false, deadFamily);
+        if (bleeding && getTokenCurrentPv(tokenDoc) <= 0) await setTokenStatusEffect(tokenDoc, bleeding, true, bleedingFamily);
+      });
+      if (typeof tokenDoc?.object?.drawEffects === "function") {
+        tokenDoc.object.drawEffects();
+        applyTransparentTokenEffectBackground(tokenDoc.object);
+      }
+      if (tokenDoc.actorLink) break;
+    }
+    return true;
+  }
+
   async function syncZeroPvStatusForActor(actor) {
     const actorType = actor?.type || "";
     if (actorType !== "personnage" && actorType !== "personnage-non-joueur") return;
@@ -370,6 +403,7 @@ export function createZeroPvStatusController({
     syncNpcDeadStatusToZeroPvFromActiveEffect,
     syncZeroPvStatusForActor,
     markActorDead,
+    clearKillingBlowDeath,
     syncInjuredStateStatusForActor,
     resolveInjuredStateActive,
     syncZeroPvBodyStateForToken,

@@ -1,5 +1,12 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Relance des dégâts : une relance entièrement arrêtée par l'armure affiche aussi le « 0 » au-dessus du jeton.
+- Relance des dégâts : une relance qui remplace un coup fatal par un coup sans dégâts rend le personnage « à terre » au lieu de mort. À l'inverse, une relance qui fait de vrais dégâts à un personnage à 0 PV le tue.
+- Jetons : deux chiffres qui partent en même temps sur un jeton s'affichent l'un sous l'autre au lieu de se superposer.
+- Chat : le cercle de survol ne reste plus sur le jeton quand le message survolé est supprimé.
+
 ## 0.17.0 (1er décembre 2026)
 
 - Armure : seules les protections de la colonne de gauche comptent leurs PA. Une protection rangée dans le sac reste visible sur la fiche, mais ses PA ne réduisent plus les dégâts.

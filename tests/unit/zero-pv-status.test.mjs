@@ -265,6 +265,13 @@ async function run() {
   assert.equal(await playerController.syncNpcDeadStatusToZeroPvForToken(automaticTokenOverride), false);
   assert.equal(getProperty(automaticTokenOverride, "delta.system.resources.pv.current"), 20);
 
+  // A reroll that cancels the killing blow: dead removed, bleeding back while the PV stay at 0.
+  const revivedToken = createTokenDoc({ id: "revived-token", actor: playerActor, statuses: ["dead"], deltaPv: 0 });
+  revivedToken.actor = { ...playerActor, isToken: true, token: revivedToken };
+  assert.equal(await playerController.clearKillingBlowDeath(revivedToken.actor), true);
+  assert.deepEqual(revivedToken.statuses, ["bleeding"]);
+  assert.equal(await playerController.clearKillingBlowDeath({ type: "personnage-non-joueur" }), false, "An NPC at 0 PV stays dead");
+
   assert.equal(playerController.resolveInjuredStateActive("injured"), true);
   assert.equal(playerController.resolveInjuredStateActive("other"), false);
   await verifyDelayedAutomaticEffects(true);

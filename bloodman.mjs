@@ -3024,6 +3024,13 @@ Hooks.on("bloodmanKillingBlow", actor => {
     bmLog.warn("killing blow status failed", { actorId: actor?.id || "", error });
   });
 });
+// A reroll that replaces the killing blow by a hit with no damage: the character is down again.
+Hooks.on("bloodmanKillingBlowUndone", actor => {
+  if (!game.user?.isGM && !actor?.isOwner) return;
+  void getZeroPvStatusController().clearKillingBlowDeath(actor).catch(error => {
+    bmLog.warn("killing blow undo failed", { actorId: actor?.id || "", error });
+  });
+});
 // Hit with no damage (all stopped by the armour): a "0" over the token, here and for the others.
 Hooks.on("bloodmanDamageAbsorbed", actor => {
   tokenFeedback.onDamageAbsorbed(actor);
@@ -3036,8 +3043,8 @@ Hooks.on("createChatMessage", message => tokenFeedback.onCreateChatMessage(messa
 Hooks.on("renderChatMessageHTML", (message, html) => {
   const element = html instanceof HTMLElement ? html : html?.[0];
   if (!(element instanceof HTMLElement) || !(message?.speaker?.token || message?.speaker?.actor)) return;
-  element.addEventListener("mouseenter", () => tokenFeedback.onChatMessageHover(message, true));
-  element.addEventListener("mouseleave", () => tokenFeedback.onChatMessageHover(message, false));
+  element.addEventListener("mouseenter", () => tokenFeedback.onChatMessageHover(message, true, element));
+  element.addEventListener("mouseleave", () => tokenFeedback.onChatMessageHover(message, false, element));
 });
 Hooks.on("controlToken", tokenHudLifecycleHooks.onControlToken);
 Hooks.once("ready", tokenHudLifecycleHooks.onReadyTokenHudPatches);

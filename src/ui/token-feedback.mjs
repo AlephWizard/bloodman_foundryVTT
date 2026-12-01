@@ -124,10 +124,21 @@ export function createTokenFeedbackController({
     token.renderFlags?.set?.({ refreshMesh: true, refreshPosition: true, refreshState: true });
   }
 
-  function addOverlay(token, graphics, update, duration) {
+  function addOverlay(token, graphics, update, duration, kind = "") {
     token.addChild(graphics);
-    overlays.add({ graphics, update, duration, startedAt: Date.now() });
+    overlays.add({ token, kind, graphics, update, duration, startedAt: Date.now() });
     startTicker();
+  }
+
+  // Numbers started at the same moment on a token (a reroll gives back PV and shows its "0") are
+  // stacked under each other instead of being drawn on top of each other.
+  function countRecentNumbers(token) {
+    const now = Date.now();
+    let count = 0;
+    for (const overlay of overlays) {
+      if (overlay.token === token && overlay.kind === "number" && now - overlay.startedAt < NUMBER_MS * 0.5) count += 1;
+    }
+    return count;
   }
 
   function tick() {
@@ -199,8 +210,10 @@ export function createTokenFeedbackController({
       }
       overlay.update(overlay.graphics, t);
     }
-    for (const [token, graphics] of highlights) {
-      if (graphics.destroyed || token.destroyed) {
+    for (const [token, { graphics, element }] of highlights) {
+      // The chat card was deleted or redrawn under the pointer: no "mouseleave" will come.
+      if (graphics.destroyed || token.destroyed || element?.isConnected === false) {
+        if (!graphics.destroyed) graphics.destroy?.();
         highlights.delete(token);
         continue;
       }
@@ -256,13 +269,13 @@ export function createTokenFeedbackController({
       strokeThickness: Math.max(3, size * 0.12)
     });
     text.anchor?.set?.(0.5, 1);
-    const startY = (token.h || 100) * 0.1;
+    const startY = ((token.h || 100) * 0.1) + (countRecentNumbers(token) * size * 0.95);
     text.position.set((token.w || 100) / 2, startY);
     addOverlay(token, text, (graphics, t) => {
       graphics.position.y = startY - ((token.h || 100) * 0.35 * t);
       graphics.alpha = t < 0.6 ? 1 : 1 - ((t - 0.6) / 0.4);
       graphics.scale.set(t < 0.12 ? 0.6 + (t / 0.12) * 0.5 : 1.1 - Math.min(0.1, (t - 0.12)));
-    }, NUMBER_MS);
+    }, NUMBER_MS, "number");
   }
 
   function playRing(token, kind) {
@@ -342,11 +355,11 @@ export function createTokenFeedbackController({
     return token;
   }
 
-  function setHighlight(token, on) {
+  function setHighlight(token, on, element = null) {
     const existing = highlights.get(token);
     if (!on) {
       if (existing) {
-        existing.destroy?.();
+        existing.graphics.destroy?.();
         highlights.delete(token);
       }
       return;
@@ -359,7 +372,7 @@ export function createTokenFeedbackController({
     graphics.drawCircle(0, 0, radius);
     graphics.position.set((token.w || 100) / 2, (token.h || 100) / 2);
     token.addChild(graphics);
-    highlights.set(token, graphics);
+    highlights.set(token, { graphics, element });
     startTicker();
   }
 
@@ -396,9 +409,9 @@ export function createTokenFeedbackController({
       if (token) playRing(token, kind);
     },
     // Hovering a chat card lights up the token that sent it, as long as the pointer stays on it.
-    onChatMessageHover(message, on) {
+    onChatMessageHover(message, on, element = null) {
       const token = speakerToken(message);
-      if (token) setHighlight(token, on);
+      if (token) setHighlight(token, on, element);
     },
     refreshBreathing() {
       startTicker();
