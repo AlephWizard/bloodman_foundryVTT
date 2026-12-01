@@ -21,7 +21,6 @@
             <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
             <div class="item-body bm-item-text">
               <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
-                  {{#if this.characteristicChips.length}}<div class="bm-item-modifiers{{#if this.isStowedProtection}} is-inactive{{/if}}"{{#if this.isStowedProtection}} data-tooltip="{{localize 'BLOODMAN.Equipment.StowedProtection'}}"{{/if}}>{{#each this.characteristicChips}}<span class="{{this.className}}">{{this.label}}</span>{{/each}}</div>{{/if}}
               {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
             </div>
             <div class="item-actions bm-item-actions">
@@ -67,7 +66,6 @@
             <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
             <div class="item-body bm-item-text">
               <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
-                  {{#if this.characteristicChips.length}}<div class="bm-item-modifiers{{#if this.isStowedProtection}} is-inactive{{/if}}"{{#if this.isStowedProtection}} data-tooltip="{{localize 'BLOODMAN.Equipment.StowedProtection'}}"{{/if}}>{{#each this.characteristicChips}}<span class="{{this.className}}">{{this.label}}</span>{{/each}}</div>{{/if}}
               {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
             </div>
             <div class="item-actions bm-item-actions">

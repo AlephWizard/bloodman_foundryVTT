@@ -1,28 +1,3 @@
-import { isItemCharacteristicBonusEnabled } from "../rules/item-bonus-toggles.mjs";
-
-const CHARACTERISTIC_CHIP_ORDER = ["MEL", "VIS", "PHY", "ESP", "MOU", "ADR", "PER", "SOC", "SAV"];
-const CHARACTERISTIC_CHIP_ITEM_TYPES = new Set(["arme", "objet", "protection", "aptitude", "pouvoir"]);
-
-// Active characteristic bonuses and maluses of an item, as chips of its row ("MOU −10" for the
-// movement malus of a protection, "ADR +5"...).
-export function buildCharacteristicChips(item) {
-  if (!CHARACTERISTIC_CHIP_ITEM_TYPES.has(String(item?.type || ""))) return [];
-  const system = item?.system || {};
-  const chips = [];
-  for (const key of CHARACTERISTIC_CHIP_ORDER) {
-    const value = Math.round(Number(system?.characteristicBonuses?.[key]));
-    if (!Number.isFinite(value) || value === 0 || !isItemCharacteristicBonusEnabled(system, key)) continue;
-    chips.push({
-      key,
-      value,
-      label: `${key} ${value > 0 ? "+" : "−"}${Math.abs(value)}`,
-      className: value > 0 ? "bm-mod-bonus" : "bm-mod-malus",
-      tooltip: value > 0 ? `Bonus de ${key}` : `Malus de ${key}`
-    });
-  }
-  return chips;
-}
-
 export function createItemDisplayDataBuilder({
   isPowerUsableEnabled = value => Boolean(value),
   formatMultilineTextToHtml = value => String(value || ""),
@@ -37,7 +12,6 @@ export function createItemDisplayDataBuilder({
     data._id = data._id ?? item?.id;
     data.usableEnabled = isPowerUsableEnabled(item?.system?.usableEnabled);
     data.displayNoteHtml = formatMultilineTextToHtml(resolveItemNote(item));
-    data.characteristicChips = buildCharacteristicChips(item);
 
     const singleUseDisplay = resolveItemSingleUseDisplayData(data.system || item?.system || {});
     data.showSingleUseCount = singleUseDisplay.show;

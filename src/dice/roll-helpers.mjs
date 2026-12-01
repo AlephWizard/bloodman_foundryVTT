@@ -5,7 +5,7 @@ import { bmLog } from "../core/logger.mjs";
 import { createBloodmanDialog as createDialog } from "../ui/dialog-rendering.mjs";
 import { SYSTEM_ID, SYSTEM_SOCKET } from "../core/constants.mjs";
 import { toCheckboxBoolean } from "../core/value-normalization.mjs";
-import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionStowedInBag } from "../rules/item-bonus-toggles.mjs";
+import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "../rules/item-bonus-toggles.mjs";
 import { createActorModifierRules } from "../rules/actor-modifiers.mjs";
 import { CHARACTERISTICS } from "../config/actors.mjs";
 import {
@@ -49,7 +49,6 @@ import {
 } from "./damage-dialog-memory.mjs";
 
 export { getWeaponCategory, normalizeWeaponType } from "./weapon-category.mjs";
-import { computeAttackDamageBonuses, resolveAttackCategory } from "../rules/damage-bonuses.mjs";
 // Helpers pour centraliser les jets (caractéristiques et dégâts)
 
 const BONUS_KEYS = new Set(["MEL", "VIS", "ESP", "PHY", "MOU", "ADR", "PER", "SOC", "SAV"]);
@@ -137,7 +136,6 @@ function getItemBonus(actor, key) {
   let total = 0;
   for (const item of actor.items) {
     if (isActorItemLinkedChild(item, actor)) continue;
-    if (isProtectionStowedInBag(item)) continue;
     const type = String(item?.type || "").trim().toLowerCase();
     if (!CHARACTERISTIC_BONUS_ITEM_TYPES.has(type)) continue;
     if (!isItemCharacteristicBonusEnabled(item?.system, characteristicKey)) continue;
@@ -158,25 +156,6 @@ function getRawDamageBonus(actor) {
     if (Number.isFinite(bonus)) total += bonus;
   }
   return total;
-}
-
-// Damage of an attack without the settings window: the die, plus the raw damage and penetration of
-// the item that attacks and the passive bonuses of the character's aptitudes and powers.
-function buildDirectDamageConfig(actor, { formula = "1d4", item = null, attackCategory = "" } = {}) {
-  const normalized = normalizeDamageFormula(formula) || "1d4";
-  const option = getDamageOptionByFormula(normalized) || createCustomDamageOption(normalized, "1d4");
-  const bonuses = computeAttackDamageBonuses({
-    item,
-    items: Array.from(actor?.items || []),
-    attackCategory,
-    isPassiveSource: other => !isActorItemLinkedChild(other, actor)
-  });
-  return {
-    degats: option.label,
-    formula: option.formula,
-    bonusBrut: bonuses.brut + getRawDamageBonus(actor),
-    penetration: bonuses.penetration
-  };
 }
 
 function normalizeCharacteristicKey(value) {
@@ -221,7 +200,6 @@ function getProtectionPA(actor) {
   let total = 0;
   for (const item of actor.items) {
     if (isActorItemLinkedChild(item, actor)) continue;
-    if (isProtectionStowedInBag(item)) continue;
     const type = String(item?.type || "").trim().toLowerCase();
     if (!PA_BONUS_ITEM_TYPES.has(type)) continue;
     const rawPa = Number(item?.system?.pa || 0);
@@ -669,7 +647,7 @@ async function promptDamageConfiguration({
   const normalizedFixedFormula = normalizeDamageFormula(fixedFormula);
   const lockFormulaSelection = Boolean(lockFormula);
   const restrictedFormula = normalizedFixedFormula || normalizedDefaultFormula;
-  const rememberedConfig = rememberConfig ? getRememberedDamageDialogConfig() : null;
+  const rememberedConfig = getRememberedDamageDialogConfig();
   const selectedFormula = lockFormulaSelection
     ? restrictedFormula
     : normalizedDefaultFormula;
@@ -1679,11 +1657,15 @@ export async function doDamageRoll(actor, item) {
 
   const rawDie = die.toString();
   const defaultFormula = normalizeDamageFormula(rawDie) || "1d4";
-  const config = buildDirectDamageConfig(actor, {
-    formula: defaultFormula,
-    item,
-    attackCategory: resolveAttackCategory(item)
+  const defaultBonus = getRawDamageBonus(actor);
+  const config = await promptDamageConfiguration({
+    actor,
+    sourceName: item?.name || "",
+    defaultFormula,
+    defaultBonus,
+    defaultPenetration: 0
   });
+  if (!config) return null;
 
   const backendInput = buildDamageBackendInput(actor, config);
   bmLog.debug("damage:input", backendInput);
@@ -1827,26 +1809,21 @@ export async function doDirectDamageRoll(actor, formula, sourceName = "", option
   const sourceItem = actor.items?.get?.(String(options.itemId || ""));
   const ignoreArmor = toCheckboxBoolean(options.ignoreArmor ?? sourceItem?.system?.ignoreArmor, false);
   const defaultFormula = normalizeDamageFormula(formula) || "1d4";
+  const defaultBonus = getRawDamageBonus(actor);
   const damageDialogOptions = options?.damageDialog && typeof options.damageDialog === "object"
     ? options.damageDialog
     : {};
-  const attackCategory = String(options.attackCategory ?? resolveAttackCategory(sourceItem));
-  const directConfig = buildDirectDamageConfig(actor, { formula: defaultFormula, item: sourceItem, attackCategory });
-  // The settings window only opens on request (gear of the ATTACK button), filled with the values
-  // the roll would use.
-  const config = options.openDialog === true
-    ? await promptDamageConfiguration({
-      actor,
-      sourceName,
-      defaultFormula: directConfig.formula,
-      defaultBonus: directConfig.bonusBrut,
-      defaultPenetration: directConfig.penetration,
-      dialogVariant: String(damageDialogOptions.variant || "").trim().toLowerCase(),
-      fixedFormula: String(damageDialogOptions.fixedFormula || "").trim(),
-      lockFormula: damageDialogOptions.lockFormula === true,
-      rememberConfig: false
-    })
-    : directConfig;
+  const config = await promptDamageConfiguration({
+    actor,
+    sourceName,
+    defaultFormula,
+    defaultBonus,
+    defaultPenetration: 0,
+    dialogVariant: String(damageDialogOptions.variant || "").trim().toLowerCase(),
+    fixedFormula: String(damageDialogOptions.fixedFormula || "").trim(),
+    lockFormula: damageDialogOptions.lockFormula === true,
+    rememberConfig: damageDialogOptions.rememberConfig !== false
+  });
   if (!config) return null;
 
   // canRoll only checks (e.g. enough PP); spendResources spends once the attack is confirmed.

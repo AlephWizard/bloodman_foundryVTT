@@ -13,12 +13,7 @@
               <button type="button" class="item-reroll bm-chip-reroll" data-item-id="{{simpleAttackRerollId}}">{{localize "BLOODMAN.Common.Reroll"}}</button>
               <button type="button" class="item-reroll-clear bm-chip-clear" data-item-id="{{simpleAttackRerollId}}" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
             {{/if}}
-            <span class="bm-attack-group">
-              <button type="button" class="weapon-simple-attack">{{localize "BLOODMAN.Common.Attack"}}</button>
-              <input type="text" class="bm-simple-attack-die" value="{{simpleAttackDie}}" placeholder="1d4" spellcheck="false" aria-label="{{localize 'BLOODMAN.Equipment.SimpleAttackDie'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.SimpleAttackDie'}}" />
-              <button type="button" class="weapon-simple-attack-type" aria-label="{{#if simpleAttackRanged}}{{localize 'BLOODMAN.Equipment.SimpleAttackRanged'}}{{else}}{{localize 'BLOODMAN.Equipment.SimpleAttackMelee'}}{{/if}}" data-tooltip="{{#if simpleAttackRanged}}{{localize 'BLOODMAN.Equipment.SimpleAttackRanged'}}{{else}}{{localize 'BLOODMAN.Equipment.SimpleAttackMelee'}}{{/if}}"><i class="fa-solid {{#if simpleAttackRanged}}fa-crosshairs{{else}}fa-hand-fist{{/if}}" aria-hidden="true"></i></button>
-              <button type="button" class="weapon-simple-attack-config" aria-label="{{localize 'BLOODMAN.Equipment.SimpleAttackSettings'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.SimpleAttackSettings'}}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
-            </span>
+            <button type="button" class="weapon-simple-attack">{{localize "BLOODMAN.Common.Attack"}}</button>
           </span>
         </h2>
         <textarea
@@ -38,7 +33,6 @@
                 <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
                 <div class="item-body bm-item-text">
                   <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
-                  {{#if this.characteristicChips.length}}<div class="bm-item-modifiers{{#if this.isStowedProtection}} is-inactive{{/if}}"{{#if this.isStowedProtection}} data-tooltip="{{localize 'BLOODMAN.Equipment.StowedProtection'}}"{{/if}}>{{#each this.characteristicChips}}<span class="{{this.className}}">{{this.label}}</span>{{/each}}</div>{{/if}}
                   {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
                 </div>
                 <div class="item-actions bm-item-actions">
@@ -140,7 +134,6 @@
                 <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
                 <div class="item-body bm-item-text">
                   <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
-                  {{#if this.characteristicChips.length}}<div class="bm-item-modifiers{{#if this.isStowedProtection}} is-inactive{{/if}}"{{#if this.isStowedProtection}} data-tooltip="{{localize 'BLOODMAN.Equipment.StowedProtection'}}"{{/if}}>{{#each this.characteristicChips}}<span class="{{this.className}}">{{this.label}}</span>{{/each}}</div>{{/if}}
                   {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
                 </div>
                 <div class="item-actions bm-item-actions">
@@ -199,7 +192,6 @@
                 <img class="item-icon bm-item-image transport-npc-open" src="{{this.img}}" alt="" />
                 <div class="bm-item-text">
                   <span class="item-name bm-item-title transport-npc-open">{{this.name}}</span>
-                  {{#if this.characteristicChips.length}}<div class="bm-item-modifiers{{#if this.isStowedProtection}} is-inactive{{/if}}"{{#if this.isStowedProtection}} data-tooltip="{{localize 'BLOODMAN.Equipment.StowedProtection'}}"{{/if}}>{{#each this.characteristicChips}}<span class="{{this.className}}">{{this.label}}</span>{{/each}}</div>{{/if}}
                   <span class="item-meta bm-item-description">{{this.typeLabel}}</span>
                 </div>
                 <div class="bm-item-actions">
@@ -237,7 +229,6 @@
                 <img class="item-icon bm-item-image" src="{{this.img}}" alt="" />
                 <div class="item-body bm-item-text">
                   <span class="item-name bm-item-title {{#if ../canOpenItemSheets}}item-edit{{/if}}">{{this.name}}</span>
-                  {{#if this.characteristicChips.length}}<div class="bm-item-modifiers{{#if this.isStowedProtection}} is-inactive{{/if}}"{{#if this.isStowedProtection}} data-tooltip="{{localize 'BLOODMAN.Equipment.StowedProtection'}}"{{/if}}>{{#each this.characteristicChips}}<span class="{{this.className}}">{{this.label}}</span>{{/each}}</div>{{/if}}
                   {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
                 </div>
                 <div class="item-actions bm-item-actions">

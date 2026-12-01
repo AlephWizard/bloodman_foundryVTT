@@ -165,10 +165,9 @@
 
 /* Chips: solid light colour, black text, no outline, like the ATTACK button. The colour tells the
    kind of action: red damage, green-teal heal, green eat, blue use, violet show to the GM, silver
-   armour, brass ammunition, orange reload, gold reroll, grey counters; characteristic bonus in
-   pale green, malus in salmon. */
+   armour, brass ammunition, orange reload, gold reroll, grey counters. */
 
-.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-eat, .bm-btn-use, .bm-btn-magic, .bm-btn-armor, .bm-btn-usage-count, .bm-btn-bonus, .bm-btn-malus, .item-chip, .weapon-ammo, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload) {
+.bm-sheet .bm-item-row :is(.bm-btn-damage, .bm-btn-heal, .bm-btn-eat, .bm-btn-use, .bm-btn-magic, .bm-btn-armor, .bm-btn-usage-count, .item-chip, .weapon-ammo, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -198,8 +197,6 @@
 .bm-sheet .bm-item-row .bm-btn-use { background: #6eaef0; }
 .bm-sheet .bm-item-row .bm-btn-magic { background: #b89cf0; }
 .bm-sheet .bm-item-row .bm-btn-armor { background: #c9ced6; }
-.bm-sheet .bm-item-row .bm-btn-bonus { background: #a8dcae; }
-.bm-sheet .bm-item-row .bm-btn-malus { background: #f0a483; }
 .bm-sheet .bm-item-row .weapon-ammo { background: #d3b673; }
 .bm-sheet .bm-item-row :is(.weapon-reload, .equiper-avec-weapon-reload) { background: #f0a04a; }
 .bm-sheet .bm-item-row :is(.item-reroll, .equiper-avec-item-reroll) { background: #f0d36a; }
@@ -377,73 +374,6 @@
   line-height: 1;
   text-transform: uppercase;
   cursor: pointer;
-}
-
-/* Free attack (mockup): one red block with ATTACK in black, the dark die field and "+" for the
-   settings window. */
-.bm-sheet .bm-panel-title .bm-attack-group {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 4px;
-  height: 20px;
-  padding: 0 2px 0 0;
-  border-radius: 4px;
-  background: var(--bm-sheet-red);
-}
-
-.bm-sheet .bm-panel-title .bm-attack-group .weapon-simple-attack {
-  height: 20px;
-  padding: 0 4px 0 7px;
-  background: transparent;
-}
-
-.bm-sheet .bm-panel-title .bm-attack-group .weapon-simple-attack:hover {
-  filter: none;
-  color: #fff;
-}
-
-.bm-sheet .bm-panel-title .bm-simple-attack-die {
-  flex: 0 0 auto;
-  width: 40px;
-  height: 16px;
-  margin: 0;
-  padding: 0 3px;
-  border: 0;
-  border-radius: 3px;
-  background: #2a0507;
-  color: #fff;
-  font-family: var(--bm-sheet-font);
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-.bm-sheet .bm-panel-title .bm-simple-attack-die:focus {
-  outline: 1px solid #000;
-  outline-offset: 0;
-}
-
-.bm-sheet .bm-panel-title .weapon-simple-attack-config {
-  display: inline-grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 16px;
-  height: 18px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #000;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.bm-sheet .bm-panel-title .weapon-simple-attack-config:hover,
-.bm-sheet .bm-panel-title .weapon-simple-attack-config:focus-visible {
-  color: #fff;
 }
 
 .bm-sheet .bm-panel-title .item-reroll {
@@ -744,50 +674,4 @@
   .bm-sheet .bm-block-toggle i {
     transition: none;
   }
-}
-
-/* Characteristic bonuses and maluses of an item: a line under its name, like a note. */
-.bm-sheet .bm-item-row .bm-item-modifiers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.bm-sheet .bm-item-row .bm-item-modifiers .bm-mod-bonus {
-  color: #8fd89a;
-}
-
-.bm-sheet .bm-item-row .bm-item-modifiers .bm-mod-malus {
-  color: #f0956f;
-}
-
-/* A protection stored in the bag counts for nothing: its line and its armour chip fade out. */
-.bm-sheet .bm-item-row .bm-item-modifiers.is-inactive,
-.bm-sheet .bm-item-row .bm-btn-armor.is-inactive {
-  opacity: 0.45;
-}
-
-/* Free attack: melee / ranged switch inside the red block. */
-.bm-sheet .bm-panel-title .weapon-simple-attack-type {
-  display: inline-grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 16px;
-  height: 18px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #000;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.bm-sheet .bm-panel-title .weapon-simple-attack-type:hover,
-.bm-sheet .bm-panel-title .weapon-simple-attack-type:focus-visible {
-  color: #fff;
 }

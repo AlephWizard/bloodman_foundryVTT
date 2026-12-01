@@ -38,12 +38,3 @@ export function isItemRawBonusEnabled(system, key) {
   if (!resourceKey) return false;
   return resolveToggle(system?.rawBonusToggles?.[resourceKey], system?.rawBonusEnabled);
 }
-
-// A protection stored in the bag (objects column of the sheet) is carried, not worn: its armour
-// points and its characteristic bonuses or maluses (e.g. the movement malus of a shield) do not
-// count. Only the protections of the left column count. The column is the item's carryColumn flag.
-export function isProtectionStowedInBag(item) {
-  if (String(item?.type || "").trim().toLowerCase() !== "protection") return false;
-  const column = item?.flags?.bloodman?.carryColumn ?? item?.getFlag?.("bloodman", "carryColumn");
-  return /^objects-[123]$/.test(String(column || "").trim().toLowerCase());
-}

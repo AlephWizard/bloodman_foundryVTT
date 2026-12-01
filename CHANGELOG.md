@@ -4,16 +4,8 @@
 
 - Chat : les jets de soin retrouvent la carte Bloodman (le nom en gras de la phrase de soin les faisait prendre pour la carte d'un autre module).
 - Pastilles des lignes d'objets : couleur pleine et claire, texte noir, sans contour, comme le bouton ATTAQUE. Rouge dégâts, vert-bleu soin, vert manger, bleu utiliser, violet montrer au MJ, argent armure, laiton munitions, orange recharger, or relance, gris compteurs.
-- Bonus et malus de caractéristique des objets affichés comme une ligne de note sous leur nom (ex. « MOU −5 » pour le malus de mouvement d'un bouclier), en vert ou saumon.
-- Protection rangée dans le sac (colonne des objets) : son armure (PA) et ses bonus ou malus ne comptent plus ; sa ligne est grisée. Seules les protections de la colonne de gauche comptent.
-- Attaque libre : bouton poing / viseur dans le bloc rouge pour choisir corps à corps ou distance (les bonus passifs « corps à corps » ou « à distance » suivent ce choix).
-- Attaque libre : un seul bloc rouge « ATTAQUE », champ du dé et « + » pour les réglages.
-- Fiche d'objet : BRUT et PÉN avec leur portée juste en dessous (« Quand cet objet attaque » ou « Toujours : … »), DEG avec ses cases distance / corps à corps / ignore armure.
 - Suivi MJ des dégâts : libellés accentués (Dégâts bruts, Pénétration, Résultat final, Perte réelle).
 - État mort : il n'est plus remplacé par le saignement juste après le coup fatal.
-- Dégâts sans fenêtre : un jet de dégâts (arme, pouvoir, aptitude) part directement avec le dé, les dégâts bruts (BRUT) et la pénétration (PÉN) de l'objet, plus les bonus passifs du personnage.
-- Fiche d'objet : nouveaux ronds BRUT et PÉN à côté de DEG, chacun avec son cadenas. Pour les aptitudes et pouvoirs, « Bonus pour » en fait un bonus passif : toutes les attaques, attaques au corps à corps (ex. Vétéran) ou à distance. La ligne d'attaque prend toute la largeur de la fiche.
-- Attaque libre : champ de dé rouge foncé à côté du bouton ATTAQUE (1d4, 1d6…), gardé par personnage ; l'engrenage ouvre la fenêtre de réglage (dé, brut, pénétration), préremplie.
 - Coup fatal : un personnage ou un PNJ qui subit des dégâts alors qu'il est déjà à 0 PV meurt. La goutte de sang est remplacée par le crâne de l'état « mort », le jeton devient gris et ne respire plus. Il reste mort tant que ses PV restent à 0.
 - Menu des états, trèfle : plus de clignotement au survol (le bouton ne change plus de taille sous la souris).
 - Jetons : chiffres flottants au-dessus du jeton (« −5 » en rouge, « +3 » en vert) quand ses PV changent.
