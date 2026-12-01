@@ -3010,6 +3010,13 @@ Hooks.on("updateActor", actor => {
   woundVignette.onUpdateActor(actor);
 });
 Hooks.on("updateToken", tokenDocument => tokenFeedback.onUpdateToken(tokenDocument));
+// Killing blow (damage taken at 0 PV): the dead status replaces the bleeding.
+Hooks.on("bloodmanKillingBlow", actor => {
+  if (!game.user?.isGM && !actor?.isOwner) return;
+  void getZeroPvStatusController().markActorDead(actor).catch(error => {
+    bmLog.warn("killing blow status failed", { actorId: actor?.id || "", error });
+  });
+});
 Hooks.on("updateUser", user => woundVignette.onUpdateUser(user));
 Hooks.once("ready", () => woundVignette.onReady());
 Hooks.on("createChatMessage", message => tokenFeedback.onCreateChatMessage(message));

@@ -141,11 +141,17 @@ export function createZeroPvStatusController({
     }
 
     if (actorType === "personnage") {
+      // A character killed by a blow taken at 0 PV stays dead while the PV stay at 0: no bleeding
+      // then, and the dead status is only removed once the PV come back above 0.
+      const tokenActor = tokenDoc?.actor || null;
+      const alreadyDead = isZeroOrLess && Boolean(
+        (tokenActor && actorHasStatusInFamily(tokenActor, deadFamily)) || tokenHasStatusInFamily(tokenDoc, deadFamily)
+      );
       if (bleeding) {
-        const okBleed = await setTokenStatusEffect(tokenDoc, bleeding, isZeroOrLess, bleedingFamily, automaticOptions);
+        const okBleed = await setTokenStatusEffect(tokenDoc, bleeding, isZeroOrLess && !alreadyDead, bleedingFamily, automaticOptions);
         if (!okBleed) logger.warn("[bloodman] status:bleeding sync failed", { tokenId: tokenDoc.id, pvCurrent, actorType });
       }
-      if (dead) {
+      if (dead && !alreadyDead) {
         const okDeadClear = await setTokenStatusEffect(tokenDoc, dead, false, deadFamily, automaticOptions);
         if (!okDeadClear) logger.warn("[bloodman] status:dead clear failed", { tokenId: tokenDoc.id, pvCurrent, actorType });
       }
@@ -238,6 +244,36 @@ export function createZeroPvStatusController({
     return getTokenStatusesList(tokenDoc).some(id => deadFamily.includes(id) && !automatic.includes(id));
   }
 
+  // Killing blow: a character or an NPC hit while already at 0 PV dies. The bleeding drop is
+  // replaced by the skull of the dead status, on every token of the actor.
+  async function markActorDead(actor) {
+    const actorType = actor?.type || "";
+    if (actorType !== "personnage" && actorType !== "personnage-non-joueur") return false;
+    const dead = getDeadStatusEffect();
+    if (!dead) return false;
+    const bleeding = getBleedingStatusEffect();
+    const bleedingFamily = buildStatusFamilyIds(bleeding, PLAYER_ZERO_PV_STATUS_CANDIDATES);
+    const deadFamily = getNpcDeadStatusFamilyIds(dead);
+    const tokenDocs = actor.isToken ? [actor.token].filter(Boolean) : getTokenDocumentsForActor(actor);
+    if (!tokenDocs.length) {
+      if (typeof actor.toggleStatusEffect !== "function") return false;
+      if (bleeding?.id) await actor.toggleStatusEffect(bleeding.id, { active: false });
+      await actor.toggleStatusEffect(dead.id, { active: true, overlay: false });
+      return true;
+    }
+    for (const tokenDoc of tokenDocs) {
+      if (bleeding) await setTokenStatusEffect(tokenDoc, bleeding, false, bleedingFamily);
+      await setTokenStatusEffect(tokenDoc, dead, true, deadFamily);
+      if (typeof tokenDoc?.object?.drawEffects === "function") {
+        tokenDoc.object.drawEffects();
+        applyTransparentTokenEffectBackground(tokenDoc.object);
+      }
+      // A linked actor carries the status for all its tokens: one pass is enough.
+      if (tokenDoc.actorLink) break;
+    }
+    return true;
+  }
+
   async function syncZeroPvStatusForActor(actor) {
     const actorType = actor?.type || "";
     if (actorType !== "personnage" && actorType !== "personnage-non-joueur") return;
@@ -321,6 +357,7 @@ export function createZeroPvStatusController({
     syncNpcDeadStatusToZeroPvForToken,
     syncNpcDeadStatusToZeroPvFromActiveEffect,
     syncZeroPvStatusForActor,
+    markActorDead,
     syncInjuredStateStatusForActor,
     resolveInjuredStateActive,
     syncZeroPvBodyStateForToken,

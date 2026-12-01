@@ -1258,6 +1258,8 @@ export async function applyDamageToActor(targetActor, damage, options = {}) {
     { "system.resources.pv.current": nextValue },
     { allowVitalResourceUpdate: true }
   );
+  // Killing blow: real damage taken while already at 0 PV.
+  if (current <= 0 && finalDamage > 0) globalThis.Hooks?.callAll?.("bloodmanKillingBlow", targetActor);
 
   await postDamageTakenChatMessage({
     name: displayName,

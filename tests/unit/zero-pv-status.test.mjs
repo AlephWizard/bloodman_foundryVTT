@@ -243,7 +243,8 @@ async function run() {
   const playerToken = createTokenDoc({ id: "player-token", actor: playerActor, statuses: ["dead"] });
   const playerController = createController({ stateCalls, transparentCalls });
   await playerController.syncZeroPvStatusForToken(playerToken, "personnage", 0);
-  assert.deepEqual(playerToken.statuses, ["bleeding"]);
+  // Killed by a blow taken at 0 PV: the character stays dead while the PV stay at 0.
+  assert.deepEqual(playerToken.statuses, ["dead"]);
   assert.deepEqual(stateCalls, [{ actor: playerActor, presetId: "body-injured", active: true }]);
   assert.equal(playerToken.object.drawCount, 1);
   assert.equal(transparentCalls[0], playerToken.object);

@@ -3,6 +3,7 @@
 ## En préparation (branche developpement)
 
 - Chat : les jets de soin retrouvent la carte Bloodman (le nom en gras de la phrase de soin les faisait prendre pour la carte d'un autre module).
+- Coup fatal : un personnage ou un PNJ qui subit des dégâts alors qu'il est déjà à 0 PV meurt. La goutte de sang est remplacée par le crâne de l'état « mort », le jeton devient gris et ne respire plus. Il reste mort tant que ses PV restent à 0.
 - Menu des états, trèfle : plus de clignotement au survol (le bouton ne change plus de taille sous la souris).
 - Jetons : chiffres flottants au-dessus du jeton (« −5 » en rouge, « +3 » en vert) quand ses PV changent.
 - Jetons : à 0 PV, le personnage est à terre et non mort (tremblement, éclair rouge, puis un peu de couleur en moins et légère transparence, la respiration continue). Avec l'état « mort », le jeton devient entièrement gris, plus transparent, et ne respire plus.
