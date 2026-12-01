@@ -5,7 +5,7 @@
   <div class="bm-equipment-layout">
     <div class="bm-equipment-column bm-equipment-active">
 
-      <section class="equip-block bm-list-section" data-item-list-drop-target="true">
+      <section class="equip-block bm-list-section" data-item-list-drop-target="true" data-bm-block="weapons">
         <h2 class="bm-panel-title equip-title equip-title-row equip-title-weapons">
           <span class="bm-panel-title-label"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Weapons"}}</span>
           <span class="weapon-header-actions bm-panel-title-actions">
@@ -61,7 +61,7 @@
         </ol>
       </section>
 
-      <section class="equip-block equip-block-ammo bm-list-section">
+      <section class="equip-block equip-block-ammo bm-list-section" data-bm-block="ammo">
         <h2 class="bm-panel-title equip-title equip-title-row equip-title-ammo">
           <span class="bm-panel-title-label"><i class="fa-solid fa-bullseye" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Ammunition"}}</span>
           {{#if canManageAmmoLines}}
@@ -115,7 +115,7 @@
         </div>
       </section>
 
-      <section class="equip-block bm-list-section" data-item-list-drop-target="true">
+      <section class="equip-block bm-list-section" data-item-list-drop-target="true" data-bm-block="protections">
         <h2 class="bm-panel-title equip-title"><span class="bm-panel-title-label"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Protections"}}</span></h2>
         <textarea
           class="bm-autogrow-field bm-list-note equip-autogrow-field"
@@ -155,7 +155,7 @@
         </ol>
       </section>
 
-      <section class="equip-block bm-list-section">
+      <section class="equip-block bm-list-section" data-bm-block="currencies">
         <h2 class="bm-panel-title equip-title"><span class="bm-panel-title-label"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Currencies"}}</span></h2>
         <div class="currency-row bm-currency-row">
           <textarea
@@ -173,7 +173,7 @@
         </div>
       </section>
 
-      <section class="equip-block bm-list-section" data-transport-drop>
+      <section class="equip-block bm-list-section" data-bm-block="transports" data-transport-drop>
         <h2 class="bm-panel-title equip-title"><span class="bm-panel-title-label"><i class="fa-solid fa-truck" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Transports"}}</span></h2>
         <textarea
           class="bm-autogrow-field bm-list-note equip-autogrow-field"
@@ -207,7 +207,7 @@
     </div>
 
     <div class="bm-equipment-column bm-equipment-bag">
-      <section class="equip-block equip-block-objects bm-list-section" data-item-list-drop-target="true">
+      <section class="equip-block equip-block-objects bm-list-section" data-item-list-drop-target="true" data-bm-block="objects">
         <h2 class="bm-panel-title equip-title equip-title-row">
           <span class="bm-panel-title-label"><i class="fa-solid fa-box-open" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Objects"}}</span>
           <span class="carry-slots-indicator" data-tooltip="{{localize 'BLOODMAN.Equipment.BagCapacity'}}"><i class="fa-solid fa-backpack carry-slots-icon" aria-hidden="true"></i><span class="carry-slots-count">{{carriedItemsCount}}</span><span class="carry-slots-sep">/</span>{{#if canEditCarriedItemsLimit}}<input type="number" name="system.equipment.carriedItemsMax" class="carried-items-limit-input" value="{{carriedItemsLimit}}" min="0" step="1" aria-label="{{localize 'BLOODMAN.Equipment.BagCapacity'}}" />{{else}}<span class="carry-slots-max">{{carriedItemsLimit}}</span>{{/if}}</span>

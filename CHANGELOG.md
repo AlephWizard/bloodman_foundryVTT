@@ -3,6 +3,13 @@
 ## En préparation (branche developpement)
 
 - Chat : les jets de soin retrouvent la carte Bloodman (le nom en gras de la phrase de soin les faisait prendre pour la carte d'un autre module).
+- Jetons : chiffres flottants au-dessus du jeton (« −5 » en rouge, « +3 » en vert) quand ses PV changent.
+- Jetons : effet de mort quand les PV tombent à 0 (tremblement, éclair rouge, le jeton rétrécit et s'efface vers son état gris).
+- Jetons : les jetons encore en vie respirent doucement (réglage client « Bloodman : respiration des jetons »).
+- Voile de blessure : les bords de l'écran du joueur rougissent quand son personnage passe sous la moitié de ses PV, de plus en plus fort, avec un éclair à chaque coup (réglage client « Bloodman : voile de blessure »).
+- Chat : survoler un message met en valeur le jeton qui l'a envoyé sur la carte.
+- Fiche : la bulle d'une valeur de caractéristique détaille son calcul (base, états, objets, archétype).
+- Fiche : les blocs (armes, munitions, protections, monnaies, transports, objets, aptitudes, pouvoirs) se replient avec la flèche de leur titre ; la fiche s'en souvient pour chaque personnage.
 - Jetons : tremblement et éclair rouge quand le personnage perd des PV, lueur verte quand il en regagne.
 - Jetons : à 0 PV, le jeton devient gris et à moitié transparent tant que les PV restent à 0.
 - Jetons : sous un quart des PV, pouls rouge lent, visible seulement du MJ et du propriétaire.

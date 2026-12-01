@@ -1,20 +1,29 @@
 // Token animations on the battle map, in the spirit of the sheet portrait:
-// - PV lost: short shake and red flash; PV regained: soft green glow.
-// - PV at 0: grey and partly transparent, as long as the PV stay at 0.
+// - PV lost: short shake and red flash, a red number rises over the token; PV regained: soft green
+//   glow and a green number.
+// - PV falling to 0: death effect (shake, red flash, the token shrinks and fades), then the token
+//   stays grey and partly transparent as long as its PV stay at 0.
+// - Living tokens breathe slowly (client setting, can be turned off).
 // - PV under a quarter: slow red pulse, shown to the GM and the owners only.
-// - Critical roll: a ring that spreads around the token, gold for a success, red for a failure.
+// - Critical roll: a ring spreads around the token, gold for a success, red for a failure.
+// - Hovering a chat card highlights the token that sent it.
 // Everything is played locally by each client from the data changes (no network traffic), and the
-// token is handed back to Foundry at the end (it restores tint, alpha and position itself).
+// token is handed back to Foundry at the end (it restores tint, alpha, scale and position itself).
 
 const HIT_MS = 600;
 const HEAL_MS = 900;
+const DEATH_MS = 1100;
 const RING_MS = 900;
+const NUMBER_MS = 1300;
 const LOW_PV_PERIOD_MS = 1400;
+const BREATH_PERIOD_MS = 3800;
+const BREATH_AMPLITUDE = 0.014;
 const HIT_TINT = 0xff4a4a;
 const HEAL_TINT = 0x7dffa0;
 const LOW_TINT = 0xff6060;
 const ZERO_PV_ALPHA = 0.55;
 const FILTER_FLAG = "__bloodmanZeroPvFilter";
+const BASE_SCALE = "__bloodmanBaseScale";
 
 export function mixColor(from, to, amount) {
   const t = Math.max(0, Math.min(1, Number(amount) || 0));
@@ -30,6 +39,7 @@ export function resolvePvFeedback(previous, next) {
   const before = Number(previous);
   const after = Number(next);
   if (!Number.isFinite(before) || !Number.isFinite(after) || before === after) return null;
+  if (after <= 0 && before > 0) return "death";
   return after < before ? "hit" : "heal";
 }
 
@@ -46,6 +56,12 @@ export function heartbeatIntensity(phase) {
   return Math.max(beat(0.12, 0.1), beat(0.3, 0.1) * 0.7);
 }
 
+// Breathing scale factor of a token: a slow sine, shifted per token so they do not move together.
+export function breathFactor(now, seed = 0) {
+  const phase = ((Number(now) || 0) / BREATH_PERIOD_MS) + (Number(seed) || 0);
+  return 1 + (Math.sin(phase * Math.PI * 2) * BREATH_AMPLITUDE);
+}
+
 export function readCriticalKind(message) {
   const flavor = String(message?.flavor || "");
   if (flavor.includes("bm-char-roll-title--crit-success")) return "success";
@@ -53,23 +69,40 @@ export function readCriticalKind(message) {
   return null;
 }
 
+function seedFromId(id) {
+  let hash = 0;
+  for (const char of String(id || "")) hash = ((hash * 31) + char.charCodeAt(0)) % 997;
+  return hash / 997;
+}
+
 export function createTokenFeedbackController({
   getCanvas = () => globalThis.canvas,
   getGame = () => globalThis.game,
   getPixi = () => globalThis.PIXI,
+  isBreathingEnabled = () => true,
   prefersReducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
 } = {}) {
   const pvCache = new Map();
   const transient = new Map();
-  const rings = new Set();
+  const overlays = new Set();
+  const highlights = new Map();
   let pulsing = new Set();
+  let breathing = new Set();
   let tickerCallback = null;
 
   const tokenKey = token => String(token?.document?.uuid || token?.id || "");
   const readPv = token => token?.actor?.system?.resources?.pv || null;
+  const isAlive = token => {
+    const pv = readPv(token);
+    return Boolean(pv) && Number(pv.max) > 0 && Number(pv.current) > 0;
+  };
 
   function getTicker() {
     return globalThis.foundry?.canvas?.animation?.CanvasAnimation?.ticker || getCanvas()?.app?.ticker || null;
+  }
+
+  function placeables() {
+    return getCanvas()?.tokens?.placeables || [];
   }
 
   function canSeeLowPv(token) {
@@ -77,23 +110,21 @@ export function createTokenFeedbackController({
     return Boolean(user?.isGM || token?.actor?.isOwner);
   }
 
-  function lowPvTokens() {
-    const canvas = getCanvas();
-    return (canvas?.tokens?.placeables || []).filter(token => {
-      const pv = readPv(token);
-      return token?.visible && token?.mesh && canSeeLowPv(token) && isLowPv(pv?.current, pv?.max);
-    });
-  }
-
-  // Foundry puts tint, alpha and position back from the token data.
+  // Foundry puts tint, alpha, scale and position back from the token data.
   function handBack(token) {
     if (!token || token.destroyed) return;
     token.renderFlags?.set?.({ refreshMesh: true, refreshPosition: true, refreshState: true });
   }
 
+  function addOverlay(token, graphics, update, duration) {
+    token.addChild(graphics);
+    overlays.add({ graphics, update, duration, startedAt: Date.now() });
+    startTicker();
+  }
+
   function tick() {
     const now = Date.now();
-    const lowTokens = prefersReducedMotion() ? [] : lowPvTokens();
+    const reduced = prefersReducedMotion();
     const touched = new Set();
     for (const [token, effect] of transient) {
       if (!token?.mesh || token.destroyed) {
@@ -108,36 +139,69 @@ export function createTokenFeedbackController({
         continue;
       }
       touched.add(token);
-      if (effect.kind === "hit") {
+      if (effect.kind === "hit" || effect.kind === "death") {
         const strength = t < 0.15 ? t / 0.15 : 1 - ((t - 0.15) / 0.85);
         token.mesh.tint = mixColor(0xffffff, HIT_TINT, strength * 0.85);
-        const amplitude = Math.max(2, (token.w || 100) * 0.05) * (1 - t);
+        const shakeEnd = effect.kind === "death" ? 0.45 : 1;
+        const shake = Math.max(0, 1 - (t / shakeEnd));
+        const amplitude = Math.max(2, (token.w || 100) * 0.05) * shake;
         token.mesh.x = effect.baseX + Math.sin(t * Math.PI * 9) * amplitude;
+        if (effect.kind === "death") {
+          // The token shrinks a little and fades towards its "out of the fight" state.
+          const fade = Math.max(0, (t - 0.25) / 0.75);
+          const base = token[BASE_SCALE];
+          if (base) token.mesh.scale.set(base.x * (1 - (0.08 * fade)), base.y * (1 - (0.08 * fade)));
+          token.mesh.alpha = Math.max(ZERO_PV_ALPHA, effect.baseAlpha * (1 - fade) + (ZERO_PV_ALPHA * fade));
+        }
       } else if (effect.kind === "heal") {
         token.mesh.tint = mixColor(0xffffff, HEAL_TINT, Math.sin(t * Math.PI) * 0.7);
       }
     }
+
+    const lowTokens = reduced ? [] : placeables().filter(token => {
+      const pv = readPv(token);
+      return token?.visible && token?.mesh && canSeeLowPv(token) && isLowPv(pv?.current, pv?.max);
+    });
     for (const token of lowTokens) {
       if (touched.has(token)) continue;
       const intensity = heartbeatIntensity((now % LOW_PV_PERIOD_MS) / LOW_PV_PERIOD_MS);
       token.mesh.tint = mixColor(0xffffff, LOW_TINT, intensity * 0.5);
-      touched.add(token);
     }
     // A token back above a quarter of its PV gets its own tint again.
     const stillLow = new Set(lowTokens);
     for (const token of pulsing) if (!stillLow.has(token) && !transient.has(token)) handBack(token);
     pulsing = stillLow;
-    for (const ring of rings) {
-      const t = (now - ring.startedAt) / RING_MS;
-      if (t >= 1 || ring.graphics.destroyed) {
-        rings.delete(ring);
-        ring.graphics.destroy?.();
+
+    const breathers = (reduced || !isBreathingEnabled()) ? [] : placeables().filter(token => (
+      token?.visible && token?.mesh && token[BASE_SCALE] && isAlive(token) && !transient.has(token)
+    ));
+    for (const token of breathers) {
+      const base = token[BASE_SCALE];
+      const factor = breathFactor(now, seedFromId(token.id));
+      token.mesh.scale.set(base.x * factor, base.y * factor);
+    }
+    const stillBreathing = new Set(breathers);
+    for (const token of breathing) if (!stillBreathing.has(token) && !transient.has(token)) handBack(token);
+    breathing = stillBreathing;
+
+    for (const overlay of overlays) {
+      const t = (now - overlay.startedAt) / overlay.duration;
+      if (t >= 1 || overlay.graphics.destroyed) {
+        overlays.delete(overlay);
+        overlay.graphics.destroy?.();
         continue;
       }
-      ring.graphics.scale.set(1 + t * 0.6);
-      ring.graphics.alpha = 1 - t;
+      overlay.update(overlay.graphics, t);
     }
-    if (!transient.size && !rings.size && !lowTokens.length) stopTicker();
+    for (const [token, graphics] of highlights) {
+      if (graphics.destroyed || token.destroyed) {
+        highlights.delete(token);
+        continue;
+      }
+      graphics.alpha = 0.55 + (Math.sin((now / 500) * Math.PI) * 0.35);
+    }
+
+    if (!transient.size && !overlays.size && !highlights.size && !lowTokens.length && !breathers.length) stopTicker();
   }
 
   function startTicker() {
@@ -151,16 +215,46 @@ export function createTokenFeedbackController({
     const ticker = getTicker();
     if (ticker && tickerCallback) ticker.remove(tickerCallback);
     tickerCallback = null;
-    // Tokens that stopped pulsing get their own tint back.
-    for (const token of getCanvas()?.tokens?.placeables || []) if (token?.mesh) handBack(token);
+    for (const token of [...pulsing, ...breathing]) handBack(token);
+    pulsing = new Set();
+    breathing = new Set();
   }
 
   function playTransient(token, kind) {
     if (!token?.mesh || !token.visible || prefersReducedMotion()) return;
     const previous = transient.get(token);
-    const baseX = previous?.baseX ?? token.mesh.x;
-    transient.set(token, { kind, startedAt: Date.now(), duration: kind === "hit" ? HIT_MS : HEAL_MS, baseX });
+    const duration = kind === "death" ? DEATH_MS : (kind === "hit" ? HIT_MS : HEAL_MS);
+    transient.set(token, {
+      kind,
+      startedAt: Date.now(),
+      duration,
+      baseX: previous?.baseX ?? token.mesh.x,
+      baseAlpha: previous?.baseAlpha ?? token.mesh.alpha
+    });
     startTicker();
+  }
+
+  // Floating number: "-5" in red or "+3" in green rises over the token and fades away.
+  function playNumber(token, delta) {
+    const PIXIClass = getPixi();
+    if (!token?.visible || !PIXIClass?.Text || !Number.isFinite(delta) || delta === 0 || prefersReducedMotion()) return;
+    const size = Math.max(18, Math.min(token.w || 100, token.h || 100) * 0.3);
+    const text = new PIXIClass.Text(`${delta > 0 ? "+" : "−"}${Math.abs(delta)}`, {
+      fontFamily: "Oswald, Arial Narrow, sans-serif",
+      fontSize: size,
+      fontWeight: "700",
+      fill: delta > 0 ? 0x6fe39a : 0xff5a5a,
+      stroke: 0x000000,
+      strokeThickness: Math.max(3, size * 0.12)
+    });
+    text.anchor?.set?.(0.5, 1);
+    const startY = (token.h || 100) * 0.1;
+    text.position.set((token.w || 100) / 2, startY);
+    addOverlay(token, text, (graphics, t) => {
+      graphics.position.y = startY - ((token.h || 100) * 0.35 * t);
+      graphics.alpha = t < 0.6 ? 1 : 1 - ((t - 0.6) / 0.4);
+      graphics.scale.set(t < 0.12 ? 0.6 + (t / 0.12) * 0.5 : 1.1 - Math.min(0.1, (t - 0.12)));
+    }, NUMBER_MS);
   }
 
   function playRing(token, kind) {
@@ -171,16 +265,18 @@ export function createTokenFeedbackController({
     graphics.lineStyle(Math.max(3, radius * 0.08), kind === "success" ? 0xe3bd4f : 0xf55656, 1);
     graphics.drawCircle(0, 0, radius);
     graphics.position.set((token.w || 100) / 2, (token.h || 100) / 2);
-    token.addChild(graphics);
-    rings.add({ graphics, startedAt: Date.now() });
+    addOverlay(token, graphics, (ring, t) => {
+      ring.scale.set(1 + t * 0.6);
+      ring.alpha = 1 - t;
+    }, RING_MS);
     if (kind === "failure") playTransient(token, "hit");
-    startTicker();
   }
 
   // PV at 0: grey (filter added next to the other filters of the token) and partly transparent.
   function applyZeroPvState(token) {
     const mesh = token?.mesh;
     if (!mesh) return;
+    if (transient.get(token)?.kind === "death") return;
     const pv = readPv(token);
     const isZero = pv && Number(pv.max) > 0 && Number(pv.current) <= 0;
     const filters = Array.isArray(mesh.filters) ? mesh.filters : [];
@@ -206,12 +302,16 @@ export function createTokenFeedbackController({
     const pv = readPv(token);
     const current = Number(pv?.current);
     if (key && Number.isFinite(current)) {
-      const feedback = pvCache.has(key) ? resolvePvFeedback(pvCache.get(key), current) : null;
+      const previous = pvCache.get(key);
+      const feedback = pvCache.has(key) ? resolvePvFeedback(previous, current) : null;
       pvCache.set(key, current);
-      if (feedback) playTransient(token, feedback);
+      if (feedback) {
+        playTransient(token, feedback);
+        playNumber(token, current - previous);
+      }
     }
     applyZeroPvState(token);
-    if (!prefersReducedMotion() && canSeeLowPv(token) && isLowPv(pv?.current, pv?.max)) startTicker();
+    startTicker();
   }
 
   function tokensOfActor(actor) {
@@ -220,16 +320,50 @@ export function createTokenFeedbackController({
     return typeof actor.getActiveTokens === "function" ? actor.getActiveTokens() : [];
   }
 
+  function speakerToken(message) {
+    const canvas = getCanvas();
+    const speaker = message?.speaker || {};
+    let token = null;
+    if (speaker.token && (!speaker.scene || speaker.scene === canvas?.scene?.id)) token = canvas?.tokens?.get?.(speaker.token) || null;
+    if (!token && speaker.actor) token = tokensOfActor(getGame()?.actors?.get?.(speaker.actor))[0] || null;
+    return token;
+  }
+
+  function setHighlight(token, on) {
+    const existing = highlights.get(token);
+    if (!on) {
+      if (existing) {
+        existing.destroy?.();
+        highlights.delete(token);
+      }
+      return;
+    }
+    const PIXIClass = getPixi();
+    if (existing || !token?.visible || !PIXIClass?.Graphics) return;
+    const graphics = new PIXIClass.Graphics();
+    const radius = Math.min(token.w || 100, token.h || 100) * 0.58;
+    graphics.lineStyle(Math.max(3, radius * 0.07), 0xffffff, 1);
+    graphics.drawCircle(0, 0, radius);
+    graphics.position.set((token.w || 100) / 2, (token.h || 100) / 2);
+    token.addChild(graphics);
+    highlights.set(token, graphics);
+    startTicker();
+  }
+
   return {
     onCanvasReady() {
       pvCache.clear();
-      for (const token of getCanvas()?.tokens?.placeables || []) checkToken(token);
+      for (const token of placeables()) checkToken(token);
     },
     onDrawToken(token) {
       checkToken(token);
     },
-    onRefreshToken(token) {
-      // Foundry has just set the alpha back: the 0 PV state is applied again.
+    onRefreshToken(token, flags = {}) {
+      // Foundry has just set the token from its data: the scale it computed is the base of the
+      // breathing, and the 0 PV state is applied again.
+      if (token?.mesh && (flags.refreshMesh || flags.refreshSize || !token[BASE_SCALE])) {
+        token[BASE_SCALE] = { x: token.mesh.scale.x, y: token.mesh.scale.y };
+      }
       applyZeroPvState(token);
     },
     onUpdateActor(actor) {
@@ -241,12 +375,16 @@ export function createTokenFeedbackController({
     onCreateChatMessage(message) {
       const kind = readCriticalKind(message);
       if (!kind) return;
-      const canvas = getCanvas();
-      const speaker = message?.speaker || {};
-      let token = null;
-      if (speaker.token && (!speaker.scene || speaker.scene === canvas?.scene?.id)) token = canvas?.tokens?.get?.(speaker.token) || null;
-      if (!token && speaker.actor) token = tokensOfActor(getGame()?.actors?.get?.(speaker.actor))[0] || null;
+      const token = speakerToken(message);
       if (token) playRing(token, kind);
+    },
+    // Hovering a chat card lights up the token that sent it, as long as the pointer stays on it.
+    onChatMessageHover(message, on) {
+      const token = speakerToken(message);
+      if (token) setHighlight(token, on);
+    },
+    refreshBreathing() {
+      startTicker();
     }
   };
 }

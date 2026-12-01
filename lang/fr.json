@@ -394,6 +394,14 @@
       "EmptyObjects": "Le sac est vide",
       "EmptyAptitudes": "Aucune aptitude",
       "EmptyPowers": "Aucun pouvoir",
+      "BlockCollapse": "Replier le bloc",
+      "BlockExpand": "Déplier le bloc",
+      "Breakdown": {
+        "Base": "base",
+        "States": "états",
+        "Items": "objets",
+        "Archetype": "archétype"
+      },
       "FreeNotesPlaceholder": "Notes libres…",
       "FoldToggle": "Replier ou déplier le bas de la fiche"
     }

@@ -59,6 +59,7 @@ import {
 } from "./src/sheets/sheet-dom.mjs";
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "./src/rules/item-bonus-toggles.mjs";
 import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
+import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
 import {
   getDocumentUuidOrId,
   isFoundryDocumentLike,
@@ -2966,14 +2967,54 @@ const tokenHudLifecycleHooks = createTokenHudLifecycleHooks({
 Hooks.on("renderTokenHUD", tokenHudLifecycleHooks.onRenderTokenHud);
 Hooks.on("canvasReady", tokenHudLifecycleHooks.onCanvasReady);
 
-// Token animations on the map: PV lost or regained, PV at 0, low PV, critical rolls.
-const tokenFeedback = createTokenFeedbackController();
+// Token animations on the map: PV lost or regained (with floating numbers), death, breathing,
+// low PV, critical rolls, chat card hover. Wound veil on the player's screen.
+const readClientToggle = key => {
+  try {
+    return game.settings.get(SYSTEM_ID, key) !== false;
+  } catch (_error) {
+    return true;
+  }
+};
+const tokenFeedback = createTokenFeedbackController({ isBreathingEnabled: () => readClientToggle("tokenBreathing") });
+const woundVignette = createWoundVignette({ isEnabled: () => readClientToggle("woundVignette") });
+Hooks.once("init", () => {
+  game.settings.register(SYSTEM_ID, "tokenBreathing", {
+    name: "Bloodman : respiration des jetons",
+    hint: "Les jetons encore en vie respirent doucement sur la carte.",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => tokenFeedback.refreshBreathing()
+  });
+  game.settings.register(SYSTEM_ID, "woundVignette", {
+    name: "Bloodman : voile de blessure",
+    hint: "Les bords de l'écran rougissent quand votre personnage est blessé.",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => woundVignette.refresh({ animate: false })
+  });
+});
 Hooks.on("canvasReady", () => tokenFeedback.onCanvasReady());
 Hooks.on("drawToken", token => tokenFeedback.onDrawToken(token));
-Hooks.on("refreshToken", token => tokenFeedback.onRefreshToken(token));
-Hooks.on("updateActor", actor => tokenFeedback.onUpdateActor(actor));
+Hooks.on("refreshToken", (token, flags) => tokenFeedback.onRefreshToken(token, flags));
+Hooks.on("updateActor", actor => {
+  tokenFeedback.onUpdateActor(actor);
+  woundVignette.onUpdateActor(actor);
+});
 Hooks.on("updateToken", tokenDocument => tokenFeedback.onUpdateToken(tokenDocument));
+Hooks.on("updateUser", user => woundVignette.onUpdateUser(user));
+Hooks.once("ready", () => woundVignette.onReady());
 Hooks.on("createChatMessage", message => tokenFeedback.onCreateChatMessage(message));
+Hooks.on("renderChatMessageHTML", (message, html) => {
+  const element = html instanceof HTMLElement ? html : html?.[0];
+  if (!(element instanceof HTMLElement) || !(message?.speaker?.token || message?.speaker?.actor)) return;
+  element.addEventListener("mouseenter", () => tokenFeedback.onChatMessageHover(message, true));
+  element.addEventListener("mouseleave", () => tokenFeedback.onChatMessageHover(message, false));
+});
 Hooks.on("controlToken", tokenHudLifecycleHooks.onControlToken);
 Hooks.once("ready", tokenHudLifecycleHooks.onReadyTokenHudPatches);
 
@@ -5927,6 +5968,13 @@ class BloodmanActorSheet {
       const modifierTotal = flat + totalBonus;
       const effective = base + flat + totalBonus;
       const xpReady = xp.every(Boolean);
+      // Tooltip of the value: where it comes from (base, states, items, archetype).
+      const signed = value => (value > 0 ? `+${value}` : `−${Math.abs(value)}`);
+      const breakdownParts = [`${t("BLOODMAN.Sheet.Breakdown.Base")} ${base}`];
+      if (flat) breakdownParts.push(`${t("BLOODMAN.Sheet.Breakdown.States")} ${signed(flat)}`);
+      if (itemBonus) breakdownParts.push(`${t("BLOODMAN.Sheet.Breakdown.Items")} ${signed(itemBonus)}`);
+      if (profileBonus) breakdownParts.push(`${t("BLOODMAN.Sheet.Breakdown.Archetype")} ${signed(profileBonus)}`);
+      const breakdown = `${label} — ${breakdownParts.join(" · ")}${breakdownParts.length > 1 ? ` = ${effective}` : ""}`;
       const showReroll = canUseCharacteristicReroll && activeRerollKey === c.key;
       const showRerollClear = isPlayerActor && showReroll;
       return {
@@ -5937,6 +5985,7 @@ class BloodmanActorSheet {
         effective,
         itemBonus: totalBonus,
         modifierTotal,
+        breakdown,
         xp,
         xpCount,
         xpProgressAnimate: xpProgressAnimation.animate,
@@ -6495,6 +6544,7 @@ class BloodmanActorSheet {
     this.refreshResourceVisuals(html, { fromRender: true });
     this.animateCharacteristicModifierChanges(html);
     this.animateProgressionChanges(html);
+    this.setupCollapsibleBlocks(html);
     this.queueResourceGaugeRefresh(html);
     this.refreshAutoGrowTextareas(html);
     this.queueAutoGrowTextareaRefresh(html);
@@ -7042,6 +7092,59 @@ class BloodmanActorSheet {
 
   // A characteristic whose modifier changes (state, item, archetype) pulses once: green when it
   // goes up, red when it goes down. The first display of the sheet stays still.
+  // The list blocks of the sheet (weapons, ammunition, protections...) fold with the arrow of their
+  // title. The choice is kept per character in this browser.
+  setupCollapsibleBlocks(htmlLike = null) {
+    const root = getHTMLElementFromHtmlLike(htmlLike) || getSheetHTMLElement(this);
+    if (!root) return;
+    const storageKey = `bloodman.collapsedBlocks.${this.actor?.uuid || this.actor?.id || ""}`;
+    let collapsed;
+    try {
+      collapsed = new Set(JSON.parse(globalThis.localStorage?.getItem(storageKey) || "[]"));
+    } catch (_error) {
+      collapsed = new Set();
+    }
+    const save = () => {
+      try {
+        globalThis.localStorage?.setItem(storageKey, JSON.stringify([...collapsed]));
+      } catch (_error) {
+        // Private browsing or full storage: the block still folds, it is just not remembered.
+      }
+    };
+    for (const section of root.querySelectorAll(".bm-list-section[data-bm-block]")) {
+      const block = String(section.dataset.bmBlock || "");
+      const title = section.querySelector(":scope > .bm-panel-title");
+      if (!block || !title) continue;
+      const isCollapsed = collapsed.has(block);
+      section.classList.toggle("is-collapsed", isCollapsed);
+      let toggle = title.querySelector(":scope > .bm-block-toggle");
+      if (!toggle) {
+        toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "bm-block-toggle";
+        toggle.innerHTML = '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
+        toggle.addEventListener("click", event => {
+          event.preventDefault();
+          event.stopPropagation();
+          const next = !section.classList.contains("is-collapsed");
+          section.classList.toggle("is-collapsed", next);
+          if (next) collapsed.add(block);
+          else collapsed.delete(block);
+          save();
+          const label = t(next ? "BLOODMAN.Sheet.BlockExpand" : "BLOODMAN.Sheet.BlockCollapse");
+          toggle.setAttribute("aria-expanded", String(!next));
+          toggle.setAttribute("aria-label", label);
+          toggle.dataset.tooltip = label;
+        });
+        title.prepend(toggle);
+      }
+      const label = t(isCollapsed ? "BLOODMAN.Sheet.BlockExpand" : "BLOODMAN.Sheet.BlockCollapse");
+      toggle.setAttribute("aria-expanded", String(!isCollapsed));
+      toggle.setAttribute("aria-label", label);
+      toggle.dataset.tooltip = label;
+    }
+  }
+
   // Short animation that survives the renders following a change: started once (start = true), then
   // resumed where it left off on each new display until it is over.
   replayTrackedAnimation(key, element, className, durationMs, start = false) {

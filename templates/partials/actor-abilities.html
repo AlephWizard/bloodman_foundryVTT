@@ -2,7 +2,7 @@
      Rows keep the classes used by the sheet listeners (item, item-edit, item-delete, ability-roll,
      power-use, ability-show-gm, item-reroll, equiper-avec-*) and by drag and drop (item-list, data-*). --}}
 <section class="tab bm-tab-abilities" data-group="primary" data-tab="pouvoirs">
-  <section class="bm-list-section aptitudes-card" data-item-list-drop-target="true">
+  <section class="bm-list-section aptitudes-card" data-item-list-drop-target="true" data-bm-block="aptitudes">
     <h2 class="bm-panel-title"><i class="fa-solid fa-child-reaching" aria-hidden="true"></i> {{localize "BLOODMAN.Abilities.Title"}}</h2>
     <textarea
       class="bm-autogrow-field bm-list-note abilities-powers-note"
@@ -47,7 +47,7 @@
     </ol>
   </section>
 
-  <section class="bm-list-section powers-card" data-item-list-drop-target="true">
+  <section class="bm-list-section powers-card" data-item-list-drop-target="true" data-bm-block="powers">
     <h2 class="bm-panel-title"><i class="fa-solid fa-bolt" aria-hidden="true"></i> {{localize "BLOODMAN.Powers.Title"}}</h2>
     <textarea
       class="bm-autogrow-field bm-list-note abilities-powers-note"

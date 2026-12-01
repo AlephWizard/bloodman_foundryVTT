@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  breathFactor,
   heartbeatIntensity,
   isLowPv,
   mixColor,
@@ -15,6 +16,11 @@ assert.equal(resolvePvFeedback(10, 7), "hit");
 assert.equal(resolvePvFeedback(7, 10), "heal");
 assert.equal(resolvePvFeedback(7, 7), null);
 assert.equal(resolvePvFeedback(undefined, 7), null);
+assert.equal(resolvePvFeedback(4, 0), "death", "Falling to 0 PV plays the death effect");
+assert.equal(resolvePvFeedback(0, 0), null);
+
+assert.equal(breathFactor(0, 0), 1);
+assert.ok(breathFactor(950, 0) > 1.013 && breathFactor(950, 0) <= 1.0141, "Breathing stays a gentle 1.4 %");
 
 assert.equal(isLowPv(2, 10), true);
 assert.equal(isLowPv(3, 10), false);

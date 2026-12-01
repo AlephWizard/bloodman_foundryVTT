@@ -69,3 +69,44 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---------- Wound veil: edges of the screen in red, above the map and under the interface ---------- */
+
+#bm-wound-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(120, 0, 0, 0.92) 100%);
+  opacity: var(--bm-wound-opacity, 0);
+  transition: opacity 600ms ease;
+}
+
+#bm-wound-vignette.is-hit {
+  animation: bm-wound-hit 700ms ease-out;
+}
+
+#bm-wound-vignette.is-dying {
+  animation: bm-wound-dying 2.4s ease-in-out infinite;
+}
+
+@keyframes bm-wound-hit {
+  15% {
+    opacity: calc(var(--bm-wound-opacity, 0) + 0.35);
+  }
+}
+
+@keyframes bm-wound-dying {
+  50% {
+    opacity: calc(var(--bm-wound-opacity, 0) * 0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #bm-wound-vignette,
+  #bm-wound-vignette.is-hit,
+  #bm-wound-vignette.is-dying {
+    animation: none;
+    transition: none;
+  }
+}

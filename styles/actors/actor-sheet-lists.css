@@ -633,3 +633,47 @@
   border-color: var(--bm-sheet-red-soft);
   background: var(--bm-sheet-red);
 }
+
+/* ---------- Collapsible list blocks (arrow at the start of the title) ---------- */
+
+.bm-sheet .bm-block-toggle {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0 2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bm-sheet-muted);
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bm-sheet .bm-block-toggle:hover,
+.bm-sheet .bm-block-toggle:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.bm-sheet .bm-block-toggle i {
+  transition: transform 150ms ease;
+}
+
+.bm-sheet .bm-list-section.is-collapsed .bm-block-toggle i {
+  transform: rotate(-90deg);
+}
+
+.bm-sheet .bm-list-section.is-collapsed > :not(.bm-panel-title) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-sheet .bm-block-toggle i {
+    transition: none;
+  }
+}
