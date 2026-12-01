@@ -4474,7 +4474,7 @@ class BloodmanActorSheet {
 
   canApplyCharacteristicBaseInputChange() {
     if (!canCurrentUserEditCharacteristics()) return false;
-    if (this.actor?.type !== PLAYER_ACTOR_TYPE) return true;
+    if (this.actor?.type !== PLAYER_ACTOR_TYPE && this.actor?.type !== NPC_ACTOR_TYPE) return true;
     return Boolean(this._characteristicsEditEnabled);
   }
 

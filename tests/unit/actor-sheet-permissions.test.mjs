@@ -104,6 +104,17 @@ function run() {
   assert.equal(gmRoot.find(".characteristic-base-inputs").classes.get("is-locked"), false);
   assert.equal(gmRoot.find(".char-edit-toggle").classes.get("is-active"), true);
 
+  // NPC sheet: the same lock opens and closes its characteristic values.
+  const npcRoot = new FakeRoot();
+  const npcController = createController({ canEditCharacteristics: true, root: npcRoot });
+  npcController.applyInteractivePermissions({ actor: { type: "personnage-non-joueur" }, _characteristicsEditEnabled: true });
+  assert.equal(npcRoot.find(".characteristic-base-inputs").props.get("readonly"), false, "An unlocked NPC can be edited");
+  assert.equal(npcRoot.find(".characteristic-base-inputs").classes.get("is-locked"), false);
+  const lockedNpcRoot = new FakeRoot();
+  createController({ canEditCharacteristics: true, root: lockedNpcRoot })
+    .applyInteractivePermissions({ actor: { type: "personnage-non-joueur" }, _characteristicsEditEnabled: false });
+  assert.equal(lockedNpcRoot.find(".characteristic-base-inputs").props.get("readonly"), true, "A locked NPC stays read only");
+
   const missingRootController = createController({ root: { length: 0 } });
   assert.equal(missingRootController.applyInteractivePermissions({ actor: { type: "personnage" } }), false);
 }

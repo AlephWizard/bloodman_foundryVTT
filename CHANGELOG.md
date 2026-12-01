@@ -2,7 +2,7 @@
 
 ## En préparation (branche developpement)
 
-- Fiches PNJ : le cadenas des caractéristiques est de retour en haut de la fenêtre. Sans lui, les valeurs des PNJ restaient verrouillées et ne pouvaient plus être modifiées depuis la refonte.
+- Fiches PNJ : le cadenas des caractéristiques est de retour en haut de la fenêtre, et l'ouvrir rend bien les valeurs modifiables. Depuis la refonte, les valeurs des PNJ restaient verrouillées et ne pouvaient plus être modifiées.
 
 ## 0.18.0 (1er décembre 2026)
 

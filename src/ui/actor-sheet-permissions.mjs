@@ -1,3 +1,7 @@
+// Player and NPC sheets share the characteristic values, locked until the lock of the window
+// header is opened.
+const CHARACTERISTIC_LOCK_ACTOR_TYPES = new Set(["personnage", "personnage-non-joueur"]);
+
 export function createActorSheetPermissionController({
   isBasicPlayerRole,
   canCurrentUserEditCharacteristics,
@@ -14,9 +18,10 @@ export function createActorSheetPermissionController({
     const basicPlayer = Boolean(isBasicPlayerRole?.(userRole));
     const canToggleCharacteristicsEdit = Boolean(canCurrentUserEditCharacteristics?.());
     const characteristicsUnlocked = canToggleCharacteristicsEdit && Boolean(sheet?._characteristicsEditEnabled);
+    const hasCharacteristicLock = CHARACTERISTIC_LOCK_ACTOR_TYPES.has(String(sheet?.actor?.type || ""));
     root.toggleClass?.(
       "characteristics-edit-active",
-      sheet?.actor?.type === "personnage" && characteristicsUnlocked
+      hasCharacteristicLock && characteristicsUnlocked
     );
 
     if (basicPlayer) {
@@ -32,7 +37,7 @@ export function createActorSheetPermissionController({
         .removeAttr("readonly");
     }
 
-    if (sheet?.actor?.type === "personnage") {
+    if (hasCharacteristicLock) {
       const characteristicInputs = root.find(characteristicBaseInputSelector);
       if (characteristicsUnlocked) {
         characteristicInputs
