@@ -298,8 +298,10 @@ function compareActorItemsBySort(left, right) {
 
 const ACTOR_SHEET_DEFAULT_WIDTH = 1120;
 const ACTOR_SHEET_DEFAULT_HEIGHT = 960;
-// Order of the always-visible characteristics strip on actor sheets (design mockup).
-const SHEET_CHARACTERISTIC_ORDER = Object.freeze(["MEL", "VIS", "PHY", "ESP", "MOU", "ADR", "PER", "SOC", "SAV"]);
+// Order of the always-visible characteristics strip and of the states row above it, on player and
+// NPC sheets, and of the characteristic bonuses of the item sheet. Mind (ESP) before body (PHY), as
+// asked by the user.
+const SHEET_CHARACTERISTIC_ORDER = Object.freeze(["MEL", "VIS", "ESP", "PHY", "MOU", "ADR", "PER", "SOC", "SAV"]);
 let zeroPvStatusController = null;
 let tokenImageController = null;
 let tokenNameController = null;

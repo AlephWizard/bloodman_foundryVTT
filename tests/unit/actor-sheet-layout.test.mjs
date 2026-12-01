@@ -8,6 +8,10 @@ async function run() {
   // The characteristics lock is shown on player AND NPC sheets: without it, the locked values of
   // an NPC could never be edited.
   const mainSource = readFileSync(new URL("../../bloodman.mjs", import.meta.url), "utf8");
+  assert.ok(
+    mainSource.includes('const SHEET_CHARACTERISTIC_ORDER = Object.freeze(["MEL", "VIS", "ESP", "PHY", "MOU", "ADR", "PER", "SOC", "SAV"]);'),
+    "Sheets show ESP before PHY"
+  );
   const brandSource = mainSource.slice(mainSource.indexOf("renderBloodmanWindowBrand() {"), mainSource.indexOf("applyBloodmanWindowLockState("));
   assert.ok(brandSource.includes("if (this.actor?.type === PLAYER_ACTOR_TYPE || this.actor?.type === NPC_ACTOR_TYPE) {"));
   assert.ok(brandSource.includes('lock.className = "header-control bm-sheet-lock";'));
