@@ -16,7 +16,7 @@ assert.equal(resolvePvFeedback(10, 7), "hit");
 assert.equal(resolvePvFeedback(7, 10), "heal");
 assert.equal(resolvePvFeedback(7, 7), null);
 assert.equal(resolvePvFeedback(undefined, 7), null);
-assert.equal(resolvePvFeedback(4, 0), "death", "Falling to 0 PV plays the death effect");
+assert.equal(resolvePvFeedback(4, 0), "down", "Falling to 0 PV: down, not dead");
 assert.equal(resolvePvFeedback(0, 0), null);
 
 assert.equal(breathFactor(0, 0), 1);

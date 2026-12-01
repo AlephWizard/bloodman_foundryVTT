@@ -60,6 +60,7 @@ import {
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "./src/rules/item-bonus-toggles.mjs";
 import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
+import { getNpcDeadStatusFamilyIds } from "./src/rules/status-effect-sync.mjs";
 import {
   getDocumentUuidOrId,
   isFoundryDocumentLike,
@@ -2976,7 +2977,10 @@ const readClientToggle = key => {
     return true;
   }
 };
-const tokenFeedback = createTokenFeedbackController({ isBreathingEnabled: () => readClientToggle("tokenBreathing") });
+const tokenFeedback = createTokenFeedbackController({
+  isBreathingEnabled: () => readClientToggle("tokenBreathing"),
+  getDeadStatusIds: () => getNpcDeadStatusFamilyIds()
+});
 const woundVignette = createWoundVignette({ isEnabled: () => readClientToggle("woundVignette") });
 Hooks.once("init", () => {
   game.settings.register(SYSTEM_ID, "tokenBreathing", {

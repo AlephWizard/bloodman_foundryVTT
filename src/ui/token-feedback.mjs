@@ -1,9 +1,10 @@
 // Token animations on the battle map, in the spirit of the sheet portrait:
 // - PV lost: short shake and red flash, a red number rises over the token; PV regained: soft green
 //   glow and a green number.
-// - PV falling to 0: death effect (shake, red flash, the token shrinks and fades), then the token
-//   stays grey and partly transparent as long as its PV stay at 0.
-// - Living tokens breathe slowly (client setting, can be turned off).
+// - PV falling to 0: the character is down, not dead (a second blow kills): shake, red flash, then
+//   the token keeps a little of its colour, a bit transparent, and still breathes.
+// - Dead (the "dead" status of the system): fully grey, more transparent, no more breathing.
+// - Tokens breathe slowly (client setting, can be turned off).
 // - PV under a quarter: slow red pulse, shown to the GM and the owners only.
 // - Critical roll: a ring spreads around the token, gold for a success, red for a failure.
 // - Hovering a chat card highlights the token that sent it.
@@ -12,7 +13,7 @@
 
 const HIT_MS = 600;
 const HEAL_MS = 900;
-const DEATH_MS = 1100;
+const DOWN_MS = 1100;
 const RING_MS = 900;
 const NUMBER_MS = 1300;
 const LOW_PV_PERIOD_MS = 1400;
@@ -21,7 +22,9 @@ const BREATH_AMPLITUDE = 0.014;
 const HIT_TINT = 0xff4a4a;
 const HEAL_TINT = 0x7dffa0;
 const LOW_TINT = 0xff6060;
-const ZERO_PV_ALPHA = 0.55;
+const DOWN_ALPHA = 0.8;
+const DOWN_SATURATION = -0.65;
+const DEAD_ALPHA = 0.55;
 const FILTER_FLAG = "__bloodmanZeroPvFilter";
 const BASE_SCALE = "__bloodmanBaseScale";
 
@@ -39,7 +42,7 @@ export function resolvePvFeedback(previous, next) {
   const before = Number(previous);
   const after = Number(next);
   if (!Number.isFinite(before) || !Number.isFinite(after) || before === after) return null;
-  if (after <= 0 && before > 0) return "death";
+  if (after <= 0 && before > 0) return "down";
   return after < before ? "hit" : "heal";
 }
 
@@ -80,6 +83,7 @@ export function createTokenFeedbackController({
   getGame = () => globalThis.game,
   getPixi = () => globalThis.PIXI,
   isBreathingEnabled = () => true,
+  getDeadStatusIds = () => ["dead"],
   prefersReducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
 } = {}) {
   const pvCache = new Map();
@@ -92,10 +96,13 @@ export function createTokenFeedbackController({
 
   const tokenKey = token => String(token?.document?.uuid || token?.id || "");
   const readPv = token => token?.actor?.system?.resources?.pv || null;
-  const isAlive = token => {
-    const pv = readPv(token);
-    return Boolean(pv) && Number(pv.max) > 0 && Number(pv.current) > 0;
+  const isDead = token => {
+    const statuses = token?.actor?.statuses;
+    if (!statuses || typeof statuses.has !== "function") return false;
+    const ids = Array.from(getDeadStatusIds() || []).map(id => String(id || "").toLowerCase()).filter(Boolean);
+    return Array.from(statuses).some(status => ids.includes(String(status || "").toLowerCase()));
   };
+  const canBreathe = token => Boolean(readPv(token)) && !isDead(token);
 
   function getTicker() {
     return globalThis.foundry?.canvas?.animation?.CanvasAnimation?.ticker || getCanvas()?.app?.ticker || null;
@@ -139,19 +146,17 @@ export function createTokenFeedbackController({
         continue;
       }
       touched.add(token);
-      if (effect.kind === "hit" || effect.kind === "death") {
+      if (effect.kind === "hit" || effect.kind === "down") {
         const strength = t < 0.15 ? t / 0.15 : 1 - ((t - 0.15) / 0.85);
         token.mesh.tint = mixColor(0xffffff, HIT_TINT, strength * 0.85);
-        const shakeEnd = effect.kind === "death" ? 0.45 : 1;
+        const shakeEnd = effect.kind === "down" ? 0.45 : 1;
         const shake = Math.max(0, 1 - (t / shakeEnd));
         const amplitude = Math.max(2, (token.w || 100) * 0.05) * shake;
         token.mesh.x = effect.baseX + Math.sin(t * Math.PI * 9) * amplitude;
-        if (effect.kind === "death") {
-          // The token shrinks a little and fades towards its "out of the fight" state.
+        if (effect.kind === "down") {
+          // The token fades a little towards its "down" state.
           const fade = Math.max(0, (t - 0.25) / 0.75);
-          const base = token[BASE_SCALE];
-          if (base) token.mesh.scale.set(base.x * (1 - (0.08 * fade)), base.y * (1 - (0.08 * fade)));
-          token.mesh.alpha = Math.max(ZERO_PV_ALPHA, effect.baseAlpha * (1 - fade) + (ZERO_PV_ALPHA * fade));
+          token.mesh.alpha = Math.max(DOWN_ALPHA, effect.baseAlpha * (1 - fade) + (DOWN_ALPHA * fade));
         }
       } else if (effect.kind === "heal") {
         token.mesh.tint = mixColor(0xffffff, HEAL_TINT, Math.sin(t * Math.PI) * 0.7);
@@ -173,7 +178,7 @@ export function createTokenFeedbackController({
     pulsing = stillLow;
 
     const breathers = (reduced || !isBreathingEnabled()) ? [] : placeables().filter(token => (
-      token?.visible && token?.mesh && token[BASE_SCALE] && isAlive(token) && !transient.has(token)
+      token?.visible && token?.mesh && token[BASE_SCALE] && canBreathe(token) && !transient.has(token)
     ));
     for (const token of breathers) {
       const base = token[BASE_SCALE];
@@ -223,7 +228,7 @@ export function createTokenFeedbackController({
   function playTransient(token, kind) {
     if (!token?.mesh || !token.visible || prefersReducedMotion()) return;
     const previous = transient.get(token);
-    const duration = kind === "death" ? DEATH_MS : (kind === "hit" ? HIT_MS : HEAL_MS);
+    const duration = kind === "down" ? DOWN_MS : (kind === "hit" ? HIT_MS : HEAL_MS);
     transient.set(token, {
       kind,
       startedAt: Date.now(),
@@ -272,28 +277,33 @@ export function createTokenFeedbackController({
     if (kind === "failure") playTransient(token, "hit");
   }
 
-  // PV at 0: grey (filter added next to the other filters of the token) and partly transparent.
+  // PV at 0 ("down"): a little colour left and slightly transparent. Dead: fully grey and more
+  // transparent. The filter is added next to the other filters of the token (outline...).
   function applyZeroPvState(token) {
     const mesh = token?.mesh;
     if (!mesh) return;
-    if (transient.get(token)?.kind === "death") return;
+    if (transient.get(token)?.kind === "down") return;
     const pv = readPv(token);
-    const isZero = pv && Number(pv.max) > 0 && Number(pv.current) <= 0;
+    const dead = isDead(token);
+    const down = !dead && pv && Number(pv.max) > 0 && Number(pv.current) <= 0;
+    const mode = dead ? "dead" : (down ? "down" : "");
     const filters = Array.isArray(mesh.filters) ? mesh.filters : [];
     const existing = filters.find(filter => filter?.[FILTER_FLAG]);
-    if (isZero) {
-      const PIXIClass = getPixi();
-      if (!existing && PIXIClass?.ColorMatrixFilter) {
-        const filter = new PIXIClass.ColorMatrixFilter();
-        filter.desaturate();
-        filter[FILTER_FLAG] = true;
-        mesh.filters = [...filters, filter];
-      }
-      mesh.alpha = Math.min(mesh.alpha, ZERO_PV_ALPHA);
-    } else if (existing) {
+    if (existing && existing[FILTER_FLAG] !== mode) {
       const others = filters.filter(filter => filter !== existing);
       mesh.filters = others.length ? others : null;
     }
+    if (!mode) return;
+    const current = (Array.isArray(mesh.filters) ? mesh.filters : []).find(filter => filter?.[FILTER_FLAG]);
+    const PIXIClass = getPixi();
+    if (!current && PIXIClass?.ColorMatrixFilter) {
+      const filter = new PIXIClass.ColorMatrixFilter();
+      if (mode === "dead") filter.desaturate();
+      else filter.saturate(DOWN_SATURATION);
+      filter[FILTER_FLAG] = mode;
+      mesh.filters = [...(Array.isArray(mesh.filters) ? mesh.filters : []), filter];
+    }
+    mesh.alpha = Math.min(mesh.alpha, mode === "dead" ? DEAD_ALPHA : DOWN_ALPHA);
   }
 
   function checkToken(token) {

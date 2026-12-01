@@ -1575,16 +1575,17 @@
 
 /* States menu button: lights up in red on hover and while the menu is open. */
 .bm-sheet .state-preset-toggle {
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
+/* Only colours change: a button that grew under the pointer could leave it and shrink back,
+   over and over (flicker, hard to click). */
 .bm-sheet .state-preset-toggle:hover,
 .bm-sheet .state-preset-toggle:focus-visible,
 .bm-sheet .state-preset-menu[open] > .state-preset-toggle {
   border-color: var(--bm-sheet-red-soft);
   background: var(--bm-sheet-red);
   color: #fff;
-  transform: scale(1.12);
 }
 
 .bm-sheet .state-preset-menu[open] > .state-preset-panel {
@@ -1600,20 +1601,21 @@
 
 /* States of the menu: the hovered one is clearly marked. */
 .bm-sheet .state-preset-item {
-  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
 
 .bm-sheet .state-preset-item:hover,
 .bm-sheet .state-preset-item:focus-visible {
   border-color: var(--bm-sheet-red-soft);
   background: var(--bm-sheet-field-strong);
-  transform: translateX(2px);
+  box-shadow: inset 3px 0 0 var(--bm-sheet-red-soft);
   outline: none;
 }
 
 /* Luck clover: rises and breathes while the pointer stays on it. */
-.bm-sheet .bm-luck-roll:hover,
-.bm-sheet .bm-luck-roll:focus-visible {
+.bm-sheet .bm-luck-roll:hover > i,
+.bm-sheet .bm-luck-roll:focus-visible > i {
+  display: inline-block;
   animation: bm-luck-breathe 900ms ease-in-out infinite;
 }
 
@@ -1684,8 +1686,8 @@
   }
 
   .bm-sheet .state-preset-menu[open] > .state-preset-panel,
-  .bm-sheet .bm-luck-roll:hover,
-  .bm-sheet .bm-luck-roll:focus-visible,
+  .bm-sheet .bm-luck-roll:hover > i,
+  .bm-sheet .bm-luck-roll:focus-visible > i,
   .bm-sheet .bm-char-value.bm-char-bump,
   .bm-sheet .bm-voyage.bm-voyage-gain :is(.voyage-input, .bm-voyage-icon) {
     animation: none;
