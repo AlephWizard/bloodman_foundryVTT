@@ -38,3 +38,13 @@ export function isItemRawBonusEnabled(system, key) {
   if (!resourceKey) return false;
   return resolveToggle(system?.rawBonusToggles?.[resourceKey], system?.rawBonusEnabled);
 }
+
+// A protection stored in the bag (objects column of the sheet) is carried, not worn: its armour
+// points do not count. Only the protections of the left column count. The column is the item's
+// carryColumn flag; a protection without that flag sits in the left column.
+// This only feeds the armour total. It must never be used to hide items from the sheet.
+export function isProtectionStowedInBag(item) {
+  if (String(item?.type || "").trim().toLowerCase() !== "protection") return false;
+  const column = item?.flags?.bloodman?.carryColumn ?? item?.getFlag?.("bloodman", "carryColumn");
+  return /^objects-[123]$/.test(String(column || "").trim().toLowerCase());
+}

@@ -57,7 +57,7 @@ import {
   getSheetElementWrapper,
   getSheetHTMLElement
 } from "./src/sheets/sheet-dom.mjs";
-import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled } from "./src/rules/item-bonus-toggles.mjs";
+import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionStowedInBag } from "./src/rules/item-bonus-toggles.mjs";
 import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
 import { getNpcDeadStatusFamilyIds } from "./src/rules/status-effect-sync.mjs";
@@ -2248,6 +2248,8 @@ function getProtectionPA(actor) {
   let total = 0;
   for (const item of actor.items) {
     if (isActorItemLinkedChild(item, actor)) continue;
+    // A protection stored in the bag is not worn: its armour does not count.
+    if (isProtectionStowedInBag(item)) continue;
     const type = String(item?.type || "").trim().toLowerCase();
     if (!PA_BONUS_ITEM_TYPES.has(type)) continue;
     const rawPa = toFiniteNumber(item?.system?.pa, 0);

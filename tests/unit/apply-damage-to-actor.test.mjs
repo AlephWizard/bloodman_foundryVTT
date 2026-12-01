@@ -128,6 +128,19 @@ async function run() {
     const pierced = buildActor({ id: "pierced", name: "Cible", type: "personnage", currentPv: 20, pa: 3 });
     assert.equal((await applyDamageToActor(pierced, 8, { penetration: 1 })).finalDamage, 6,
       "Existing penetration still applies when ignore armor is off");
+
+    // Only the protections of the left column count: one stored in the bag gives no armour.
+    const carrying = buildActor({ id: "carrying", name: "Cible", type: "personnage", currentPv: 20 });
+    carrying.items = [
+      { type: "protection", system: { pa: 2 } },
+      { type: "protection", system: { pa: 1 }, flags: { bloodman: { carryColumn: "equipment" } } },
+      { type: "protection", system: { pa: 4 }, flags: { bloodman: { carryColumn: "objects-1" } } },
+      { type: "protection", system: { pa: 3 }, getFlag: (scope, key) => (scope === "bloodman" && key === "carryColumn" ? "objects-2" : undefined) }
+    ];
+    const carryingResult = await applyDamageToActor(carrying, 8, { penetration: 0 });
+    assert.equal(carryingResult.paInitial, 3, "Bag protections give no armour, worn ones still do");
+    assert.equal(carryingResult.finalDamage, 5);
+    assert.equal(carrying.items.length, 4, "No protection is removed from the actor");
   });
 }
 

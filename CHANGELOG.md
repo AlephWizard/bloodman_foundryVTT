@@ -2,6 +2,7 @@
 
 ## En préparation (branche developpement)
 
+- Armure : seules les protections de la colonne de gauche comptent leurs PA. Une protection rangée dans le sac reste visible sur la fiche, mais ses PA ne réduisent plus les dégâts.
 - Chat : les jets de soin retrouvent la carte Bloodman (le nom en gras de la phrase de soin les faisait prendre pour la carte d'un autre module).
 - Pastilles des lignes d'objets : couleur pleine et claire, texte noir, sans contour, comme le bouton ATTAQUE. Rouge dégâts, vert-bleu soin, vert manger, bleu utiliser, violet montrer au MJ, argent armure, laiton munitions, orange recharger, or relance, gris compteurs.
 - Suivi MJ des dégâts : libellés accentués (Dégâts bruts, Pénétration, Résultat final, Perte réelle).
