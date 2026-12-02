@@ -62,6 +62,7 @@ import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
 import { attachScrambleHover } from "./src/ui/scramble-hover.mjs";
 import { createTextAutosave } from "./src/ui/text-autosave.mjs";
+import { applyActiveSheetTab } from "./src/ui/sheet-tabs.mjs";
 
 // Ammunition chip of a weapon row. A weapon with a magazine shows "loaded / capacity". A weapon
 // without a magazine takes each shot from the character's ammunition stock: "MUN 20" (the stock),
@@ -8827,6 +8828,9 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     const autosave = this.getTextAutosave();
     const drafts = autosave.captureDrafts(content);
     if (typeof super._replaceHTML === "function") super._replaceHTML(result, content, options);
+    // The new HTML has every tab closed: the open tab comes back first, so that the field being
+    // typed in is visible and can take its focus back.
+    applyActiveSheetTab(content, this._bloodmanActivePrimaryTab || "equipement");
     autosave.restoreDrafts(content, drafts);
   }
 

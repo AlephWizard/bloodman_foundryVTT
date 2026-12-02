@@ -1,5 +1,9 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Fiches de personnage et PNJ : en tapant une note, le curseur ne sort plus de la case au moment de l'enregistrement automatique. La fiche se redessinait avec tous ses onglets fermés un court instant, et la case cachée ne pouvait pas reprendre le curseur.
+
 ## 0.19.0 (2 décembre 2026)
 
 - Fiches : la corbeille des lignes d'objets ne tremble plus au survol. Elle prend simplement une lueur rouge, et le crayon une lueur blanche.
