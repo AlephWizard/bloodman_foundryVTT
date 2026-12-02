@@ -1,5 +1,9 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Fiches : la corbeille des lignes d'objets ne tremble plus au survol. Elle prend simplement une lueur rouge, et le crayon une lueur blanche.
+
 ## 0.18.2 (1er décembre 2026)
 
 - Fiches joueur et PNJ : ESP passe avant PHY. L'ordre des caractéristiques est maintenant MEL, VIS, ESP, PHY, MOU, ADR, PER, SOC, SAV, pour les valeurs comme pour la ligne des états au-dessus. Les bonus de caractéristiques de la fiche d'objet suivent le même ordre.

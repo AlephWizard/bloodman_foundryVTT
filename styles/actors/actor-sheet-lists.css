@@ -211,8 +211,8 @@
    Every clickable chip lights up in its own colour while the pointer stays on it (--bm-neon), then
    plays its effect once: damage dice roll (src/ui/scramble-hover.mjs), heal heartbeat, eat fills
    up, use traces its edge, show to the GM sends rings, reload loads a bar, reroll gets a gold
-   shine. Nothing moves the chip itself, so the pointer never loses it. Grey chips that cannot be
-   clicked (armour, ammunition, counters) stay still. */
+   shine; pencil and bin glow. Nothing moves the chip itself, so the pointer never loses it. Grey
+   chips that cannot be clicked (armour, ammunition, counters) stay still. */
 
 @property --bm-trace-angle {
   syntax: "<angle>";
@@ -387,41 +387,19 @@
   }
 }
 
-/* Pencil and bin: the pencil lights up in white, the bin flickers in red like a warning sign. */
+/* Pencil and bin: a steady glow on hover, white for the pencil, red for the bin. A text shadow and
+   not a filter: a filter moves the glyph by half a pixel and the icon seems to tremble. */
 .bm-sheet .bm-item-row .item-edit.bm-icon-btn:is(:hover, :focus-visible) i {
-  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+  text-shadow: 0 0 5px rgba(255, 255, 255, 0.85);
 }
 
 .bm-sheet .bm-item-row .item-delete.bm-icon-btn:is(:hover, :focus-visible) i {
-  filter: drop-shadow(0 0 4px rgba(255, 70, 70, 0.9));
-  animation: bm-bin-flicker 520ms steps(1, end) 1;
-}
-
-@keyframes bm-bin-flicker {
-  0%,
-  30%,
-  55%,
-  100% {
-    opacity: 1;
-  }
-
-  12% {
-    opacity: 0.3;
-  }
-
-  42% {
-    opacity: 0.55;
-  }
-
-  68% {
-    opacity: 0.4;
-  }
+  text-shadow: 0 0 5px rgba(255, 70, 70, 0.9);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bm-sheet .bm-item-row :is(.bm-btn-heal, .bm-btn-eat, .bm-btn-magic, .item-reroll, .equiper-avec-item-reroll, .weapon-reload, .equiper-avec-weapon-reload),
-  .bm-sheet .bm-item-row .bm-btn-use::before,
-  .bm-sheet .bm-item-row .item-delete.bm-icon-btn i {
+  .bm-sheet .bm-item-row .bm-btn-use::before {
     animation: none !important;
   }
 
