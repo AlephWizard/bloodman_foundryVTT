@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.19.1 (2 décembre 2026)
 
 - Fiches de personnage et PNJ : en tapant une note, le curseur ne sort plus de la case au moment de l'enregistrement automatique. La fiche se redessinait avec tous ses onglets fermés un court instant, et la case cachée ne pouvait pas reprendre le curseur.
 
