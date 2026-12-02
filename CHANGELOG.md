@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.19.0 (2 décembre 2026)
 
 - Fiches : la corbeille des lignes d'objets ne tremble plus au survol. Elle prend simplement une lueur rouge, et le crayon une lueur blanche.
 - Notes et textes des fiches (personnage, PNJ, objet) : enregistrés automatiquement pendant la frappe, moins d'une seconde après la dernière touche, et à la fermeture de la fiche, même avec Échap. Si la fiche se rafraîchit pendant la frappe, le texte tapé et le curseur restent en place.
