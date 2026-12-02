@@ -575,24 +575,29 @@
   padding: 0;
 }
 
-/* ---------- Locks ---------- */
+/* ---------- On / off switches ----------
+   Each feature has a switch with its word on it: OUI or NON. Off is the state meant to catch the
+   eye: red outline and red NON, and the value it controls fades and is crossed out. On stays
+   quiet: a dark track with a green OUI. */
 
-.bm-item-form .bm-item-lock {
+.bm-item-form .bm-item-switch {
   position: relative;
   display: inline-block;
   flex: none;
-  width: 31px;
+  width: 38px;
   height: 16px;
   margin: 0;
+  border: 1px solid rgba(240, 96, 90, 0.9);
   border-radius: 8px;
-  background: var(--bm-sheet-green);
+  background: #2b1517;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-.bm-item-form .bm-item-lock input {
+.bm-item-form .bm-item-switch input {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   margin: 0;
@@ -600,50 +605,82 @@
   cursor: pointer;
 }
 
-.bm-item-form .bm-item-lock-knob {
+.bm-item-form .bm-item-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #8c9198;
+  pointer-events: none;
+  transition: left 140ms ease, background-color 140ms ease;
+}
+
+.bm-item-form .bm-item-switch-word {
   position: absolute;
   top: 0;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #d9d9d9;
-  color: #000;
-  font-size: 8px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  font-family: var(--bm-sheet-font);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
   pointer-events: none;
-  transition: left 140ms ease;
 }
 
-.bm-item-form .bm-item-lock-on {
+.bm-item-form .bm-item-switch-off {
+  right: 5px;
+  color: #ff8f86;
+}
+
+.bm-item-form .bm-item-switch-on {
+  left: 6px;
+  display: none;
+  color: #8fe0a5;
+}
+
+.bm-item-form .bm-item-switch:has(input:checked) {
+  border-color: rgba(95, 200, 125, 0.45);
+  background: #17221b;
+}
+
+.bm-item-form .bm-item-switch:has(input:checked) .bm-item-switch-knob {
+  left: 24px;
+  background: #5fc87d;
+}
+
+.bm-item-form .bm-item-switch:has(input:checked) .bm-item-switch-on {
+  display: flex;
+}
+
+.bm-item-form .bm-item-switch:has(input:checked) .bm-item-switch-off {
   display: none;
 }
 
-.bm-item-form .bm-item-lock:has(input:checked) {
-  background: var(--bm-sheet-red);
-}
-
-.bm-item-form .bm-item-lock:has(input:checked) .bm-item-lock-knob {
-  left: 15px;
-}
-
-.bm-item-form .bm-item-lock:has(input:checked) .bm-item-lock-on {
-  display: block;
-}
-
-.bm-item-form .bm-item-lock:has(input:checked) .bm-item-lock-off {
-  display: none;
-}
-
-.bm-item-form .bm-item-lock:has(input:disabled) {
+.bm-item-form .bm-item-switch:has(input:disabled) {
   cursor: default;
   filter: saturate(0.6) brightness(0.85);
 }
 
-.bm-item-form .bm-item-lock:has(input:focus-visible) {
+.bm-item-form .bm-item-switch:has(input:focus-visible) {
   outline: 1px solid #fff;
   outline-offset: 2px;
+}
+
+/* The value controlled by a switch set to NON fades and is crossed out. */
+.bm-item-form .bm-item-stat:has(> .bm-item-switch input:not(:checked)) .bm-item-circle {
+  border-style: dashed;
+  opacity: 0.35;
+  background-image: linear-gradient(135deg, transparent calc(50% - 1px), rgba(240, 96, 90, 0.95) calc(50% - 1px), rgba(240, 96, 90, 0.95) calc(50% + 1px), transparent calc(50% + 1px));
+}
+
+.bm-item-form .bm-item-usage-row:has(> .bm-item-switch input:not(:checked)) .bm-item-usage-label {
+  opacity: 0.5;
+  text-decoration: line-through;
+  text-decoration-color: rgba(240, 96, 90, 0.9);
 }
 
 /* ---------- Equipped with ---------- */
@@ -790,8 +827,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bm-item-form .bm-item-lock,
-  .bm-item-form .bm-item-lock-knob {
+  .bm-item-form .bm-item-switch,
+  .bm-item-form .bm-item-switch-knob {
     transition: none;
   }
 }

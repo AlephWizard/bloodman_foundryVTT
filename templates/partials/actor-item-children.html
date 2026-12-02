@@ -21,7 +21,7 @@
               <button type="button" class="equiper-avec-item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
               <button type="button" class="equiper-avec-item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
             {{/if}}
-            {{#if this.childShowAmmoState}}<span class="weapon-ammo">{{this.childAmmoMagazine}} / {{this.childAmmoCapacityDisplay}}</span>{{/if}}
+            {{#if this.childShowAmmoState}}<span class="weapon-ammo" data-tooltip="{{this.childAmmoChipTooltip}}">{{this.childAmmoChipLabel}}</span>{{/if}}
             {{#if this.childShowReloadButton}}<button type="button" class="equiper-avec-weapon-reload {{#if this.childReloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
             {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
             {{#if ../canOpenItemSheets}}

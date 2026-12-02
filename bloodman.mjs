@@ -61,6 +61,26 @@ import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionSt
 import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
 import { attachScrambleHover } from "./src/ui/scramble-hover.mjs";
+import { createTextAutosave } from "./src/ui/text-autosave.mjs";
+
+// Ammunition chip of a weapon row. A weapon with a magazine shows "loaded / capacity". A weapon
+// without a magazine takes each shot from the character's ammunition stock: "MUN 20" (the stock),
+// instead of a confusing "20 / 20".
+function buildAmmoChipDisplay({ usesDirectStock = false, loaded = 0, capacity = 0, stock = 0 } = {}) {
+  if (usesDirectStock) {
+    return {
+      label: `${t("BLOODMAN.ItemSheet.Ammo")} ${stock}`,
+      tooltip: t("BLOODMAN.Equipment.AmmoDirectStockTooltip")
+    };
+  }
+  return {
+    label: `${loaded} / ${capacity}`,
+    tooltip: t("BLOODMAN.Equipment.AmmoMagazineTooltip")
+  };
+}
+
+// A blank name would be refused by Foundry: it is only saved once something is typed in it.
+const isBlankNameControl = control => control?.name === "name" && !String(control?.value || "").trim();
 import { getNpcDeadStatusFamilyIds } from "./src/rules/status-effect-sync.mjs";
 import {
   getDocumentUuidOrId,
@@ -2067,6 +2087,9 @@ function buildLinkedChildDisplayData(childItem, options = {}) {
     display.childShowAmmoState = consumesAmmo;
     display.childAmmoMagazine = loadedAmmo;
     display.childAmmoCapacityDisplay = usesDirectStock ? ammoStock : magazineCapacity;
+    const childAmmoChip = buildAmmoChipDisplay({ usesDirectStock, loaded: loadedAmmo, capacity: magazineCapacity, stock: ammoStock });
+    display.childAmmoChipLabel = childAmmoChip.label;
+    display.childAmmoChipTooltip = childAmmoChip.tooltip;
     display.childShowReloadButton = consumesAmmo && !usesDirectStock && ammoStock > 0 && magazineMissingAmmo;
     display.childReloadBlocked = consumesAmmo && !usesDirectStock && ammoStock <= 0;
     return display;
@@ -3015,9 +3038,11 @@ Hooks.once("init", () => {
 Hooks.on("canvasReady", () => tokenFeedback.onCanvasReady());
 Hooks.on("drawToken", token => tokenFeedback.onDrawToken(token));
 Hooks.on("refreshToken", (token, flags) => tokenFeedback.onRefreshToken(token, flags));
-Hooks.on("updateActor", actor => {
+Hooks.on("updateActor", (actor, _changes, options = {}, userId = "") => {
   tokenFeedback.onUpdateActor(actor);
   woundVignette.onUpdateActor(actor);
+  // A note saved without redrawing the sheet of its author: the sheets open elsewhere show it.
+  if (options?.bloodmanRefreshOtherSheets && userId && userId !== game.user?.id) renderOpenActorSheetsForActor(actor);
 });
 Hooks.on("updateToken", tokenDocument => tokenFeedback.onUpdateToken(tokenDocument));
 // Killing blow (damage taken at 0 PV): the dead status replaces the bleeding.
@@ -4598,6 +4623,8 @@ class BloodmanActorSheet {
     try {
       const updated = await this.applyActorUpdate(updateData, {
         render: shouldRenderDocumentUpdate,
+        // The sheet of the one typing is not redrawn, but the other players see the new text.
+        bloodmanRefreshOtherSheets: !shouldRenderDocumentUpdate,
         bloodmanAllowAmmoUpdate: hasAmmoUpdatePayload(updateData)
       });
       if (updated) {
@@ -6238,6 +6265,9 @@ class BloodmanActorSheet {
         displayItem.carryShowAmmoState = consumesAmmo;
         displayItem.carryAmmoMagazine = loadedAmmo;
         displayItem.carryAmmoCapacityDisplay = usesDirectStock ? ammoStock : magazineCapacity;
+        const carryAmmoChip = buildAmmoChipDisplay({ usesDirectStock, loaded: loadedAmmo, capacity: magazineCapacity, stock: ammoStock });
+        displayItem.carryAmmoChipLabel = carryAmmoChip.label;
+        displayItem.carryAmmoChipTooltip = carryAmmoChip.tooltip;
         displayItem.carryShowReloadButton = consumesAmmo && !usesDirectStock && ammoStock > 0 && magazineMissingAmmo;
         displayItem.carryReloadBlocked = consumesAmmo && !usesDirectStock && ammoStock <= 0;
       } else if (displayItem.type === "soin") {
@@ -6308,6 +6338,9 @@ class BloodmanActorSheet {
         weapon.ammoCapacityDisplay = usesDirectStock ? ammoStock : magazineCapacity;
         weapon.showAmmoState = consumesAmmo;
         weapon.ammoMagazine = loadedAmmo;
+        const weaponAmmoChip = buildAmmoChipDisplay({ usesDirectStock, loaded: loadedAmmo, capacity: magazineCapacity, stock: ammoStock });
+        weapon.ammoChipLabel = weaponAmmoChip.label;
+        weapon.ammoChipTooltip = weaponAmmoChip.tooltip;
         weapon.showReloadButton = consumesAmmo && !usesDirectStock && ammoStock > 0 && magazineMissingAmmo;
         weapon.reloadBlocked = consumesAmmo && !usesDirectStock && ammoStock <= 0;
         weapon.showItemReroll = shouldShowItemReroll(item.id);
@@ -8767,6 +8800,7 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     this._bloodmanElementWrapper = typeof jq === "function" ? jq(sheetRoot) : sheetRoot;
     this.ensureUsableActorSheetPosition();
     this.activateBloodmanActorListeners(this._bloodmanElementWrapper);
+    this.getTextAutosave().attach(this.element);
     this.applySheetFoldState(this._bloodmanElementWrapper);
     this.watchSheetResizeHandle();
     this.renderBloodmanWindowBrand();
@@ -8776,6 +8810,24 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
       renderCount: this._debugActorSheetRenderCount,
       durationMs: Number(endPerfTimer(startedAt).toFixed(2))
     });
+  }
+
+  // Notes and other text fields: saved while typing, when the sheet closes, and kept as they are
+  // (text, cursor) when the sheet redraws itself before they are saved.
+  getTextAutosave() {
+    this._bmTextAutosave ||= createTextAutosave({
+      isEligible: control => this.shouldPersistGenericActorSheetControl(control),
+      save: control => (isBlankNameControl(control) ? null : this.persistGenericActorSheetControl(control)),
+      onError: (error, name) => bmLog.warn("actor-sheet:text autosave failed", { actorId: this.actor?.id || "", name, error })
+    });
+    return this._bmTextAutosave;
+  }
+
+  _replaceHTML(result, content, options) {
+    const autosave = this.getTextAutosave();
+    const drafts = autosave.captureDrafts(content);
+    if (typeof super._replaceHTML === "function") super._replaceHTML(result, content, options);
+    autosave.restoreDrafts(content, drafts);
   }
 
   // The window header keeps Foundry's native controls; the brand and the characteristics
@@ -9105,6 +9157,8 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
   }
 
   async close(options = {}) {
+    // Text still being typed is saved before the sheet goes away (closing button or Escape).
+    await this._bmTextAutosave?.flush();
     // The characteristics lock is closed again every time the sheet is reopened.
     this._characteristicsEditEnabled = false;
     this.clearRerollDisplayState();
@@ -9455,6 +9509,7 @@ class BloodmanItemSheet extends BloodmanItemSheetV2Base {
     const html = typeof jq === "function" ? jq(sheetRoot) : sheetRoot;
     this._bloodmanElementWrapper = html;
     itemSheetControlsController.activateAudioFilePickerListeners(this, html);
+    this.getTextAutosave().attach(this.element);
     this.activatePricePreviewListeners(html);
     this.refreshItemSheetAutoGrowTextareas(html);
     this.queueItemSheetAutoGrowTextareaRefresh(html);
@@ -9498,10 +9553,34 @@ class BloodmanItemSheet extends BloodmanItemSheetV2Base {
   }
 
   async close(options = {}) {
+    // Text still being typed is saved before the sheet goes away (closing button or Escape).
+    await this._bmTextAutosave?.flush();
     this.clearQueuedPricePreviewRefresh();
     this.clearQueuedItemSheetAutoGrowRefresh();
     this._bloodmanElementWrapper = null;
     return super.close(options);
+  }
+
+  // Notes and the name: saved while typing, when the sheet closes, and kept as they are (text,
+  // cursor) when the sheet redraws itself before they are saved. Formulas, prices and the sound
+  // path are left to the usual save when the field is left (a half-typed value would be refused).
+  getTextAutosave() {
+    this._bmTextAutosave ||= createTextAutosave({
+      isEligible: control => String(control?.tagName || "").toUpperCase() === "TEXTAREA" || control?.name === "name",
+      save: control => {
+        if (!this.isEditable || isBlankNameControl(control)) return null;
+        return this.document?.update?.({ [control.name]: control.value });
+      },
+      onError: (error, name) => bmLog.warn("item-sheet:text autosave failed", { itemId: this.document?.id || "", name, error })
+    });
+    return this._bmTextAutosave;
+  }
+
+  _replaceHTML(result, content, options) {
+    const autosave = this.getTextAutosave();
+    const drafts = autosave.captureDrafts(content);
+    if (typeof super._replaceHTML === "function") super._replaceHTML(result, content, options);
+    autosave.restoreDrafts(content, drafts);
   }
 
   openItemAudioFilePicker() {

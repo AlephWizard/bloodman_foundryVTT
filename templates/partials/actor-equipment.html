@@ -38,7 +38,7 @@
                 <div class="item-actions bm-item-actions">
                   {{#if this.protectionLabel}}<span class="item-chip item-meta bm-btn-armor">{{this.protectionLabel}}</span>{{/if}}
                   {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
-                  {{#if this.showAmmoState}}<span class="weapon-ammo">{{this.ammoMagazine}} / {{this.ammoCapacityDisplay}}</span>{{/if}}
+                  {{#if this.showAmmoState}}<span class="weapon-ammo" data-tooltip="{{this.ammoChipTooltip}}">{{this.ammoChipLabel}}</span>{{/if}}
                   {{#if this.showReloadButton}}<button type="button" class="weapon-reload {{#if this.reloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
                   {{#if this.showItemReroll}}
                     <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
@@ -236,7 +236,7 @@
                   {{#if this.system.noteSmall}}<span class="{{this.carryNoteSmallClass}}">{{this.system.noteSmall}}</span>{{/if}}
                   {{#if this.carryProtectionLabel}}<span class="{{this.carryProtectionClass}}">{{this.carryProtectionLabel}}</span>{{/if}}
                   {{#if this.carryShowSingleUseCount}}<span class="{{this.carrySingleUseCountClass}}">{{this.carrySingleUseCountLabel}}</span>{{/if}}
-                  {{#if this.carryShowAmmoState}}<span class="weapon-ammo">{{this.carryAmmoMagazine}} / {{this.carryAmmoCapacityDisplay}}</span>{{/if}}
+                  {{#if this.carryShowAmmoState}}<span class="weapon-ammo" data-tooltip="{{this.carryAmmoChipTooltip}}">{{this.carryAmmoChipLabel}}</span>{{/if}}
                   {{#if this.carryShowReloadButton}}<button type="button" class="weapon-reload {{#if this.carryReloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
                   {{#if this.showItemReroll}}
                     <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>

@@ -3,6 +3,11 @@
 ## En préparation (branche developpement)
 
 - Fiches : la corbeille des lignes d'objets ne tremble plus au survol. Elle prend simplement une lueur rouge, et le crayon une lueur blanche.
+- Notes et textes des fiches (personnage, PNJ, objet) : enregistrés automatiquement pendant la frappe, moins d'une seconde après la dernière touche, et à la fermeture de la fiche, même avec Échap. Si la fiche se rafraîchit pendant la frappe, le texte tapé et le curseur restent en place.
+- Notes des fiches de personnage : les fiches ouvertes chez les autres joueurs se mettent à jour dès qu'une note est enregistrée.
+- Fiche d'objet : les cadenas sont remplacés par des interrupteurs écrits OUI ou NON. NON se remarque (contour et mot en rouge) et la valeur qu'il coupe devient pâle et barrée. OUI reste discret.
+- Nouveaux objets : ils n'utilisent pas de munitions tant que MUN n'est pas activé. Les objets existants et les copies gardent leur réglage.
+- Pastille de munitions : une arme sans chargeur affiche « MUN 20 » (le stock du personnage où elle puise) au lieu de « 20 / 20 ». Une bulle explique chaque pastille.
 
 ## 0.18.2 (1er décembre 2026)
 

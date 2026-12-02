@@ -98,6 +98,8 @@
       "CurrencyCurrentLabel": "Actuel",
       "Transports": "TRANSPORTS",
       "AmmoTypePlaceholder": "Type",
+      "AmmoDirectStockTooltip": "Sans chargeur, chaque tir puise dans le stock de munitions du personnage",
+      "AmmoMagazineTooltip": "Chargeur : balles chargées / capacité",
       "AmmoStockLabel": "Stock",
       "AmmoMagazineLabel": "Mag.",
       "AmmoStockPlaceholder": "Stock",
@@ -379,6 +381,8 @@
       "EquipWith": "ÉQUIPER AVEC",
       "CountForCarry": "COMPTE DANS LE SAC",
       "Activate": "Activer ou désactiver",
+      "SwitchOn": "OUI",
+      "SwitchOff": "NON",
       "NoteHiddenLabel": "cachées sur les fiches",
       "NoteHiddenTooltip": "Cacher ou montrer ces notes sur les fiches de personnage et de PNJ"
     },

@@ -65,6 +65,16 @@ async function run() {
     ["voyage-create-normalize", "create", "ok"]
   ]);
 
+  // A brand-new item uses no ammunition; a copy keeps its own setting.
+  const sourceUpdates = [];
+  const blankItem = { ...item, updateSource: update => sourceUpdates.push(update) };
+  hooks.onPreCreateItem(blankItem, { name: "Grenade", type: "arme" }, {});
+  assert.deepEqual(sourceUpdates, [{ "system.infiniteAmmo": true }]);
+  sourceUpdates.length = 0;
+  hooks.onPreCreateItem(blankItem, { name: "AK47", type: "arme", system: { infiniteAmmo: false, magazineCapacity: 30 } }, {});
+  assert.deepEqual(sourceUpdates, [], "A copied weapon keeps its ammunition");
+  calls.length = 0;
+
   assert.equal(hooks.onPreCreateItem(item, { kind: "create", invalidFormula: true }, {}), false);
   assert.equal(calls.at(-1)[0], "formula-invalid");
   calls.length = 0;

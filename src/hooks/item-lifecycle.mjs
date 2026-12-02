@@ -65,6 +65,11 @@ export function createItemLifecycleHooks({
   }
 
   function onPreCreateItem(item, createData = {}, options = {}) {
+    // A brand-new item (created empty, not copied from another one) uses no ammunition until its
+    // MUN switch is turned on. Copies and imports keep their own setting.
+    const isBlankNewItem = !createData?.system || !Object.keys(createData.system).length;
+    if (isBlankNewItem) item?.updateSource?.({ "system.infiniteAmmo": true });
+
     const normalized = normalizeItemAudioUpdate(item, createData);
     if (normalized?.invalid) notifyInvalidAudioSelection(item);
 

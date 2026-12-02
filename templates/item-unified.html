@@ -1,14 +1,13 @@
 {{!-- Item sheet, one layout for every item type (mockup "fiche objet"). The type colour comes from
-     the item-<type> class. Each feature has a lock: green and open = off, red and closed = on.
+     the item-<type> class. Each feature has an OUI / NON switch; off is the state that shows.
      Classes used by the sheet scripts are kept: bm-item-top and bm-item-img-el (drag),
      bm-item-audio-field (sound), data-price-error, bm-item-equiper-avec-* (equipped with). --}}
-{{#*inline "bmItemLock"}}
-  <label class="bm-item-lock" data-tooltip="{{#if tooltip}}{{tooltip}}{{else}}{{localize 'BLOODMAN.ItemSheet.Activate'}}{{/if}}">
+{{#*inline "bmItemSwitch"}}
+  <label class="bm-item-switch" data-tooltip="{{#if tooltip}}{{tooltip}}{{else}}{{localize 'BLOODMAN.ItemSheet.Activate'}}{{/if}}">
     <input type="checkbox" name="{{name}}" {{#if on}}checked{{/if}} {{#if locked}}disabled{{/if}} aria-label="{{localize 'BLOODMAN.ItemSheet.Activate'}}" />
-    <span class="bm-item-lock-knob" aria-hidden="true">
-      <i class="fa-solid fa-lock-open bm-item-lock-off"></i>
-      <i class="fa-solid fa-lock bm-item-lock-on"></i>
-    </span>
+    <span class="bm-item-switch-knob" aria-hidden="true"></span>
+    <span class="bm-item-switch-word bm-item-switch-on" aria-hidden="true">{{localize "BLOODMAN.ItemSheet.SwitchOn"}}</span>
+    <span class="bm-item-switch-word bm-item-switch-off" aria-hidden="true">{{localize "BLOODMAN.ItemSheet.SwitchOff"}}</span>
   </label>
 {{/inline}}
 <div class="bm-item-form item-{{item.type}}">
@@ -75,7 +74,7 @@
       <div class="bm-item-stat">
         <input class="bm-item-circle damage-die-input" type="text" name="system.damageDie" value="{{item.system.damageDie}}" placeholder="1d6" data-fit-text data-tooltip="{{localize 'BLOODMAN.ItemSheet.DamageTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.DamageTooltip'}}" {{#if damageInputDisabled}}disabled{{/if}} />
         <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.Damage"}}</span>
-        {{> bmItemLock name="system.damageEnabled" on=item.system.damageEnabled}}
+        {{> bmItemSwitch name="system.damageEnabled" on=item.system.damageEnabled}}
       </div>
 
       <div class="bm-item-checks">
@@ -96,7 +95,7 @@
       <div class="bm-item-stat">
         <input class="bm-item-circle" type="number" name="system.loadedAmmo" value="{{item.system.loadedAmmo}}" min="0" step="1" data-tooltip="{{localize 'BLOODMAN.ItemSheet.AmmoTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.AmmoTooltip'}}" {{#unless canEditMagazineCapacity}}readonly{{/unless}} {{#unless weaponUsesMagazine}}disabled{{/unless}} />
         <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.Ammo"}}</span>
-        {{> bmItemLock name="bmUsesAmmo" on=weaponConsumesAmmo}}
+        {{> bmItemSwitch name="bmUsesAmmo" on=weaponConsumesAmmo}}
       </div>
 
       <label class="bm-item-inline-field">
@@ -109,42 +108,42 @@
       <div class="bm-item-stat">
         <input class="bm-item-circle" type="number" name="system.pa" value="{{item.system.pa}}" step="1" data-dtype="Number" data-tooltip="{{localize 'BLOODMAN.ItemSheet.ArmorTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.ArmorTooltip'}}" {{#if protectionInputDisabled}}disabled{{/if}} />
         <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.Armor"}}</span>
-        {{> bmItemLock name="system.protectionEnabled" on=item.system.protectionEnabled}}
+        {{> bmItemSwitch name="system.protectionEnabled" on=item.system.protectionEnabled}}
       </div>
       <div class="bm-item-stat">
         <input class="bm-item-circle heal-die-input" type="text" name="system.healDie" value="{{item.system.healDie}}" placeholder="1d4" data-fit-text data-tooltip="{{localize 'BLOODMAN.ItemSheet.HealTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.HealTooltip'}}" {{#if healInputDisabled}}disabled{{/if}} />
         <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.Heal"}}</span>
         {{#if isHealItem}}
-          {{> bmItemLock name="system.healEnabled" on=true locked=true tooltip=(localize "BLOODMAN.ItemSheet.HealAlwaysOn")}}
+          {{> bmItemSwitch name="system.healEnabled" on=true locked=true tooltip=(localize "BLOODMAN.ItemSheet.HealAlwaysOn")}}
         {{else}}
-          {{> bmItemLock name="system.healEnabled" on=item.system.healEnabled}}
+          {{> bmItemSwitch name="system.healEnabled" on=item.system.healEnabled}}
         {{/if}}
       </div>
       <div class="bm-item-stat">
         <input class="bm-item-circle" type="number" name="system.rawBonuses.pp" value="{{item.system.rawBonuses.pp}}" step="1" data-dtype="Number" data-tooltip="{{localize 'BLOODMAN.ItemSheet.PowerBonusTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.PowerBonusTooltip'}}" {{#if rawBonusPpDisabled}}disabled{{/if}} />
         <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.PowerBonus"}}</span>
-        {{> bmItemLock name="system.rawBonusToggles.pp" on=item.system.rawBonusToggles.pp}}
+        {{> bmItemSwitch name="system.rawBonusToggles.pp" on=item.system.rawBonusToggles.pp}}
       </div>
       <div class="bm-item-stat">
         <input class="bm-item-circle" type="number" name="system.powerCost" value="{{item.system.powerCost}}" min="0" step="1" data-dtype="Number" data-tooltip="{{localize 'BLOODMAN.ItemSheet.PowerCostTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.PowerCostTooltip'}}" {{#if powerCostInputDisabled}}disabled{{/if}} />
         <span class="bm-item-stat-label bm-item-stat-label--stacked"><small>{{localize "BLOODMAN.ItemSheet.PowerCostSmall"}}</small>{{localize "BLOODMAN.ItemSheet.PowerCost"}}</span>
-        {{> bmItemLock name="system.powerCostEnabled" on=item.system.powerCostEnabled}}
+        {{> bmItemSwitch name="system.powerCostEnabled" on=item.system.powerCostEnabled}}
       </div>
       <div class="bm-item-stat">
         <input class="bm-item-circle" type="number" name="system.rawBonuses.pv" value="{{item.system.rawBonuses.pv}}" step="1" data-dtype="Number" data-tooltip="{{localize 'BLOODMAN.ItemSheet.LifeBonusTooltip'}}" aria-label="{{localize 'BLOODMAN.ItemSheet.LifeBonusTooltip'}}" {{#if rawBonusPvDisabled}}disabled{{/if}} />
         <span class="bm-item-stat-label">{{localize "BLOODMAN.ItemSheet.LifeBonus"}}</span>
-        {{> bmItemLock name="system.rawBonusToggles.pv" on=item.system.rawBonusToggles.pv}}
+        {{> bmItemSwitch name="system.rawBonusToggles.pv" on=item.system.rawBonusToggles.pv}}
       </div>
     </section>
 
     <section class="bm-item-panel bm-item-panel-usage">
       <div class="bm-item-usage-row">
         <span class="bm-item-usage-label">{{localize "BLOODMAN.ItemSheet.Usable"}}</span>
-        {{> bmItemLock name=itemUsableFieldPath on=itemUsableValue}}
+        {{> bmItemSwitch name=itemUsableFieldPath on=itemUsableValue}}
       </div>
       <div class="bm-item-usage-row">
         <span class="bm-item-usage-label">{{localize "BLOODMAN.ItemSheet.SingleUse"}}</span>
-        {{> bmItemLock name="system.singleUseEnabled" on=item.system.singleUseEnabled}}
+        {{> bmItemSwitch name="system.singleUseEnabled" on=item.system.singleUseEnabled}}
       </div>
       <label class="bm-item-usage-row bm-item-usage-count">
         <span class="bm-item-usage-label">{{localize "BLOODMAN.ItemSheet.UsesCount"}}</span>
@@ -159,7 +158,7 @@
         <i class="fa-solid {{this.icon}} bm-item-stat-icon" aria-hidden="true"></i>
         <input class="bm-item-circle" type="number" name="system.characteristicBonuses.{{this.key}}" value="{{this.value}}" step="1" data-dtype="Number" data-tooltip="{{this.label}}" aria-label="{{this.label}}" {{#if this.disabled}}disabled{{/if}} />
         <span class="bm-item-stat-label">{{this.key}}</span>
-        {{> bmItemLock name=(concat "system.characteristicBonusToggles." this.key) on=this.enabled}}
+        {{> bmItemSwitch name=(concat "system.characteristicBonusToggles." this.key) on=this.enabled}}
       </div>
     {{/each}}
   </section>
@@ -171,10 +170,10 @@
         <span class="bm-item-bar-actions">
           {{#if itemLinkSupportsCarryCount}}
             <span class="bm-item-bar-option">{{localize "BLOODMAN.ItemSheet.CountForCarry"}}</span>
-            {{> bmItemLock name="system.link.containerCountsForCarry" on=item.system.link.containerCountsForCarry}}
+            {{> bmItemSwitch name="system.link.containerCountsForCarry" on=item.system.link.containerCountsForCarry}}
           {{/if}}
           {{#if itemLinkSupportsEquiperAvec}}
-            {{> bmItemLock name="system.link.equiperAvecEnabled" on=item.system.link.equiperAvecEnabled}}
+            {{> bmItemSwitch name="system.link.equiperAvecEnabled" on=item.system.link.equiperAvecEnabled}}
           {{/if}}
         </span>
       </h2>
