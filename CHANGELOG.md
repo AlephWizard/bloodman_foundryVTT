@@ -3,6 +3,9 @@
 ## En préparation (branche developpement)
 
 - Fiches de personnage, PNJ et objet : on peut de nouveau taper sans pause dans les cases de texte (Identité, notes, nom). Quand on reprenait la frappe au moment de l'enregistrement automatique, des lettres se perdaient ou s'inséraient au mauvais endroit, et la fiche pouvait se mettre à alterner sans fin entre deux versions du texte. Le redessin de la fiche était pris pour une sortie de la case et enregistrait un texte périmé. Les espaces tapés juste avant une pause ne disparaissent plus non plus.
+- Combat : les deux engrenages du jeton échangent leur place. Le rouge (action complexe) est en haut, le vert (action simple) juste en dessous.
+- Éléments « équipé avec » : un pouvoir utilisable rangé sous un autre élément lance de nouveau ses dégâts. Après « Utiliser », sa pastille de dégâts apparaissait mais le clic ne faisait rien, car la fiche oubliait aussitôt que le pouvoir était activé.
+- Éléments « équipé avec » : cliquer la pastille d'un élément rangé ne lance plus aussi l'élément parent. Une arme rangée sous un pouvoir n'affiche plus « Cette arme n'a pas de dé de dégâts », et un parent à dégâts n'ouvre plus une seconde fenêtre.
 
 ## 0.19.1 (2 décembre 2026)
 

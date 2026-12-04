@@ -568,6 +568,11 @@ async function run() {
     assert.equal(container.hitArea.width > 0, true);
     const simpleSprite = container.children.find(sprite => sprite.name === "bloodman-action-marker-simple");
     assert.ok(simpleSprite);
+    // Red complex gear above, green simple gear below it, both on the right.
+    const complexSprite = container.children.find(sprite => sprite.name === "bloodman-action-marker-complex");
+    assert.ok(complexSprite);
+    assert.equal(complexSprite.y < simpleSprite.y, true);
+    assert.equal(simpleSprite.x > complexSprite.x, true);
     assert.deepEqual(Object.keys(simpleSprite.handlers), ["pointertap"]);
     simpleSprite.handlers.pointertap({ pointerType: "touch", stopPropagation() {}, preventDefault() {} });
     await waitForQueuedPromise();

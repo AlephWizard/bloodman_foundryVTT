@@ -6,9 +6,9 @@ export const TOKEN_ACTION_COMPLEX = "complex";
 const MARKER_CONTAINER_PROPERTY = "__bloodmanActionMarkerContainer";
 const DEFAULT_MARKER_SIZE_MIN = 12;
 const DEFAULT_MARKER_SIZE_MAX = 22;
-// Two small gears on the top-right edge of the token: simple action at 60 degrees above the
-// horizontal, complex action at 30 degrees. Each keeps its place when the other one is spent.
-const MARKER_ANGLES = Object.freeze({ simple: -60, complex: -30 });
+// Two small gears on the top-right edge of the token: complex action (red) at 60 degrees above the
+// horizontal, simple action (green) at 30 degrees. Each keeps its place when the other one is spent.
+const MARKER_ANGLES = Object.freeze({ simple: -30, complex: -60 });
 
 function normalizeBoolean(value, fallback = true) {
   if (value === true || value === false) return value;

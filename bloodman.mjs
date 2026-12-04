@@ -6199,8 +6199,11 @@ class BloodmanActorSheet {
       Object.assign(dataItem, buildEquiperAvecDisplayData(this.actor, item, childDisplayOptions));
       return dataItem;
     });
+    // Every power of the actor keeps its activation, also one "equipped with" another item:
+    // these are not in the power list, and forgetting them left a damage chip that rolled nothing.
     const activePowerIds = new Set(
-      itemBuckets.pouvoir
+      [...(this.actor?.items || [])]
+        .filter(item => getItemRuntimeType(item) === "pouvoir")
         .map(item => String(item.id || item._id || "").trim())
         .filter(Boolean)
     );
@@ -6761,7 +6764,10 @@ class BloodmanActorSheet {
       await this.resetMovementGaugeToMax();
     });
 
-    html.find(".weapon-roll").click(async ev => {
+    // The chips of "equipped with" items share the look of the row chips (weapon-roll, ability-roll,
+    // item-use) but have their own listeners: the row listeners would roll the parent item as well.
+    const CHILD_CHIP_SELECTOR = ".equiper-avec-ability-roll, .equiper-avec-item-use";
+    html.find(".weapon-roll").not(CHILD_CHIP_SELECTOR).click(async ev => {
       const li = ev.currentTarget.closest(".item");
       const item = this.getItemFromListElement(li);
       const itemType = String(item?.type || "").trim().toLowerCase();
@@ -6814,7 +6820,7 @@ class BloodmanActorSheet {
 
     actorItemDndController.activateActorItemDndListeners(this, html);
 
-    html.find(".ability-roll").click(ev => {
+    html.find(".ability-roll").not(CHILD_CHIP_SELECTOR).click(ev => {
       const li = ev.currentTarget.closest(".item");
       const item = this.getItemFromListElement(li);
       this.rollAbilityDamage(item);
@@ -6920,7 +6926,7 @@ class BloodmanActorSheet {
       await this.reloadWeapon(item);
     });
 
-    html.find(".item-use").click(async ev => {
+    html.find(".item-use").not(CHILD_CHIP_SELECTOR).click(async ev => {
       const li = ev.currentTarget.closest(".item");
       const item = this.getItemFromListElement(li);
       await this.useItem(item);
