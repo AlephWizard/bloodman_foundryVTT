@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.20.0 (4 décembre 2026)
 
 - Mode vente pour tous les joueurs. Le MJ l'ouvre et le ferme avec le bouton MODE VENTE, en bas du panneau Bloodman (sous FULL PV, XP, FULL PP). Le bouton devient doré et affiche VENTE OUVERTE tant que la vente dure, et chaque joueur reçoit un message à l'ouverture et à la fermeture. Sur les fiches de personnage joueur, un bandeau doré l'annonce en haut de l'onglet Équipement. Chaque arme, protection, objet, soin ou ration affiche alors un bouton VENDRE avec son prix de vente. Un clic retire l'objet de la fiche, ajoute son prix de vente au portefeuille (Actuel) et l'annonce dans le chat. Les objets « équipé avec » l'objet vendu restent sur la fiche et reprennent leur place habituelle. Un objet sans prix de vente garde un bouton pâle qui explique pourquoi.
 - Fiche d'objet : nouveau champ SON DU RECHARGEMENT en bas du rectangle des dégâts et munitions. Le son choisi est joué pour tout le monde quand on appuie sur RECHARGER sur la fiche du personnage.
