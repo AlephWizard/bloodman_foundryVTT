@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import {
+  bloodDropPosition,
   breathFactor,
+  buildBloodDrops,
   createTokenFeedbackController,
   heartbeatIntensity,
   isLowPv,
   mixColor,
   readCriticalKind,
+  resolveBloodDropCount,
+  resolveHitIntensity,
+  resolveHitTiming,
   resolvePvFeedback
 } from "../../src/ui/token-feedback.mjs";
 
@@ -104,6 +109,142 @@ assert.equal(readCriticalKind({ flavor: "Réussite" }), null);
   controller.onChatMessageHover(message, true, { isConnected: true });
   controller.onChatMessageHover(message, false);
   assert.equal(rings[1].destroyed, true, "Leaving the card still removes the ring");
+}
+
+// The blow grows with the damage compared to the PV maximum.
+assert.equal(resolveHitIntensity(0, 12), 0);
+assert.equal(resolveHitIntensity(-3, 12), 0);
+assert.ok(Math.abs(resolveHitIntensity(1, 12) - (0.2 + 1.6 / 12)) < 1e-9, "A scratch is a light blow");
+assert.equal(resolveHitIntensity(6, 12), 1, "Half the PV maximum is a full blow");
+assert.equal(resolveHitIntensity(40, 12), 1);
+assert.ok(resolveHitIntensity(6, 60) < resolveHitIntensity(6, 12), "The same damage shakes a boss less");
+assert.ok(resolveHitIntensity(5, 0) > 0.2, "Without a maximum the damage alone counts");
+
+{
+  const light = resolveHitTiming("hit", 0.2);
+  const heavy = resolveHitTiming("hit", 1);
+  assert.ok(light.holdMs >= 40 && light.holdMs < heavy.holdMs && heavy.holdMs <= 120, "The freeze stays very short");
+  assert.ok(heavy.duration > light.duration, "A hard blow shakes longer");
+  assert.equal(resolveHitTiming("down", 0.5).duration, 1100 + 130);
+}
+
+assert.equal(resolveBloodDropCount(0), 0);
+assert.ok(resolveBloodDropCount(0.2) < resolveBloodDropCount(1));
+assert.equal(resolveBloodDropCount(1), 24);
+
+// Drops leave the middle of the token, rise or fly aside, then land on their floor line and stay there.
+{
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const drops = buildBloodDrops(30, { width: 100, height: 100, intensity: 1, random });
+  assert.equal(drops.length, 30);
+  for (const drop of drops) {
+    assert.ok(drop.x > 30 && drop.x < 70 && drop.y > 30 && drop.y < 60, "Drops start in the middle of the token");
+    assert.ok(drop.floorY > drop.y, "Their floor is under their start");
+    assert.ok(drop.radius > 0 && drop.radius < 6);
+    const gravity = 700;
+    const start = bloodDropPosition(drop, 0, gravity);
+    assert.equal(start.landed, false);
+    assert.equal(start.y, drop.y);
+    const end = bloodDropPosition(drop, 2, gravity);
+    assert.equal(end.landed, true, "Every drop falls back");
+    assert.equal(end.y, drop.floorY);
+    assert.deepEqual(bloodDropPosition(drop, 3, gravity), end, "A landed drop stays where it fell");
+  }
+  assert.ok(drops.some(drop => drop.vy < 0), "Some drops are thrown upwards");
+}
+
+// A blow on a token: freeze at the impact, then the shake, a red flash and a spray of blood; the
+// number is bigger for a hard blow. The token gets its place and size back at the end.
+{
+  let tick = null;
+  const texts = [];
+  const graphics = [];
+  class FakeText {
+    constructor(label, style) {
+      this.label = label;
+      this.style = style;
+      this.position = { y: 0, set(x, y) { this.x = x; this.y = y; } };
+      this.scale = { set() {} };
+      this.anchor = { set() {} };
+      texts.push(this);
+    }
+  }
+  class FakeGraphics {
+    constructor() {
+      this.position = { set() {} };
+      this.scale = { set() {} };
+      this.destroyed = false;
+      this.calls = 0;
+      graphics.push(this);
+    }
+    beginFill() {}
+    endFill() {}
+    drawCircle() { this.calls += 1; }
+    drawEllipse() { this.calls += 1; }
+    clear() { this.calls = 0; }
+    lineStyle() {}
+    destroy() { this.destroyed = true; }
+  }
+  const mesh = { x: 50, y: 80, alpha: 1, tint: 0xffffff, scale: { x: 1, y: 1, set(x, y) { this.x = x; this.y = y; } } };
+  const refreshes = [];
+  const actor = { system: { resources: { pv: { current: 12, max: 12 } } }, getActiveTokens: () => [token] };
+  const token = { id: "t1", visible: true, w: 100, h: 100, mesh, actor, addChild() {}, renderFlags: { set: flags => refreshes.push(flags) } };
+  let bloodOn = true;
+  const controller = createTokenFeedbackController({
+    getCanvas: () => ({ app: { ticker: { add(callback) { tick = callback; }, remove() { tick = null; } } }, tokens: { placeables: [token] } }),
+    getPixi: () => ({ Text: FakeText, Graphics: FakeGraphics, BLEND_MODES: { ADD: 1 } }),
+    isBreathingEnabled: () => false,
+    isBloodEnabled: () => bloodOn,
+    prefersReducedMotion: () => false
+  });
+  controller.onDrawToken(token);
+  const realNow = Date.now;
+  let clock = 1_000_000;
+  Date.now = () => clock;
+  try {
+    actor.system.resources.pv.current = 6;
+    controller.onUpdateActor(actor);
+    assert.equal(texts.at(-1).label, "−6");
+    const bigSize = texts.at(-1).style.fontSize;
+    assert.equal(graphics.length, 2, "A red flash and a spray of blood");
+    assert.equal(graphics[1].blendMode, undefined);
+    assert.equal(graphics[0].blendMode, 1, "The flash adds light");
+    clock += 30;
+    tick();
+    assert.equal(mesh.tint, 0xff4a4a, "During the freeze the token is fully red");
+    assert.notEqual(mesh.x, 50, "It jolts aside");
+    assert.ok(mesh.scale.x > 1, "It swells a little");
+    const frozenX = mesh.x;
+    clock += 40;
+    tick();
+    assert.equal(mesh.x, frozenX, "It holds still during the freeze");
+    clock += 300;
+    tick();
+    assert.ok(graphics[1].calls >= 24, "The drops are drawn");
+    clock += 5000;
+    tick();
+    assert.equal(mesh.x, 50);
+    assert.equal(mesh.y, 80);
+    assert.equal(mesh.scale.x, 1);
+    assert.ok(refreshes.length > 0, "Foundry gets the token back");
+    assert.ok(graphics.every(g => g.destroyed), "Flash and blood are cleaned up");
+
+    // A scratch: a smaller number, fewer drops; blood can be turned off.
+    actor.system.resources.pv.current = 5;
+    controller.onUpdateActor(actor);
+    assert.ok(texts.at(-1).style.fontSize < bigSize, "A scratch gives a smaller number");
+    bloodOn = false;
+    const before = graphics.length;
+    actor.system.resources.pv.current = 4;
+    controller.onUpdateActor(actor);
+    assert.equal(graphics.length, before + 1, "Without blood only the flash is drawn");
+  } finally {
+    Date.now = realNow;
+  }
 }
 
 console.log("token-feedback.test.mjs: OK");

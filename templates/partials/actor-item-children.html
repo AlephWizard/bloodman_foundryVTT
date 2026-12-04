@@ -12,6 +12,7 @@
             {{#if this.shortNoteHtml}}<div class="equiper-avec-note bm-item-description">{{{this.shortNoteHtml}}}</div>{{/if}}
           </div>
           <div class="equiper-avec-meta bm-item-actions">
+            {{#if this.saleOffer.show}}<button type="button" class="item-sell bm-btn-sell {{#unless this.saleOffer.available}}is-blocked{{/unless}}" data-tooltip="{{#if this.saleOffer.available}}{{localize 'BLOODMAN.Sale.SellTooltip'}}{{else}}{{localize 'BLOODMAN.Sale.NoPriceTooltip'}}{{/if}}"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Sale.Sell"}}{{#if this.saleOffer.available}} {{this.saleOffer.label}}{{/if}}</button>{{/if}}
             {{#if this.childProtectionLabel}}<span class="item-chip item-meta bm-btn-armor">{{this.childProtectionLabel}}</span>{{/if}}
             {{#if this.childShowPowerUseButton}}<button type="button" class="equiper-avec-power-use bm-btn-use">{{localize "BLOODMAN.Common.Use"}}</button>{{/if}}
             {{#if this.childShowAptitudeUseButton}}<button type="button" class="equiper-avec-aptitude-use bm-btn-magic">{{localize "BLOODMAN.Abilities.ShowGm"}}</button>{{/if}}

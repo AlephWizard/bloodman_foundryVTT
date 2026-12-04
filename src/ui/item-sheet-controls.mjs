@@ -23,7 +23,8 @@ export function createItemSheetControlsController({
   },
   clearUiMicrotask = () => {}
 } = {}) {
-  function openItemAudioFilePicker(sheet) {
+  // field: "audioFile" (sound of the item when used) or "reloadAudioFile" (reload sound).
+  function openItemAudioFilePicker(sheet, field = "audioFile") {
     if (!sheet?.item) return false;
     const FilePickerClass = getFilePickerClass();
     if (typeof FilePickerClass !== "function") {
@@ -31,22 +32,30 @@ export function createItemSheetControlsController({
       return false;
     }
 
-    const current = String(sheet.item.system?.audioFile || "").trim();
+    const current = String(sheet.item.system?.[field] || "").trim();
     const picker = new FilePickerClass({
       type: "audio",
       current,
       callback: async path => {
         const nextPath = String(path || "").trim();
         if (!nextPath || nextPath === current) return;
-        await sheet.item.update({ "system.audioFile": nextPath });
+        await sheet.item.update({ [`system.${field}`]: nextPath });
       }
     });
     return renderFilePickerSafely(picker, "item-audio-file-picker");
   }
 
-  async function playItemAudioPreview(sheet) {
+  async function playItemAudioPreview(sheet, field = "audioFile") {
     if (!sheet?.item || typeof playItemAudio !== "function") return false;
-    return playItemAudio(sheet.item, { delayMs: 0, broadcast: false });
+    const options = { delayMs: 0, broadcast: false };
+    if (field !== "audioFile") options.field = field;
+    return playItemAudio(sheet.item, options);
+  }
+
+  // Each sound field tells which item field it edits (data-audio-field), the use sound by default.
+  function getAudioFieldFromEvent(ev) {
+    const container = ev?.currentTarget?.closest?.(".bm-item-audio-field");
+    return String(container?.dataset?.audioField || "audioFile").trim() || "audioFile";
   }
 
   function activateAudioFilePickerListeners(sheet, html) {
@@ -57,13 +66,13 @@ export function createItemSheetControlsController({
     audioPreviewButtons?.on?.("click", ev => {
       ev.preventDefault?.();
       ev.stopPropagation?.();
-      void playItemAudioPreview(sheet);
+      void playItemAudioPreview(sheet, getAudioFieldFromEvent(ev));
     });
     audioPickerButtons?.off?.("click");
     audioPickerButtons?.on?.("click", ev => {
       ev.preventDefault?.();
       ev.stopPropagation?.();
-      openItemAudioFilePicker(sheet);
+      openItemAudioFilePicker(sheet, getAudioFieldFromEvent(ev));
     });
     return true;
   }

@@ -49,6 +49,25 @@ async function run() {
     broadcast: false
   });
 
+  // The reload sound is read from its own field, and an empty reload sound stays silent without a warning.
+  const reloadResult = await rules.playItemAudio({
+    id: "i2",
+    type: "arme",
+    name: "Pistolet",
+    system: { audioFile: "fire.mp3", reloadAudioFile: "reload.mp3" }
+  }, { field: "reloadAudioFile", delayMs: 0 });
+  assert.equal(reloadResult, true);
+  assert.equal(playCalls.at(-1).payload.src, "reload.mp3");
+  assert.equal(playCalls.at(-1).broadcast, true);
+  const notificationsBeforeSilentReload = notifications.length;
+  assert.equal(await rules.playItemAudio({
+    type: "arme",
+    name: "Pistolet",
+    system: { audioFile: "fire.mp3" }
+  }, { field: "reloadAudioFile", delayMs: 0 }), false);
+  assert.equal(notifications.length, notificationsBeforeSilentReload);
+  assert.equal(playCalls.length, 2);
+
   const noPlayerRules = createItemAudioPlaybackRules({
     isAudioEnabledItemType: () => true,
     normalizeItemAudioFile: value => String(value),

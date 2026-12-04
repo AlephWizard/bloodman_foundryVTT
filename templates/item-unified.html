@@ -102,6 +102,16 @@
         <span class="bm-item-label">{{localize "BLOODMAN.ItemSheet.MagazineCapacity"}}</span>
         <input type="number" name="system.magazineCapacity" value="{{item.system.magazineCapacity}}" min="0" step="1" {{#unless canEditMagazineCapacity}}readonly{{/unless}} />
       </label>
+
+      {{!-- Sound played when the weapon is reloaded (RECHARGER button of the character sheet). --}}
+      <div class="bm-item-audio-field bm-item-reload-audio" data-audio-field="reloadAudioFile">
+        <label class="bm-item-field">
+          <span class="bm-item-label">{{localize "BLOODMAN.ItemSheet.ReloadAudioFile"}}</span>
+          <input class="bm-item-audio-input" type="text" name="system.reloadAudioFile" value="{{item.system.reloadAudioFile}}" placeholder="{{localize 'BLOODMAN.Items.AudioFilePlaceholder'}}" />
+        </label>
+        <button type="button" class="bm-item-audio-preview bm-item-icon-btn" data-tooltip="{{localize 'BLOODMAN.Items.AudioPreview'}}" aria-label="{{localize 'BLOODMAN.Items.AudioPreview'}}"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
+        <button type="button" class="file-picker bm-item-icon-btn" data-type="audio" data-target="system.reloadAudioFile" data-tooltip="{{localize 'BLOODMAN.Items.AudioBrowse'}}" aria-label="{{localize 'BLOODMAN.Items.AudioBrowse'}}"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>
+      </div>
     </section>
 
     <section class="bm-item-panel bm-item-panel-resources">

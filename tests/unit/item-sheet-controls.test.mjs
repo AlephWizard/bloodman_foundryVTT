@@ -151,6 +151,13 @@ async function run() {
   await pickerOptions.callback("new.mp3");
   assert.deepEqual(itemUpdates, [{ "system.audioFile": "new.mp3" }]);
 
+  // The reload sound field has its own picker target.
+  sheet.item.system.reloadAudioFile = "reload-old.mp3";
+  assert.equal(controller.openItemAudioFilePicker(sheet, "reloadAudioFile"), true);
+  assert.equal(pickerOptions.current, "reload-old.mp3");
+  await pickerOptions.callback("reload-new.mp3");
+  assert.deepEqual(itemUpdates.at(-1), { "system.reloadAudioFile": "reload-new.mp3" });
+
   const missingPickerController = createItemSheetControlsController({
     getFilePickerClass: () => null,
     warn: message => warnings.push(message)
@@ -163,6 +170,9 @@ async function run() {
     item: sheet.item,
     options: { delayMs: 0, broadcast: false }
   });
+
+  assert.equal(await controller.playItemAudioPreview(sheet, "reloadAudioFile"), true);
+  assert.deepEqual(audioPreviewCalls.at(-1).options, { delayMs: 0, broadcast: false, field: "reloadAudioFile" });
 
   const missingPreviewController = createItemSheetControlsController();
   assert.equal(await missingPreviewController.playItemAudioPreview(sheet), false);
@@ -180,7 +190,18 @@ async function run() {
   });
   assert.equal(previewPrevented, true);
   assert.equal(previewStopped, true);
-  assert.equal(audioPreviewCalls.length, 2);
+  assert.equal(audioPreviewCalls.length, 3);
+  assert.deepEqual(audioPreviewCalls.at(-1).options, { delayMs: 0, broadcast: false });
+
+  // A button inside the reload sound field plays the reload sound.
+  const reloadContainer = { dataset: { audioField: "reloadAudioFile" } };
+  audioPreviewButton.handlers.get("click")({
+    currentTarget: { closest: selector => (selector === ".bm-item-audio-field" ? reloadContainer : null) },
+    preventDefault() {},
+    stopPropagation() {}
+  });
+  assert.equal(audioPreviewCalls.length, 4);
+  assert.equal(audioPreviewCalls.at(-1).options.field, "reloadAudioFile");
 
   let pickerPrevented = false;
   let pickerStopped = false;

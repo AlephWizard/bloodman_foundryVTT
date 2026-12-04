@@ -1,6 +1,9 @@
 // Token animations on the battle map, in the spirit of the sheet portrait:
-// - PV lost: short shake and red flash, a red number rises over the token; PV regained: soft green
-//   glow and a green number. A hit with no damage (all stopped by the armour) shows a silver "0".
+// - PV lost: the blow lands with a very short freeze (the token jolts, swells and turns red), then
+//   it shakes, a red flash bursts and drops of blood spray out and fall back around it. All of it
+//   grows with the damage compared to the PV maximum, and so does the red number rising over the
+//   token. PV regained: soft green glow and a green number. A hit with no damage (all stopped by
+//   the armour) shows a silver "0".
 // - PV falling to 0: the character is down, not dead (a second blow kills): shake, red flash, then
 //   the token keeps a little of its colour, a bit transparent, and still breathes.
 // - Dead (the "dead" status of the system): fully grey, more transparent, no more breathing.
@@ -12,6 +15,9 @@
 // token is handed back to Foundry at the end (it restores tint, alpha, scale and position itself).
 
 const HIT_MS = 600;
+const BURST_MS = 340;
+const BLOOD_MS = 1150;
+const BLOOD_COLORS = [0x6e0000, 0x8f0606, 0xb10f0f, 0xc81d1d];
 const HEAL_MS = 900;
 const DOWN_MS = 1100;
 const RING_MS = 900;
@@ -45,6 +51,69 @@ export function resolvePvFeedback(previous, next) {
   if (!Number.isFinite(before) || !Number.isFinite(after) || before === after) return null;
   if (after <= 0 && before > 0) return "down";
   return after < before ? "hit" : "heal";
+}
+
+// How hard a blow feels, from 0.2 (a scratch) to 1 (half the PV maximum or more). Without a PV
+// maximum, 10 damage count as a full blow.
+export function resolveHitIntensity(damage, pvMax) {
+  const amount = Number(damage);
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  const maximum = Number(pvMax);
+  const ratio = Number.isFinite(maximum) && maximum > 0 ? amount / maximum : amount / 20;
+  return Math.max(0.2, Math.min(1, 0.2 + (ratio * 1.6)));
+}
+
+// Length of a blow: the freeze at the impact, then the shake. Both grow with the intensity.
+export function resolveHitTiming(kind, intensity = 0.35) {
+  const level = Math.max(0, Math.min(1, Number(intensity) || 0));
+  if (kind === "down") {
+    const holdMs = 130;
+    return { holdMs, duration: DOWN_MS + holdMs };
+  }
+  const holdMs = Math.round(40 + (80 * level));
+  return { holdMs, duration: Math.round(HIT_MS * (0.85 + (0.55 * level))) + holdMs };
+}
+
+export function resolveBloodDropCount(intensity) {
+  const level = Number(intensity);
+  if (!Number.isFinite(level) || level <= 0) return 0;
+  return Math.round(4 + (20 * Math.min(1, level)));
+}
+
+// Drops of blood thrown from the middle of the token, mostly upwards and outwards, which fall back
+// to the ground around its feet. Sizes and speeds are in token pixels and seconds.
+export function buildBloodDrops(count, { width = 100, height = 100, intensity = 0.5, random = Math.random } = {}) {
+  const drops = [];
+  const size = Math.min(width, height);
+  const level = Math.max(0.2, Math.min(1, Number(intensity) || 0));
+  for (let index = 0; index < count; index += 1) {
+    const angle = -Math.PI / 2 + ((random() - 0.5) * Math.PI * 1.5);
+    const speed = size * (0.9 + (random() * 1.6)) * (0.7 + (0.5 * level));
+    const mist = random() < 0.3;
+    drops.push({
+      x: (width / 2) + ((random() - 0.5) * size * 0.3),
+      y: (height * 0.45) + ((random() - 0.5) * size * 0.2),
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: size * (mist ? 0.012 + (random() * 0.01) : 0.022 + (random() * 0.024)),
+      color: BLOOD_COLORS[Math.floor(random() * BLOOD_COLORS.length) % BLOOD_COLORS.length],
+      floorY: height * (0.9 + (random() * 0.22)),
+      delay: random() * 0.06
+    });
+  }
+  return drops;
+}
+
+// Where a drop is after some time: thrown, then pulled down until it lands on its floor line.
+export function bloodDropPosition(drop, seconds, gravity) {
+  const time = Math.max(0, (Number(seconds) || 0) - (drop.delay || 0));
+  const y = drop.y + (drop.vy * time) + (0.5 * gravity * time * time);
+  if (y < drop.floorY) {
+    return { x: drop.x + (drop.vx * time), y, landed: false };
+  }
+  const reach = drop.floorY - drop.y;
+  const landing = (-drop.vy + Math.sqrt(Math.max(0, (drop.vy * drop.vy) + (2 * gravity * reach)))) / gravity;
+  return { x: drop.x + (drop.vx * landing), y: drop.floorY, landed: true };
 }
 
 export function isLowPv(current, max) {
@@ -84,6 +153,7 @@ export function createTokenFeedbackController({
   getGame = () => globalThis.game,
   getPixi = () => globalThis.PIXI,
   isBreathingEnabled = () => true,
+  isBloodEnabled = () => true,
   getDeadStatusIds = () => ["dead"],
   prefersReducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
 } = {}) {
@@ -154,17 +224,37 @@ export function createTokenFeedbackController({
       if (t >= 1) {
         transient.delete(token);
         if (effect.baseX !== undefined) token.mesh.x = effect.baseX;
+        if (effect.baseY !== undefined) token.mesh.y = effect.baseY;
+        if (effect.baseScale) token.mesh.scale.set(effect.baseScale.x, effect.baseScale.y);
         handBack(token);
         continue;
       }
       touched.add(token);
       if (effect.kind === "hit" || effect.kind === "down") {
-        const strength = t < 0.15 ? t / 0.15 : 1 - ((t - 0.15) / 0.85);
-        token.mesh.tint = mixColor(0xffffff, HIT_TINT, strength * 0.85);
+        const elapsed = now - effect.startedAt;
+        const level = effect.intensity;
+        const hold = effect.holdMs || 0;
+        const swell = 1 + (0.08 * level);
+        if (elapsed < hold) {
+          // Freeze at the impact: the token jolts aside, swells a little, turns fully red and holds.
+          token.mesh.tint = HIT_TINT;
+          token.mesh.x = effect.baseX + effect.jolt;
+          token.mesh.y = effect.baseY - (Math.abs(effect.jolt) * 0.35);
+          if (effect.baseScale) token.mesh.scale.set(effect.baseScale.x * swell, effect.baseScale.y * swell);
+          continue;
+        }
+        const after = Math.min(1, (elapsed - hold) / Math.max(1, effect.duration - hold));
+        const strength = after < 0.1 ? 1 : 1 - ((after - 0.1) / 0.9);
+        token.mesh.tint = mixColor(0xffffff, HIT_TINT, strength * (0.7 + (0.25 * level)));
         const shakeEnd = effect.kind === "down" ? 0.45 : 1;
-        const shake = Math.max(0, 1 - (t / shakeEnd));
-        const amplitude = Math.max(2, (token.w || 100) * 0.05) * shake;
-        token.mesh.x = effect.baseX + Math.sin(t * Math.PI * 9) * amplitude;
+        const shake = Math.max(0, 1 - (after / shakeEnd));
+        const amplitude = Math.max(2, (token.w || 100) * (0.03 + (0.07 * level))) * shake;
+        token.mesh.x = effect.baseX + Math.sin(after * Math.PI * 9) * amplitude;
+        token.mesh.y = effect.baseY + Math.sin((after * Math.PI * 7) + 1) * amplitude * 0.35 * level;
+        if (effect.baseScale) {
+          const back = 1 + ((swell - 1) * Math.max(0, 1 - (after / 0.25)));
+          token.mesh.scale.set(effect.baseScale.x * back, effect.baseScale.y * back);
+        }
         if (effect.kind === "down") {
           // The token fades a little towards its "down" state.
           const fade = Math.max(0, (t - 0.25) / 0.75);
@@ -239,26 +329,95 @@ export function createTokenFeedbackController({
     breathing = new Set();
   }
 
-  function playTransient(token, kind) {
+  function playTransient(token, kind, intensity = 0.35) {
     if (!token?.mesh || !token.visible || prefersReducedMotion()) return;
     const previous = transient.get(token);
-    const duration = kind === "down" ? DOWN_MS : (kind === "hit" ? HIT_MS : HEAL_MS);
+    const isBlow = kind === "hit" || kind === "down";
+    const level = Math.max(0.2, Math.min(1, Number(intensity) || 0));
+    const timing = isBlow ? resolveHitTiming(kind, level) : { holdMs: 0, duration: HEAL_MS };
+    const baseScale = token[BASE_SCALE] || { x: token.mesh.scale?.x ?? 1, y: token.mesh.scale?.y ?? 1 };
     transient.set(token, {
       kind,
+      intensity: kind === "down" ? Math.max(0.8, level) : level,
       startedAt: Date.now(),
-      duration,
+      duration: timing.duration,
+      holdMs: timing.holdMs,
+      jolt: (Math.random() < 0.5 ? -1 : 1) * Math.max(2, (token.w || 100) * (0.025 + (0.05 * level))),
       baseX: previous?.baseX ?? token.mesh.x,
+      baseY: previous?.baseY ?? token.mesh.y,
+      baseScale: previous?.baseScale ?? (token.mesh.scale ? { x: baseScale.x, y: baseScale.y } : null),
       baseAlpha: previous?.baseAlpha ?? token.mesh.alpha
     });
     startTicker();
   }
 
+  // Red flash bursting from the token at the impact, brighter for a harder blow.
+  function playBurst(token, intensity) {
+    const PIXIClass = getPixi();
+    if (!token?.visible || !PIXIClass?.Graphics || prefersReducedMotion()) return;
+    const graphics = new PIXIClass.Graphics();
+    const radius = Math.min(token.w || 100, token.h || 100) * 0.55;
+    // Rings of light stacked from the edge to the middle: a soft glow, brightest in its heart.
+    const layers = 12;
+    for (let layer = 0; layer < layers; layer += 1) {
+      graphics.beginFill?.(0xff2020, 1 / layers);
+      graphics.drawCircle(0, 0, radius * (1 - (layer / layers)));
+      graphics.endFill?.();
+    }
+    graphics.position.set((token.w || 100) / 2, (token.h || 100) / 2);
+    const addMode = PIXIClass.BLEND_MODES?.ADD;
+    if (addMode !== undefined) graphics.blendMode = addMode;
+    const peak = 0.35 + (0.65 * intensity);
+    graphics.alpha = peak;
+    addOverlay(token, graphics, (burst, t) => {
+      burst.scale.set(0.75 + (t * (0.45 + (0.35 * intensity))));
+      burst.alpha = peak * (1 - t) * (1 - t);
+    }, BURST_MS, "burst");
+  }
+
+  // Drops of blood spray from the token and fall back around its feet, more for a harder blow.
+  function playBlood(token, intensity) {
+    const PIXIClass = getPixi();
+    if (!token?.visible || !PIXIClass?.Graphics || prefersReducedMotion() || !isBloodEnabled()) return;
+    const count = resolveBloodDropCount(intensity);
+    if (!count) return;
+    const width = token.w || 100;
+    const height = token.h || 100;
+    const drops = buildBloodDrops(count, { width, height, intensity });
+    const gravity = Math.min(width, height) * 7;
+    const graphics = new PIXIClass.Graphics();
+    addOverlay(token, graphics, (blood, t) => {
+      const seconds = (t * BLOOD_MS) / 1000;
+      const fade = t < 0.6 ? 1 : 1 - ((t - 0.6) / 0.4);
+      blood.clear();
+      for (const drop of drops) {
+        const spot = bloodDropPosition(drop, seconds, gravity);
+        blood.beginFill(drop.color, 0.95 * fade);
+        // A landed drop spreads into a small flat stain.
+        if (spot.landed && blood.drawEllipse) blood.drawEllipse(spot.x, spot.y, drop.radius * 1.6, drop.radius * 0.55);
+        else blood.drawCircle(spot.x, spot.y, drop.radius);
+        blood.endFill();
+      }
+    }, BLOOD_MS, "blood");
+  }
+
+  // A blow: freeze, shake and red flash, then the blood. The harder the blow, the stronger all of it.
+  function playBlow(token, kind, damage) {
+    const pv = readPv(token);
+    const intensity = Math.max(kind === "down" ? 0.8 : 0.2, resolveHitIntensity(damage, pv?.max));
+    playTransient(token, kind, intensity);
+    playBurst(token, intensity);
+    playBlood(token, intensity);
+    return intensity;
+  }
+
   // Floating number: "-5" in red or "+3" in green rises over the token and fades away. A "0" (hit
-  // with no damage) is silver, the colour of the armour.
-  function playNumber(token, delta) {
+  // with no damage) is silver, the colour of the armour. A hard blow gives a bigger number.
+  function playNumber(token, delta, intensity = 0) {
     const PIXIClass = getPixi();
     if (!token?.visible || !PIXIClass?.Text || !Number.isFinite(delta) || prefersReducedMotion()) return;
-    const size = Math.max(18, Math.min(token.w || 100, token.h || 100) * 0.3);
+    const boost = delta < 0 ? 1 + (0.45 * Math.max(0, Math.min(1, Number(intensity) || 0))) : 1;
+    const size = Math.max(18, Math.min(token.w || 100, token.h || 100) * 0.3) * boost;
     const label = delta === 0 ? "0" : `${delta > 0 ? "+" : "−"}${Math.abs(delta)}`;
     const text = new PIXIClass.Text(label, {
       fontFamily: "Oswald, Arial Narrow, sans-serif",
@@ -274,7 +433,9 @@ export function createTokenFeedbackController({
     addOverlay(token, text, (graphics, t) => {
       graphics.position.y = startY - ((token.h || 100) * 0.35 * t);
       graphics.alpha = t < 0.6 ? 1 : 1 - ((t - 0.6) / 0.4);
-      graphics.scale.set(t < 0.12 ? 0.6 + (t / 0.12) * 0.5 : 1.1 - Math.min(0.1, (t - 0.12)));
+      // Pops up then settles to its size; a hard blow pops a little more.
+      const pop = 0.5 + (0.25 * (boost - 1));
+      graphics.scale.set(t < 0.12 ? 0.6 + (t / 0.12) * pop : (0.6 + pop) - Math.min(pop - 0.4, (t - 0.12) * (pop - 0.4) * 10));
     }, NUMBER_MS, "number");
   }
 
@@ -331,7 +492,10 @@ export function createTokenFeedbackController({
       const previous = pvCache.get(key);
       const feedback = pvCache.has(key) ? resolvePvFeedback(previous, current) : null;
       pvCache.set(key, current);
-      if (feedback) {
+      if (feedback === "hit" || feedback === "down") {
+        const intensity = playBlow(token, feedback, previous - current);
+        playNumber(token, current - previous, intensity);
+      } else if (feedback) {
         playTransient(token, feedback);
         playNumber(token, current - previous);
       }

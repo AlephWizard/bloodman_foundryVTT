@@ -1,5 +1,11 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Mode vente sur les fiches de personnage joueur. Le MJ l'ouvre avec le bouton VENTE du bloc MONNAIES, et un bandeau doré l'annonce en haut de l'onglet Équipement. Chaque arme, protection, objet, soin ou ration affiche alors un bouton VENDRE avec son prix de vente. Un clic retire l'objet de la fiche, ajoute son prix de vente au portefeuille (Actuel) et l'annonce dans le chat. Les objets « équipé avec » l'objet vendu restent sur la fiche et reprennent leur place habituelle. Un objet sans prix de vente garde un bouton pâle qui explique pourquoi. Le MJ ferme la vente avec « Terminer la vente » ou le même bouton VENTE.
+- Fiche d'objet : nouveau champ SON DU RECHARGEMENT en bas du rectangle des dégâts et munitions. Le son choisi est joué pour tout le monde quand on appuie sur RECHARGER sur la fiche du personnage.
+- Coups sur les jetons : le coup se sent davantage, et d'autant plus que les dégâts sont forts par rapport aux PV maximum. Le jeton s'arrête net un très court instant (il se décale, gonfle un peu et devient rouge), puis il tremble, un éclair rouge jaillit et le chiffre des dégâts est plus gros. Des gouttes de sang giclent et retombent autour de ses pieds, plus nombreuses pour un coup plus fort. Chaque joueur peut couper le sang dans ses réglages (« Bloodman : giclée de sang »). Rien de tout cela ne bouge si l'ordinateur demande de réduire les animations.
+
 ## 0.19.3 (4 décembre 2026)
 
 - Menu des états du jeton (clic droit sur le jeton) : il reprend l'aspect et le fonctionnement de Foundry d'origine. Bloodman y ajoute seulement la durée en tours et tes icônes en couleur. La palette des états retrouve son panneau, et la liste des tours est rangée tout en haut de la palette, au lieu de flotter au-dessus du jeton.

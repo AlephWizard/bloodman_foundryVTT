@@ -114,6 +114,22 @@
         "Melee": "CORPS À CORPS"
       }
     },
+    "Sale": {
+      "Toggle": "VENTE",
+      "ToggleOnTooltip": "Ouvrir le mode vente. Chaque objet du joueur affiche alors un bouton VENDRE avec son prix de vente.",
+      "ToggleOffTooltip": "Fermer le mode vente",
+      "BannerTitle": "MODE VENTE",
+      "BannerHint": "Cliquez sur VENDRE à côté d'un objet. Il quitte la fiche et son prix de vente va dans le portefeuille.",
+      "Close": "TERMINER LA VENTE",
+      "Sell": "VENDRE",
+      "SellTooltip": "Vendre cet objet à son prix de vente. Les objets équipés avec lui restent sur la fiche.",
+      "NoPriceTooltip": "Pas de prix de vente. Le MJ doit en donner un sur la fiche de l'objet.",
+      "NoPrice": "{item} n'a pas de prix de vente. Le MJ doit en donner un sur la fiche de l'objet.",
+      "ModeClosed": "Le mode vente est fermé.",
+      "WalletFull": "Le portefeuille a atteint son maximum (1 000 000).",
+      "ChatSold": "{actor} vend {item} pour {amount}.",
+      "ChatWallet": "Portefeuille actuel {wallet}"
+    },
     "Abilities": {
       "Title": "APTITUDES",
       "ShowGm": "Montrer MJ"
@@ -352,6 +368,7 @@
     },
     "ItemSheet": {
       "AudioFile": "FICHIER SON",
+      "ReloadAudioFile": "SON DU RECHARGEMENT",
       "Price": "PRIX",
       "SalePrice": "PRIX DE VENTE",
       "Weight": "POIDS",

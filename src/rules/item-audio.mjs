@@ -64,9 +64,22 @@ export function createItemAudioRules({
     return String(item?.name || fallbackName || "").trim() || t("BLOODMAN.Common.Name");
   }
 
+  // Every sound path of an item: its use sound and its reload sound.
+  const ITEM_AUDIO_PATHS = ["system.audioFile", "system.reloadAudioFile"];
+
   function normalizeItemAudioUpdate(item, updateData = null) {
     if (!item || !isAudioEnabledItemType(item.type)) return { changed: false, invalid: false };
-    const path = "system.audioFile";
+    let changed = false;
+    let invalid = false;
+    for (const path of ITEM_AUDIO_PATHS) {
+      const result = normalizeItemAudioPath(item, updateData, path);
+      changed = changed || result.changed;
+      invalid = invalid || result.invalid;
+    }
+    return { changed, invalid };
+  }
+
+  function normalizeItemAudioPath(item, updateData, path) {
     if (updateData) {
       const hasUpdateData = Object.prototype.hasOwnProperty.call(updateData, path)
         || readProperty(updateData, path) !== undefined;
@@ -82,11 +95,12 @@ export function createItemAudioRules({
       };
     }
 
-    const rawValue = item.system?.audioFile;
+    const rawValue = readProperty(item, path);
+    if (path !== "system.audioFile" && rawValue === undefined) return { changed: false, invalid: false };
     const wasProvided = String(rawValue || "").trim().length > 0;
     const normalized = normalizeItemAudioFile(rawValue);
     item.updateSource({ [path]: normalized });
-    const current = String(item.system?.audioFile || "").trim();
+    const current = String(readProperty(item, path) || "").trim();
     return {
       changed: current !== normalized,
       invalid: wasProvided && !normalized

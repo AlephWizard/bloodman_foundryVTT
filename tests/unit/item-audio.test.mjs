@@ -95,6 +95,37 @@ async function run() {
   };
   assert.deepEqual(rules.normalizeItemAudioUpdate(invalidSourceItem), { changed: true, invalid: true });
   assert.deepEqual(invalidSourceCalls[0], { "system.audioFile": "" });
+  assert.equal(invalidSourceCalls.length, 1);
+
+  // The reload sound follows the same rules as the use sound.
+  const reloadUpdateData = { system: { reloadAudioFile: "sounds/reload.txt" } };
+  assert.deepEqual(
+    rules.normalizeItemAudioUpdate({ type: "arme", system: { audioFile: "a.mp3" } }, reloadUpdateData),
+    { changed: true, invalid: true }
+  );
+  assert.equal(getProperty(reloadUpdateData, "system.reloadAudioFile"), "");
+  assert.equal(getProperty(reloadUpdateData, "system.audioFile"), undefined);
+
+  const bothUpdateData = { system: { audioFile: "sounds/fire.mp3", reloadAudioFile: "sounds/reload.ogg" } };
+  assert.deepEqual(
+    rules.normalizeItemAudioUpdate({ type: "arme", system: {} }, bothUpdateData),
+    { changed: false, invalid: false }
+  );
+  assert.equal(getProperty(bothUpdateData, "system.reloadAudioFile"), "sounds/reload.ogg");
+
+  const reloadSourceCalls = [];
+  const reloadSourceItem = {
+    type: "arme",
+    system: { audioFile: "sounds/fire.wav", reloadAudioFile: "sounds/reload.wav" },
+    updateSource(updateData) {
+      reloadSourceCalls.push(updateData);
+    }
+  };
+  assert.deepEqual(rules.normalizeItemAudioUpdate(reloadSourceItem), { changed: false, invalid: false });
+  assert.deepEqual(reloadSourceCalls, [
+    { "system.audioFile": "sounds/fire.wav" },
+    { "system.reloadAudioFile": "sounds/reload.wav" }
+  ]);
 }
 
 run()

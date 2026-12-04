@@ -930,3 +930,135 @@
     transition: none;
   }
 }
+
+/* ===== Sell mode (player sheets, opened by the GM) =====
+   A gold banner on top of the equipment tab, a VENTE switch in the currencies title for the GM, and a
+   SELL button on each sellable item: dark with a gold edge, so it stands apart from the action chips. */
+
+.bm-sheet .bm-sell-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 7px 10px;
+  border: 1px solid #e6c25a;
+  border-radius: var(--bm-sheet-radius);
+  background: linear-gradient(90deg, rgba(230, 194, 90, 0.2), rgba(230, 194, 90, 0.06));
+  color: #f4e3b0;
+  font-family: var(--bm-sheet-font);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.bm-sheet .bm-sell-banner-icon {
+  flex: 0 0 auto;
+  color: #f2d27a;
+  font-size: 18px;
+}
+
+.bm-sheet .bm-sell-banner-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bm-sheet .bm-sell-banner-text strong {
+  margin-right: 6px;
+  color: #f2d27a;
+  letter-spacing: 0.04em;
+}
+
+.bm-sheet :is(.bm-sell-banner-close, .bm-sell-mode-toggle) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: 20px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid #e6c25a;
+  border-radius: 3px;
+  background: rgba(20, 17, 8, 0.85);
+  color: #f2d27a;
+  font-family: var(--bm-sheet-font);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bm-sheet .bm-sell-mode-toggle.is-active {
+  background: #e6c25a;
+  color: #000;
+}
+
+.bm-sheet :is(.bm-sell-banner-close, .bm-sell-mode-toggle):is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 9px rgba(230, 194, 90, 0.75);
+  filter: brightness(1.1);
+}
+
+.bm-sheet .bm-item-row .bm-btn-sell {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  height: 18px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid #e6c25a;
+  border-radius: 3px;
+  background: rgba(20, 17, 8, 0.9);
+  color: #f2d27a;
+  font-family: var(--bm-sheet-font);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: box-shadow 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.bm-sheet .bm-item-row .bm-btn-sell i {
+  font-size: 9px;
+}
+
+.bm-sheet .bm-item-row .bm-btn-sell:not(.is-blocked):is(:hover, :focus-visible) {
+  background: #e6c25a;
+  color: #000;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 9px rgba(230, 194, 90, 0.8);
+}
+
+/* Chat line of a sale. */
+.bm-sale-chat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bm-sale-chat-img {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #e6c25a;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.bm-sale-chat-text p {
+  margin: 0;
+}
+
+.bm-sale-chat-wallet {
+  color: #b39649;
+  font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-sheet .bm-item-row .bm-btn-sell {
+    transition: none;
+  }
+}

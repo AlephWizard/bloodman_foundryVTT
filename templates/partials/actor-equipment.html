@@ -2,6 +2,14 @@
      (weapons, ammunition, protections) plus currencies and transports. Right column: the bag, one list.
      Equipped weapons and protections are not repeated in the bag but still count in the carried total. --}}
 <section class="tab bm-tab-equipment" data-group="primary" data-tab="equipement">
+  {{#if sellModeActive}}
+    {{!-- Sell mode, opened by the GM: every sellable item shows a SELL button with its sale price. --}}
+    <div class="bm-sell-banner" role="status">
+      <i class="fa-solid fa-sack-dollar bm-sell-banner-icon" aria-hidden="true"></i>
+      <span class="bm-sell-banner-text"><strong>{{localize "BLOODMAN.Sale.BannerTitle"}}</strong> {{localize "BLOODMAN.Sale.BannerHint"}}</span>
+      {{#if canToggleSellMode}}<button type="button" class="bm-sell-mode-toggle bm-sell-banner-close">{{localize "BLOODMAN.Sale.Close"}}</button>{{/if}}
+    </div>
+  {{/if}}
   <div class="bm-equipment-layout">
     <div class="bm-equipment-column bm-equipment-active">
 
@@ -36,6 +44,7 @@
                   {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
                 </div>
                 <div class="item-actions bm-item-actions">
+                  {{#if this.saleOffer.show}}<button type="button" class="item-sell bm-btn-sell {{#unless this.saleOffer.available}}is-blocked{{/unless}}" data-tooltip="{{#if this.saleOffer.available}}{{localize 'BLOODMAN.Sale.SellTooltip'}}{{else}}{{localize 'BLOODMAN.Sale.NoPriceTooltip'}}{{/if}}"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Sale.Sell"}}{{#if this.saleOffer.available}} {{this.saleOffer.label}}{{/if}}</button>{{/if}}
                   {{#if this.protectionLabel}}<span class="item-chip item-meta bm-btn-armor">{{this.protectionLabel}}</span>{{/if}}
                   {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
                   {{#if this.showAmmoState}}<span class="weapon-ammo" data-tooltip="{{this.ammoChipTooltip}}">{{this.ammoChipLabel}}</span>{{/if}}
@@ -137,6 +146,7 @@
                   {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
                 </div>
                 <div class="item-actions bm-item-actions">
+                  {{#if this.saleOffer.show}}<button type="button" class="item-sell bm-btn-sell {{#unless this.saleOffer.available}}is-blocked{{/unless}}" data-tooltip="{{#if this.saleOffer.available}}{{localize 'BLOODMAN.Sale.SellTooltip'}}{{else}}{{localize 'BLOODMAN.Sale.NoPriceTooltip'}}{{/if}}"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Sale.Sell"}}{{#if this.saleOffer.available}} {{this.saleOffer.label}}{{/if}}</button>{{/if}}
                   <span class="item-chip item-meta bm-btn-armor">{{#if this.system.pa}}PA {{this.system.pa}}{{else}}PA 0{{/if}}</span>
                   {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
                   {{#if ../canOpenItemSheets}}
@@ -156,7 +166,14 @@
       </section>
 
       <section class="equip-block bm-list-section" data-bm-block="currencies">
-        <h2 class="bm-panel-title equip-title"><span class="bm-panel-title-label"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Currencies"}}</span></h2>
+        <h2 class="bm-panel-title equip-title equip-title-row">
+          <span class="bm-panel-title-label"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Currencies"}}</span>
+          {{#if canToggleSellMode}}
+            <span class="bm-panel-title-actions">
+              <button type="button" class="bm-sell-mode-toggle {{#if sellModeActive}}is-active{{/if}}" aria-pressed="{{#if sellModeActive}}true{{else}}false{{/if}}" data-tooltip="{{#if sellModeActive}}{{localize 'BLOODMAN.Sale.ToggleOffTooltip'}}{{else}}{{localize 'BLOODMAN.Sale.ToggleOnTooltip'}}{{/if}}"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> {{localize "BLOODMAN.Sale.Toggle"}}</button>
+            </span>
+          {{/if}}
+        </h2>
         <div class="currency-row bm-currency-row">
           <textarea
             class="bm-autogrow-field equip-autogrow-field bm-currency-type"
@@ -232,6 +249,7 @@
                   {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
                 </div>
                 <div class="item-actions bm-item-actions">
+                  {{#if this.saleOffer.show}}<button type="button" class="item-sell bm-btn-sell {{#unless this.saleOffer.available}}is-blocked{{/unless}}" data-tooltip="{{#if this.saleOffer.available}}{{localize 'BLOODMAN.Sale.SellTooltip'}}{{else}}{{localize 'BLOODMAN.Sale.NoPriceTooltip'}}{{/if}}"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Sale.Sell"}}{{#if this.saleOffer.available}} {{this.saleOffer.label}}{{/if}}</button>{{/if}}
                   {{#if this.system.mark}}<span class="{{this.carryMarkClass}}">{{this.system.mark}}</span>{{/if}}
                   {{#if this.system.noteSmall}}<span class="{{this.carryNoteSmallClass}}">{{this.system.noteSmall}}</span>{{/if}}
                   {{#if this.carryProtectionLabel}}<span class="{{this.carryProtectionClass}}">{{this.carryProtectionLabel}}</span>{{/if}}

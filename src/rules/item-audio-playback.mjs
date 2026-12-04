@@ -42,7 +42,9 @@ export function createItemAudioPlaybackRules({
       ? Math.max(0, Math.floor(requestedDelay))
       : Math.max(0, Math.floor(Number(defaultDelayMs) || 0));
     const broadcast = options?.broadcast !== false;
-    const rawAudioFile = String(item.system?.audioFile || "").trim();
+    // "audioFile": the sound of the item when it is used; "reloadAudioFile": its reload sound.
+    const field = String(options?.field || "audioFile").trim() || "audioFile";
+    const rawAudioFile = String(item.system?.[field] || "").trim();
     if (!rawAudioFile) return false;
     const audioFile = normalizeAudioFile(rawAudioFile);
     const itemName = getAudioName(item);

@@ -210,6 +210,16 @@ import { getDamagePayloadField, toBooleanFlag } from "./src/rules/damage-payload
 import { normalizeRollDieFormula, validateRollFormula } from "./src/rules/roll-formula.mjs";
 import { buildPowerCostRules } from "./src/rules/power-cost.mjs";
 import { createItemPriceRules } from "./src/rules/item-price.mjs";
+import {
+  SELL_MODE_FLAG_KEY,
+  SELL_MODE_FLAG_SCOPE,
+  buildItemSaleChatContent,
+  buildSoldItemChildUpdates,
+  canUserToggleSellMode,
+  isActorSellModeActive,
+  resolveItemSaleOffer,
+  resolveWalletAfterSale
+} from "./src/rules/item-sale.mjs";
 import { createWeaponAmmoRules } from "./src/rules/weapon-ammo.mjs";
 import { createWeaponReloadRules } from "./src/rules/weapon-reload.mjs";
 import { createItemAudioRules } from "./src/rules/item-audio.mjs";
@@ -3014,6 +3024,7 @@ const readClientToggle = key => {
 };
 const tokenFeedback = createTokenFeedbackController({
   isBreathingEnabled: () => readClientToggle("tokenBreathing"),
+  isBloodEnabled: () => readClientToggle("tokenBlood"),
   getDeadStatusIds: () => getNpcDeadStatusFamilyIds()
 });
 const woundVignette = createWoundVignette({ isEnabled: () => readClientToggle("woundVignette") });
@@ -3026,6 +3037,14 @@ Hooks.once("init", () => {
     type: Boolean,
     default: true,
     onChange: () => tokenFeedback.refreshBreathing()
+  });
+  game.settings.register(SYSTEM_ID, "tokenBlood", {
+    name: "Bloodman : giclée de sang",
+    hint: "Quand un jeton perd des PV, des gouttes de sang jaillissent et retombent autour de lui, plus nombreuses pour un coup plus fort.",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true
   });
   game.settings.register(SYSTEM_ID, "woundVignette", {
     name: "Bloodman : voile de blessure",
@@ -4781,6 +4800,87 @@ class BloodmanActorSheet {
     return sent;
   }
 
+  getItemSaleOffer(item) {
+    return resolveItemSaleOffer(item, {
+      resolveSalePrice: (price, salePrice) => resolveItemSalePriceState(price, salePrice).salePrice
+    });
+  }
+
+  async toggleSellMode() {
+    if (!canUserToggleSellMode(game.user, this.actor)) return false;
+    const next = !isActorSellModeActive(this.actor);
+    await this.actor.setFlag(SELL_MODE_FLAG_SCOPE, SELL_MODE_FLAG_KEY, next);
+    return next;
+  }
+
+  // Sells an item: its "equipped with" items stay on the character, the item leaves, its sale price
+  // goes to the current wallet and the chat tells everyone. Sales of one sheet run one after the
+  // other, so two quick sales both count in the wallet.
+  async sellActorItem(item) {
+    if (!item || !this.actor) return false;
+    const itemId = String(item.id || "").trim();
+    if (!itemId) return false;
+    if (!this._bmSellingItemIds) this._bmSellingItemIds = new Set();
+    if (this._bmSellingItemIds.has(itemId)) return false;
+    this._bmSellingItemIds.add(itemId);
+
+    const sell = async () => {
+      const actor = this.actor;
+      if (!isActorSellModeActive(actor)) {
+        safeWarn(t("BLOODMAN.Sale.ModeClosed"));
+        return false;
+      }
+      const soldItem = actor.items?.get(itemId) || null;
+      if (!soldItem) return false;
+      const offer = this.getItemSaleOffer(soldItem);
+      if (!offer.sellable) return false;
+      if (!offer.available) {
+        safeWarn(t("BLOODMAN.Sale.NoPrice", { item: soldItem.name }));
+        return false;
+      }
+      const itemName = String(soldItem.name || "").trim() || t("BLOODMAN.Common.Name");
+      const itemImg = String(soldItem.img || "").trim();
+
+      const childUpdates = buildSoldItemChildUpdates(soldItem, actor.items, resolveItemLinkState);
+      if (childUpdates.length) await applyActorItemLinkUpdates(actor, childUpdates);
+      const deleted = await this.deleteActorItem(soldItem);
+      if (!deleted) return false;
+
+      const wallet = resolveWalletAfterSale(this.getActorCurrencyCurrentValue(), offer.amount, CURRENCY_CURRENT_MAX);
+      await this.applyActorUpdate({ "system.equipment.monnaiesActuel": wallet.value });
+      if (wallet.capped) safeWarn(t("BLOODMAN.Sale.WalletFull"));
+
+      try {
+        await ChatMessage.create({
+          speaker: ChatMessage.getSpeaker({ actor }),
+          content: buildItemSaleChatContent({
+            actorName: String(actor.name || "").trim() || t("BLOODMAN.Common.Name"),
+            itemName,
+            itemImg,
+            amountLabel: offer.label,
+            walletLabel: formatCurrencyValue(wallet.value),
+            translate: (key, data) => t(key, data)
+          })
+        });
+      } catch (error) {
+        bmLog.warn("[bloodman] sale: chat message failed", { actorId: actor.id, itemId, error });
+      }
+      return true;
+    };
+
+    const task = (this._bmSaleQueue || Promise.resolve()).catch(() => false).then(sell);
+    this._bmSaleQueue = task;
+    try {
+      return await task;
+    } catch (error) {
+      bmLog.warn("[bloodman] sale failed", { actorId: this.actor?.id, itemId, error });
+      return false;
+    } finally {
+      this._bmSellingItemIds.delete(itemId);
+      this.render(false);
+    }
+  }
+
   getSingleUseItemState(item) {
     const enabled = toBooleanFlag(item?.system?.singleUseEnabled, false);
     const remaining = normalizeSingleUseCountValue(item?.system?.singleUseCount, {
@@ -6372,6 +6472,20 @@ class BloodmanActorSheet {
         return protection;
       });
     const objectItems = (carriedColumnState.columns[CARRY_COLUMN_OBJECTS_ONE] || []).map(buildCarryDisplayItem);
+    // Sell mode (player sheets, opened by the GM): a SELL button with the sale price on every
+    // sellable item of the equipment tab, items "equipped with" another one included.
+    const sellModeActive = isActorSellModeActive(this.actor);
+    const canToggleSellMode = canUserToggleSellMode(game.user, this.actor);
+    if (sellModeActive) {
+      const attachSaleOffer = row => {
+        const rowId = String(row?._id || row?.id || "").trim();
+        const itemDoc = this.actor?.items?.get(rowId) || row;
+        const offer = this.getItemSaleOffer(itemDoc);
+        row.saleOffer = { ...offer, show: offer.sellable };
+        for (const child of row.equiperAvecChildren || []) attachSaleOffer(child);
+      };
+      for (const row of [...weapons, ...protections, ...objectItems]) attachSaleOffer(row);
+    }
     const carriedItemsCount = sumCarriedItemInventorySlots(
       carriedItems.filter(item => isCarriedItemCountedForCarry(item, this.actor))
     );
@@ -6420,6 +6534,8 @@ class BloodmanActorSheet {
       weapons,
       protections,
       objectItems,
+      sellModeActive,
+      canToggleSellMode,
       aptitudes,
       pouvoirs,
       itemLinkAcceptedTypes: ITEM_LINK_EQUIPER_AVEC_ACCEPTED_TYPES,
@@ -6842,6 +6958,25 @@ class BloodmanActorSheet {
       if (!item) return;
       await this.deleteActorItem(item);
       this.render(false);
+    });
+
+    // Sell mode: the GM opens or closes it, then a SELL button sells an item (or an item
+    // "equipped with" another one) at its sale price.
+    html.find(".bm-sell-mode-toggle").click(async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      await this.toggleSellMode();
+    });
+
+    html.find(".item-sell").click(async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const childRow = ev.currentTarget.closest("[data-linked-child-item-id]");
+      const item = childRow
+        ? this.actor?.items?.get(String(childRow.dataset.linkedChildItemId || "").trim()) || null
+        : this.getItemFromListElement(ev.currentTarget.closest(".item"));
+      if (!item) return;
+      await this.sellActorItem(item);
     });
 
     html.find(".item-edit").click(ev => {
@@ -8098,6 +8233,8 @@ class BloodmanActorSheet {
         { bloodmanAllowAmmoUpdate: true }
       );
       await item.update({ "system.loadedAmmo": reloadPlan.nextMagazine });
+      // The reload sound of the weapon (item sheet, under damage and ammunition), heard by everyone.
+      void playItemAudio(item, { field: "reloadAudioFile", delayMs: 0 });
     } catch (error) {
       bmLog.warn("[bloodman] weapon reload: loaded ammo update failed", {
         actorId: this.actor?.id,
