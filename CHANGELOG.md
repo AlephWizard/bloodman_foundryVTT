@@ -1,5 +1,10 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Menu des états du jeton (clic droit sur le jeton) : un clic droit sur une icône d'état ne crée plus l'état en double. Foundry et Bloodman l'appliquaient chacun de leur côté, et la copie de Foundry restait affichée en grande icône sur le personnage. Le clic droit fait maintenant comme dans Foundry d'origine. L'état s'affiche en grand au milieu du jeton, sans décompte de tours, jusqu'à ce qu'on le retire. Dans la liste, son icône garde un cadre.
+- Menu des états du jeton : le clic gauche garde le décompte de Bloodman (une petite icône par tour, une de moins à chaque tour du personnage en combat). La liste des tours propose en plus « Sans limite » tout en haut. L'état pose alors une seule icône et reste jusqu'à ce qu'on le retire.
+
 ## 0.19.2 (4 décembre 2026)
 
 - Fiches de personnage, PNJ et objet : on peut de nouveau taper sans pause dans les cases de texte (Identité, notes, nom). Quand on reprenait la frappe au moment de l'enregistrement automatique, des lettres se perdaient ou s'inséraient au mauvais endroit, et la fiche pouvait se mettre à alterner sans fin entre deux versions du texte. Le redessin de la fiche était pris pour une sortie de la case et enregistrait un texte périmé. Les espaces tapés juste avant une pause ne disparaissent plus non plus.

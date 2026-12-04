@@ -173,6 +173,7 @@ import {
   configureTokenHudEnhancements,
   decrementTokenHudCountersForActorTurn,
   ensureTokenHudLocalSvgIcons,
+  installBloodmanTokenHudClass,
   installTokenHudDomObserver,
   installTokenHudRenderPatch,
   refreshTokenHudStatusEffectIconPaths,
@@ -3098,6 +3099,10 @@ Hooks.once("init", () => {
     CONFIG.statusEffects,
     buildBloodmanSupplementalStatusEffects({ systemRootPath: SYSTEM_ROOT_PATH })
   );
+  // Token HUD status icons: Foundry's own HUD, with Bloodman's turn countdown on left click.
+  if (!installBloodmanTokenHudClass({ isEnabled: areInternalCanvasPatchesEnabled })) {
+    bmLog.warn("[bloodman] token HUD status action not installed");
+  }
   registerBloodmanRuntimeSettings();
 
   const actorSheetClass = BloodmanActorSheetV2;

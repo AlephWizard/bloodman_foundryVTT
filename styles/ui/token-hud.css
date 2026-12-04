@@ -48,13 +48,24 @@
 #token-hud.bm-token-hud .status-effects .effect-control,
 #token-hud.bm-token-hud .status-effects .effect-control:hover,
 #token-hud.bm-token-hud .status-effects .effect-control:focus,
-#token-hud.bm-token-hud .status-effects .effect-control.active,
-#token-hud.bm-token-hud .status-effects .effect-control.overlay {
+#token-hud.bm-token-hud .status-effects .effect-control.active {
   background: transparent !important;
   border: 0 !important;
   outline: 0 !important;
   box-shadow: none !important;
   border-radius: 0 !important;
+}
+
+/* As in Foundry, a status shown as a big icon (right click) keeps a frame in the list. */
+#token-hud.bm-token-hud .palette.status-effects .effect-control.overlay,
+#token-hud.bm-token-hud .palette.status-effects .effect-control.overlay.active,
+#token-hud.bm-token-hud .palette[data-palette="effects"] .effect-control.overlay,
+#token-hud.bm-token-hud .palette[data-palette="effects"] .effect-control.overlay.active {
+  background: transparent !important;
+  border: 1px solid var(--control-active-border-color) !important;
+  border-radius: 4px !important;
+  outline: 0 !important;
+  box-shadow: none !important;
 }
 
 #token-hud.bm-token-hud .status-effects .effect-control::before,
@@ -81,9 +92,9 @@
 }
 
 #token-hud .bm-token-hud-turn-toggle {
-  width: 112px;
+  width: auto;
   min-width: 112px;
-  max-width: 112px;
+  max-width: none;
   height: var(--control-size);
   padding: 0 10px 0 12px;
   border: 1px solid var(--control-border-color);

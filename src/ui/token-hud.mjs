@@ -17,6 +17,9 @@ import { getFilePickerClass } from "./file-picker.mjs";
 const TOKEN_HUD_COUNTER_FLAG_KEY = "tokenHudTurnCounter";
 const TOKEN_HUD_TURN_MIN = 1;
 const TOKEN_HUD_TURN_MAX = 12;
+// "Sans limite" in the turn list: the status stays until it is removed, with no countdown.
+export const TOKEN_HUD_UNLIMITED_TURNS = 0;
+const TOKEN_HUD_CLASS_FLAG = "__bmTokenHudStatusAction";
 const TOKEN_HUD_RENDER_PATCH_FLAG = "__bmTokenHudRenderPatched";
 const TOKEN_HUD_ICON_SYNC_INTERVAL_MS = 60_000;
 const TOKEN_HUD_TURN_SELECTION_BY_TOKEN = new Map();
@@ -86,6 +89,12 @@ export function clampTokenHudTurnValue(value, { min = 1, max = 12 } = {}) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return min;
   return Math.max(min, Math.min(max, Math.floor(numeric)));
+}
+
+// A turn choice of the HUD list: "Sans limite" (0), or 1 to 12 turns.
+export function normalizeTokenHudTurnChoice(value) {
+  if (String(value ?? "").trim() === String(TOKEN_HUD_UNLIMITED_TURNS)) return TOKEN_HUD_UNLIMITED_TURNS;
+  return clampTokenHudTurnValue(value, { min: TOKEN_HUD_TURN_MIN, max: TOKEN_HUD_TURN_MAX });
 }
 
 export function queryTokenHudControl(root, selectors = []) {
@@ -494,6 +503,17 @@ export function buildTokenHudEmptyEffectChangesData() {
   return data;
 }
 
+// Puts the status icon itself back on the token, when the turn icons no longer stand for it.
+export async function showTokenHudPrimaryEffect(effectDoc) {
+  if (!effectDoc) return false;
+  const never = globalThis.CONST?.ACTIVE_EFFECT_SHOW_ICON?.NEVER ?? 0;
+  if (Number(effectDoc.showIcon) !== never) return false;
+  await effectDoc.update({
+    showIcon: globalThis.CONST?.ACTIVE_EFFECT_SHOW_ICON?.ALWAYS ?? 2
+  }).catch(() => null);
+  return true;
+}
+
 export async function setTokenHudEffectDuration(effectDoc, turns) {
   if (!effectDoc) return false;
   const duration = buildTokenHudTurnDurationData(turns);
@@ -600,22 +620,23 @@ export async function decrementTokenHudCountersForActorTurn(actor) {
 }
 
 export function buildTokenHudTurnLabel(turns) {
-  const count = clampTokenHudTurnValue(turns);
+  const count = normalizeTokenHudTurnChoice(turns);
+  if (count === TOKEN_HUD_UNLIMITED_TURNS) return "SANS LIMITE";
   return `${count} ${count > 1 ? "TOURS" : "TOUR"}`;
 }
 
 export function getTokenHudTurnFieldValue(turnField) {
   if (turnField instanceof HTMLSelectElement) {
-    return clampTokenHudTurnValue(turnField.value);
+    return normalizeTokenHudTurnChoice(turnField.value);
   }
   if (!(turnField instanceof HTMLElement)) return TOKEN_HUD_TURN_MIN;
   const valueInput = turnField.querySelector(".bm-token-hud-turn-value");
-  if (valueInput instanceof HTMLInputElement) return clampTokenHudTurnValue(valueInput.value);
-  return clampTokenHudTurnValue(turnField.dataset.turns || TOKEN_HUD_TURN_MIN);
+  if (valueInput instanceof HTMLInputElement) return normalizeTokenHudTurnChoice(valueInput.value);
+  return normalizeTokenHudTurnChoice(turnField.dataset.turns ?? TOKEN_HUD_TURN_MIN);
 }
 
 export function setTokenHudTurnFieldValue(turnField, turns) {
-  const value = String(clampTokenHudTurnValue(turns));
+  const value = String(normalizeTokenHudTurnChoice(turns));
   if (turnField instanceof HTMLSelectElement) {
     turnField.value = value;
     return;
@@ -648,7 +669,7 @@ export function buildTokenHudTurnControlContent(wrapper) {
   toggle.type = "button";
   toggle.className = "bm-token-hud-turn-toggle";
   toggle.setAttribute("aria-label", "Nombre de tours d'effet");
-  toggle.title = "Nombre de tours d'attribution d'effet d'etat (1 a 12)";
+  toggle.title = "Durée de l'état posé au clic gauche, sans limite ou de 1 à 12 tours. Le clic droit pose une grande icône sans limite.";
 
   const label = document.createElement("span");
   label.className = "bm-token-hud-turn-label";
@@ -664,7 +685,9 @@ export function buildTokenHudTurnControlContent(wrapper) {
   menu.className = "bm-token-hud-turn-menu";
   menu.setAttribute("role", "listbox");
 
-  for (let turns = TOKEN_HUD_TURN_MIN; turns <= TOKEN_HUD_TURN_MAX; turns += 1) {
+  const turnChoices = [TOKEN_HUD_UNLIMITED_TURNS];
+  for (let turns = TOKEN_HUD_TURN_MIN; turns <= TOKEN_HUD_TURN_MAX; turns += 1) turnChoices.push(turns);
+  for (const turns of turnChoices) {
     const option = document.createElement("button");
     option.type = "button";
     option.className = "bm-token-hud-turn-option";
@@ -689,12 +712,24 @@ export function positionTokenHudTurnControl(root, wrapper) {
 export function rememberTokenHudStatusSelection(tokenDocs = [], statusId = "", turns = TOKEN_HUD_TURN_MIN) {
   const normalizedStatusId = normalizeStatusValue(statusId);
   if (!normalizedStatusId) return;
-  const selectedTurns = clampTokenHudTurnValue(turns);
+  const selectedTurns = normalizeTokenHudTurnChoice(turns);
   for (const tokenDoc of tokenDocs) {
     const tokenKey = getTokenHudStorageKey(tokenDoc);
     if (!tokenKey) continue;
     TOKEN_HUD_TURN_SELECTION_BY_TOKEN.set(tokenKey, selectedTurns);
     TOKEN_HUD_LAST_STATUS_BY_TOKEN.set(tokenKey, normalizedStatusId);
+  }
+}
+
+// A big icon (right click) has no countdown: changing the turn list must not touch it afterwards.
+export function forgetTokenHudStatusSelection(tokenDocs = [], statusId = "") {
+  const normalizedStatusId = normalizeStatusValue(statusId);
+  if (!normalizedStatusId) return;
+  for (const tokenDoc of tokenDocs) {
+    const tokenKey = getTokenHudStorageKey(tokenDoc);
+    if (tokenKey && TOKEN_HUD_LAST_STATUS_BY_TOKEN.get(tokenKey) === normalizedStatusId) {
+      TOKEN_HUD_LAST_STATUS_BY_TOKEN.delete(tokenKey);
+    }
   }
 }
 
@@ -721,7 +756,17 @@ export async function applyTokenHudStatusTurnSelection(hud, statusId, { active =
   const primaryEffect = getTokenHudPrimaryStatusEffectDocument(actor, normalizedStatusId);
   if (!primaryEffect) return true;
 
-  const totalTurns = clampTokenHudTurnValue(turns);
+  // A big icon (right click) and "Sans limite" keep the status icon itself on the token, with no
+  // countdown: the status stays until it is removed.
+  const totalTurns = normalizeTokenHudTurnChoice(turns);
+  if (overlay || totalTurns === TOKEN_HUD_UNLIMITED_TURNS) {
+    await showTokenHudPrimaryEffect(primaryEffect);
+    await cleanupTokenHudOrphanCounterEffects(actor);
+    return true;
+  }
+
+  // Otherwise one small icon per turn stands for the status, and one goes away on each of the
+  // actor's turns in combat (decrementTokenHudCountersForActorTurn).
   await setTokenHudEffectDuration(primaryEffect, totalTurns);
 
   const payloads = buildTokenHudTurnCounterEffectPayloads({
@@ -869,45 +914,6 @@ export function bindTokenHudTurnControlEvents(root, hud, turnField) {
     turnField.dataset.bmTokenHudTurnsBound = "true";
   }
 
-  const effectsPalette = resolveTokenHudEffectsPalette(root);
-  if (effectsPalette && effectsPalette.dataset.bmTokenHudPaletteBound !== "true") {
-    const handleEffectSelection = event => {
-      const target = event.target instanceof HTMLElement
-        ? event.target.closest(".effect-control[data-status-id]")
-        : null;
-      if (!(target instanceof HTMLElement) || !effectsPalette.contains(target)) return;
-      const statusId = String(target.dataset.statusId || "").trim();
-      if (!statusId) return;
-
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-
-      const turns = getTokenHudTurnFieldValue(turnField);
-      setTokenHudTurnFieldValue(turnField, turns);
-      turnField.dataset.statusId = statusId;
-      const tokenDocs = getTokenHudTargetTokenDocuments(hud);
-      rememberTokenHudStatusSelection(tokenDocs, statusId, turns);
-
-      const nextActive = tokenDocs.length
-        ? !tokenDocs.every(tokenDoc => tokenHasStatusInFamily(tokenDoc, [statusId]))
-        : !target.classList.contains("active");
-      const overlay = event.type === "contextmenu";
-      void applyTokenHudStatusTurnSelectionToDocuments(
-        hud,
-        tokenDocs,
-        statusId,
-        { active: nextActive, turns, overlay }
-      ).catch(error => {
-        bmLog.warn("[bloodman] token HUD status update failed", error);
-      });
-    };
-
-    effectsPalette.addEventListener("click", handleEffectSelection, true);
-    effectsPalette.addEventListener("contextmenu", handleEffectSelection, true);
-    effectsPalette.dataset.bmTokenHudPaletteBound = "true";
-  }
-
   if (root.dataset.bmTokenHudSyncBound !== "true") {
     const scheduleSync = () => {
       requestAnimationFrame(() => syncTokenHudTurnControlUi(root));
@@ -916,6 +922,86 @@ export function bindTokenHudTurnControlEvents(root, hud, turnField) {
     root.addEventListener("contextmenu", scheduleSync);
     root.dataset.bmTokenHudSyncBound = "true";
   }
+}
+
+/**
+ * What a click on a status icon of the token HUD does. It replaces Foundry's own action, so one
+ * click never applies the status twice.
+ * Left click: the status, with the duration chosen above the HUD ("Sans limite", or 1 to 12 turns
+ * shown as one small icon per turn). Right click: as in Foundry, the status as a big icon in the
+ * middle of the token, with no countdown. A second click on an active status removes it.
+ * The status goes to every selected token when the HUD token is one of them.
+ */
+export async function onTokenHudStatusEffectAction(hud, event, target) {
+  const statusId = String(target?.dataset?.statusId || "").trim();
+  if (!statusId) return false;
+  if (!hud?.actor) {
+    globalThis.ui?.notifications?.warn?.("HUD.WarningEffectNoActor", { localize: true });
+    return false;
+  }
+  const tokenDocs = getTokenHudTargetTokenDocuments(hud);
+  if (!tokenDocs.length) return false;
+
+  const overlay = Number(event?.button) === 2;
+  const root = getTokenHudRootElement(hud?.element);
+  const turnField = root?.querySelector?.(".bm-token-hud-turn-control") || null;
+  const turns = overlay ? TOKEN_HUD_UNLIMITED_TURNS : getTokenHudTurnFieldValue(turnField);
+  const nextActive = !tokenDocs.every(tokenDoc => tokenHasStatusInFamily(tokenDoc, [statusId]));
+
+  if (overlay) {
+    forgetTokenHudStatusSelection(tokenDocs, statusId);
+    if (turnField instanceof HTMLElement && normalizeStatusValue(turnField.dataset.statusId) === normalizeStatusValue(statusId)) {
+      delete turnField.dataset.statusId;
+    }
+  } else {
+    if (turnField instanceof HTMLElement) turnField.dataset.statusId = statusId;
+    rememberTokenHudStatusSelection(tokenDocs, statusId, turns);
+  }
+
+  return applyTokenHudStatusTurnSelectionToDocuments(hud, tokenDocs, statusId, {
+    active: nextActive,
+    turns,
+    overlay
+  });
+}
+
+/**
+ * Registers the token HUD used by Bloodman: Foundry's own HUD (layout, palette look, right-click
+ * big icon), whose status icons go through onTokenHudStatusEffectAction. With the Bloodman HUD
+ * turned off in the settings, a click does exactly what it does in Foundry.
+ */
+export function installBloodmanTokenHudClass({ isEnabled = () => true } = {}) {
+  const BaseHud = globalThis.CONFIG?.Token?.hudClass;
+  if (typeof BaseHud !== "function") return false;
+  if (BaseHud[TOKEN_HUD_CLASS_FLAG] === true) return true;
+
+  async function onToggleEffect(event, target) {
+    try {
+      if (isEnabled()) return await onTokenHudStatusEffectAction(this, event, target);
+      if (!this.actor) {
+        globalThis.ui?.notifications?.warn?.("HUD.WarningEffectNoActor", { localize: true });
+        return false;
+      }
+      return await this.actor.toggleStatusEffect(target.dataset.statusId, {
+        active: !target.classList.contains("active"),
+        overlay: event.button === 2
+      });
+    } catch (error) {
+      bmLog.warn("[bloodman] token HUD status action failed", error);
+      return false;
+    }
+  }
+
+  class BloodmanTokenHUD extends BaseHud {
+    static DEFAULT_OPTIONS = {
+      actions: {
+        effect: { handler: onToggleEffect, buttons: [0, 2] }
+      }
+    };
+  }
+  Object.defineProperty(BloodmanTokenHUD, TOKEN_HUD_CLASS_FLAG, { value: true });
+  globalThis.CONFIG.Token.hudClass = BloodmanTokenHUD;
+  return true;
 }
 
 export function configureTokenHudEnhancements(hud, htmlLike) {
