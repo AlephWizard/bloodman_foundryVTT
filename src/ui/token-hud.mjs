@@ -656,57 +656,22 @@ export function setTokenHudTurnFieldValue(turnField, turns) {
   }
 }
 
-export function buildTokenHudTurnControlContent(wrapper) {
-  if (!(wrapper instanceof HTMLElement)) return null;
-  wrapper.replaceChildren();
-
-  const valueInput = document.createElement("input");
-  valueInput.type = "hidden";
-  valueInput.className = "bm-token-hud-turn-value";
-  valueInput.name = "bm-token-hud-turns";
-
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "bm-token-hud-turn-toggle";
-  toggle.setAttribute("aria-label", "Nombre de tours d'effet");
-  toggle.title = "Durée de l'état posé au clic gauche, sans limite ou de 1 à 12 tours. Le clic droit pose une grande icône sans limite.";
-
-  const label = document.createElement("span");
-  label.className = "bm-token-hud-turn-label";
-  label.textContent = buildTokenHudTurnLabel(TOKEN_HUD_TURN_MIN);
-
-  const caret = document.createElement("i");
-  caret.className = "fa-solid fa-chevron-down bm-token-hud-turn-caret";
-  caret.setAttribute("inert", "");
-
-  toggle.append(label, caret);
-
-  const menu = document.createElement("div");
-  menu.className = "bm-token-hud-turn-menu";
-  menu.setAttribute("role", "listbox");
-
+// The turn list: "Sans limite", then 1 to 12 turns. A plain list, like Foundry's own controls.
+export function buildTokenHudTurnSelect() {
+  const select = document.createElement("select");
+  select.className = "bm-token-hud-turn-control";
+  select.name = "bm-token-hud-turns";
+  select.setAttribute("aria-label", "Durée de l'état");
+  select.dataset.tooltip = "Durée de l'état posé au clic gauche. Le clic droit pose une grande icône, sans limite.";
   const turnChoices = [TOKEN_HUD_UNLIMITED_TURNS];
   for (let turns = TOKEN_HUD_TURN_MIN; turns <= TOKEN_HUD_TURN_MAX; turns += 1) turnChoices.push(turns);
   for (const turns of turnChoices) {
-    const option = document.createElement("button");
-    option.type = "button";
-    option.className = "bm-token-hud-turn-option";
-    option.dataset.turns = String(turns);
-    option.setAttribute("role", "option");
-    option.setAttribute("aria-selected", "false");
+    const option = document.createElement("option");
+    option.value = String(turns);
     option.textContent = buildTokenHudTurnLabel(turns);
-    menu.appendChild(option);
+    select.appendChild(option);
   }
-
-  wrapper.append(valueInput, toggle, menu);
-  return wrapper;
-}
-
-export function positionTokenHudTurnControl(root, wrapper) {
-  if (!(root instanceof HTMLElement) || !(wrapper instanceof HTMLElement)) return;
-  wrapper.style.left = "50%";
-  wrapper.style.top = "calc(-1 * var(--control-size) - 16px)";
-  wrapper.style.transform = "translateX(-50%)";
+  return select;
 }
 
 export function rememberTokenHudStatusSelection(tokenDocs = [], statusId = "", turns = TOKEN_HUD_TURN_MIN) {
@@ -805,35 +770,28 @@ export async function applyTokenHudStatusTurnSelectionToDocuments(hud, tokenDocs
   return changed;
 }
 
+/**
+ * Puts the turn list at the top of Foundry's status palette, so it shows only with the status
+ * icons it applies to. The rest of the HUD stays as Foundry draws it.
+ */
 export function ensureTokenHudTurnControl(root, hud) {
   const effectsPalette = resolveTokenHudEffectsPalette(root);
-  const effectsButton = resolveTokenHudEffectsButton(root);
-  const anchorButton = effectsButton instanceof HTMLElement
-    ? effectsButton
-    : (effectsPalette?.previousElementSibling instanceof HTMLElement ? effectsPalette.previousElementSibling : null);
-  if (!(anchorButton instanceof HTMLElement)) return null;
+  if (!(effectsPalette instanceof HTMLElement)) return null;
 
-  let wrapper = root.querySelector(".bm-token-hud-turn-control");
-  if (!(wrapper instanceof HTMLElement)) {
-    wrapper = document.createElement("div");
-    wrapper.className = "bm-token-hud-turn-control";
-    buildTokenHudTurnControlContent(wrapper);
-  } else if (!(wrapper.querySelector(".bm-token-hud-turn-toggle") instanceof HTMLElement)) {
-    buildTokenHudTurnControlContent(wrapper);
+  // Older versions put the list above the token, outside the palette.
+  for (const legacy of root.querySelectorAll(".bm-token-hud-turn-control")) {
+    if (!effectsPalette.contains(legacy)) legacy.remove();
   }
 
-  const legacyInput = wrapper.querySelector(".bm-token-hud-turn-field");
-  if (legacyInput instanceof HTMLElement) legacyInput.remove();
-  const legacySuffix = wrapper.querySelector(".bm-token-hud-turn-suffix");
-  if (legacySuffix instanceof HTMLElement) legacySuffix.remove();
-  const legacySelect = wrapper.querySelector(".bm-token-hud-turn-select");
-  if (legacySelect instanceof HTMLElement) legacySelect.remove();
-
-  if (wrapper.parentElement !== root) root.appendChild(wrapper);
-  wrapper.classList.add("is-visible");
-  positionTokenHudTurnControl(root, wrapper);
-
-  const turnField = wrapper;
+  let header = effectsPalette.querySelector(".bm-token-hud-turns");
+  if (!(header instanceof HTMLElement)) {
+    header = document.createElement("div");
+    header.className = "bm-token-hud-turns";
+    header.appendChild(buildTokenHudTurnSelect());
+    effectsPalette.prepend(header);
+  }
+  const turnField = header.querySelector(".bm-token-hud-turn-control");
+  if (!(turnField instanceof HTMLElement)) return null;
 
   const tokenKey = getTokenHudStorageKey(hud?.document || hud?.object?.document || null);
   const selectedTurns = tokenKey ? TOKEN_HUD_TURN_SELECTION_BY_TOKEN.get(tokenKey) : null;
@@ -845,83 +803,33 @@ export function ensureTokenHudTurnControl(root, hud) {
   return turnField;
 }
 
-export function syncTokenHudTurnControlUi(root) {
-  if (!(root instanceof HTMLElement)) return;
-  const wrapper = root.querySelector(".bm-token-hud-turn-control");
-  if (!(wrapper instanceof HTMLElement)) return;
-  wrapper.classList.add("is-visible");
-  positionTokenHudTurnControl(root, wrapper);
-}
-
 export function bindTokenHudTurnControlEvents(root, hud, turnField) {
-  if (!(root instanceof HTMLElement) || !(turnField instanceof HTMLElement)) return;
+  if (!(turnField instanceof HTMLElement)) return;
+  if (turnField.dataset.bmTokenHudTurnsBound === "true") return;
 
-  if (turnField.dataset.bmTokenHudTurnsBound !== "true") {
-    const applyTurnValue = () => {
-      const turns = getTokenHudTurnFieldValue(turnField);
-      setTokenHudTurnFieldValue(turnField, turns);
-      const tokenKey = getTokenHudStorageKey(hud?.document || hud?.object?.document || null);
-      if (tokenKey) TOKEN_HUD_TURN_SELECTION_BY_TOKEN.set(tokenKey, turns);
+  // Choosing another duration also applies it to the status picked last, when the token has it.
+  turnField.addEventListener("change", () => {
+    const turns = getTokenHudTurnFieldValue(turnField);
+    const tokenKey = getTokenHudStorageKey(hud?.document || hud?.object?.document || null);
+    if (tokenKey) TOKEN_HUD_TURN_SELECTION_BY_TOKEN.set(tokenKey, turns);
 
-      const statusId = String(turnField.dataset.statusId || "").trim();
-      if (!statusId) return;
-      const tokenDocs = getTokenHudTargetTokenDocuments(hud)
-        .filter(tokenDoc => tokenHasStatusInFamily(tokenDoc, [statusId]));
-      if (!tokenDocs.length) return;
-      rememberTokenHudStatusSelection(tokenDocs, statusId, turns);
+    const statusId = String(turnField.dataset.statusId || "").trim();
+    if (!statusId) return;
+    const tokenDocs = getTokenHudTargetTokenDocuments(hud)
+      .filter(tokenDoc => tokenHasStatusInFamily(tokenDoc, [statusId]));
+    if (!tokenDocs.length) return;
+    rememberTokenHudStatusSelection(tokenDocs, statusId, turns);
 
-      void applyTokenHudStatusTurnSelectionToDocuments(
-        hud,
-        tokenDocs,
-        statusId,
-        { active: true, turns, overlay: false }
-      ).catch(error => {
-        bmLog.warn("[bloodman] token HUD turn update failed", error);
-      });
-    };
-
-    const toggle = turnField.querySelector(".bm-token-hud-turn-toggle");
-    const menu = turnField.querySelector(".bm-token-hud-turn-menu");
-    const closeMenu = () => menu?.classList.remove("is-open");
-
-    if (toggle instanceof HTMLButtonElement && menu instanceof HTMLElement) {
-      toggle.addEventListener("click", event => {
-        event.preventDefault();
-        event.stopPropagation();
-        menu.classList.toggle("is-open");
-      });
-
-      menu.addEventListener("click", event => {
-        const option = event.target instanceof HTMLElement
-          ? event.target.closest(".bm-token-hud-turn-option[data-turns]")
-          : null;
-        if (!(option instanceof HTMLElement)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        setTokenHudTurnFieldValue(turnField, option.dataset.turns || TOKEN_HUD_TURN_MIN);
-        applyTurnValue();
-        closeMenu();
-      });
-
-      root.addEventListener("click", event => {
-        const target = event.target;
-        if (target instanceof Node && turnField.contains(target)) return;
-        closeMenu();
-      });
-      root.addEventListener("contextmenu", () => closeMenu());
-    }
-
-    turnField.dataset.bmTokenHudTurnsBound = "true";
-  }
-
-  if (root.dataset.bmTokenHudSyncBound !== "true") {
-    const scheduleSync = () => {
-      requestAnimationFrame(() => syncTokenHudTurnControlUi(root));
-    };
-    root.addEventListener("click", scheduleSync);
-    root.addEventListener("contextmenu", scheduleSync);
-    root.dataset.bmTokenHudSyncBound = "true";
-  }
+    void applyTokenHudStatusTurnSelectionToDocuments(
+      hud,
+      tokenDocs,
+      statusId,
+      { active: true, turns, overlay: false }
+    ).catch(error => {
+      bmLog.warn("[bloodman] token HUD turn update failed", error);
+    });
+  });
+  turnField.dataset.bmTokenHudTurnsBound = "true";
 }
 
 /**
@@ -1020,7 +928,6 @@ export function configureTokenHudEnhancements(hud, htmlLike) {
   if (!(turnField instanceof HTMLElement)) return;
 
   bindTokenHudTurnControlEvents(root, hud, turnField);
-  syncTokenHudTurnControlUi(root);
 
   const actor = hud?.actor || hud?.document?.actor || null;
   if (actor) {
