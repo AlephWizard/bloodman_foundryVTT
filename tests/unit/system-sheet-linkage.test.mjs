@@ -173,8 +173,9 @@ function assertTransportDropSupport(templateText, runtimeSource, label) {
     `${label} actor sheet should expose a transport actor drop zone with dynamic type labels`
   );
   assert.equal(
-    runtimeSource.includes('html.on("dragover", "[data-transport-drop]"')
-      && runtimeSource.includes('html.on("drop", "[data-transport-drop]"')
+    runtimeSource.includes('html.on("dragover.bloodmanSheet", "[data-transport-drop]"')
+      && runtimeSource.includes('html.on("drop.bloodmanSheet", "[data-transport-drop]"')
+      && runtimeSource.includes('html.off(".bloodmanSheet")')
       && runtimeSource.includes("async _onDropTransportNpc(event, data)")
       && runtimeSource.includes("isTransportActorType(actorType)")
       && runtimeSource.includes("this.queueSheetRender(false)"),

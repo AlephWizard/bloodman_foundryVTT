@@ -122,10 +122,12 @@ export function createItemSheetControlsController({
   function activatePricePreviewListeners(sheet, html) {
     if (!isPriceManagedItemType(sheet?.item?.type)) return;
     const refresh = () => queuePricePreviewRefresh(sheet, html);
-    html.on("input change blur", "input[name='system.price']", () => {
+    // The sheet frame is kept between redraws: drop the previous copy of these listeners first.
+    html.off(".bloodmanPrice");
+    html.on("input.bloodmanPrice change.bloodmanPrice blur.bloodmanPrice", "input[name='system.price']", () => {
       refresh();
     });
-    html.on("input change blur", "input[name='system.salePrice']", () => {
+    html.on("input.bloodmanPrice change.bloodmanPrice blur.bloodmanPrice", "input[name='system.salePrice']", () => {
       syncPricePreviewSaleManualState(sheet, html);
       refresh();
     });

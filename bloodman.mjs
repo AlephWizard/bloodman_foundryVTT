@@ -6608,7 +6608,10 @@ class BloodmanActorSheet {
     this.connectActorSheetNativeEditHandlers(html);
     clearUiMicrotask(this._forceEnableSheetTaskId);
     this._forceEnableSheetTaskId = queueUiMicrotask(forceEnableSheetUi);
-    html.on("focusin keydown input change", ACTOR_SHEET_NUMERIC_FOCUS_SELECTOR, ev => {
+    // The sheet frame stays the same from one redraw to the next: listeners hung on it must be
+    // removed before being added again, or each redraw adds one more copy of them.
+    html.off(".bloodmanSheet");
+    html.on("focusin.bloodmanSheet keydown.bloodmanSheet input.bloodmanSheet change.bloodmanSheet", ACTOR_SHEET_NUMERIC_FOCUS_SELECTOR, ev => {
       this.captureActorSheetNumericFocus(ev);
     });
     this.queueActorSheetNumericFocusRestore(html);
@@ -6630,12 +6633,12 @@ class BloodmanActorSheet {
       this.queueAutoResizeToContent(true);
     });
 
-    html.on("input change", "textarea[data-autogrow='true']", ev => {
+    html.on("input.bloodmanSheet change.bloodmanSheet", "textarea[data-autogrow='true']", ev => {
       this.resizeAutoGrowTextarea(ev.currentTarget);
       this.queueAutoResizeToContent(true);
     });
 
-    html.on("dragover", "[data-transport-drop]", ev => {
+    html.on("dragover.bloodmanSheet", "[data-transport-drop]", ev => {
       const nativeEvent = ev?.originalEvent || ev;
       const data = getDragEventData(nativeEvent);
       if (String(data?.type || "").trim().toLowerCase() !== "actor") return;
@@ -6644,7 +6647,7 @@ class BloodmanActorSheet {
       if (nativeEvent?.dataTransfer) nativeEvent.dataTransfer.dropEffect = "link";
     });
 
-    html.on("drop", "[data-transport-drop]", async ev => {
+    html.on("drop.bloodmanSheet", "[data-transport-drop]", async ev => {
       const nativeEvent = ev?.originalEvent || ev;
       const data = getDragEventData(nativeEvent);
       if (String(data?.type || "").trim().toLowerCase() !== "actor") return;
@@ -6653,7 +6656,7 @@ class BloodmanActorSheet {
       await this._onDropTransportNpc(ev, data);
     });
 
-    html.on("click", ".state-preset-item", async ev => {
+    html.on("click.bloodmanSheet", ".state-preset-item", async ev => {
       ev.preventDefault();
       ev.stopPropagation();
       if (!canCurrentUserEditCharacteristics()) return;
@@ -6662,7 +6665,7 @@ class BloodmanActorSheet {
       await this.toggleStatePreset(stateId);
     });
 
-    html.on("click", ".state-modifiers-reset", async ev => {
+    html.on("click.bloodmanSheet", ".state-modifiers-reset", async ev => {
       ev.preventDefault();
       ev.stopPropagation();
       if (!canCurrentUserEditCharacteristics()) return;
@@ -6676,13 +6679,13 @@ class BloodmanActorSheet {
       }
     });
 
-    html.on("click", "img.portrait[data-edit='img']", ev => {
+    html.on("click.bloodmanSheet", "img.portrait[data-edit='img']", ev => {
       ev.preventDefault();
       ev.stopPropagation();
       this.openActorImageFilePicker(ev.currentTarget?.dataset?.edit || "img");
     });
 
-    html.on("change", VITAL_RESOURCE_INPUT_SELECTOR, async ev => {
+    html.on("change.bloodmanSheet", VITAL_RESOURCE_INPUT_SELECTOR, async ev => {
       if (!canCurrentUserEditCharacteristics()) return;
       ev.preventDefault();
       ev.stopPropagation();
@@ -6702,7 +6705,7 @@ class BloodmanActorSheet {
       }
     });
 
-    html.on("change", CHARACTERISTIC_BASE_INPUT_SELECTOR, async ev => {
+    html.on("change.bloodmanSheet", CHARACTERISTIC_BASE_INPUT_SELECTOR, async ev => {
       if (!this.canApplyCharacteristicBaseInputChange()) return;
       ev.preventDefault();
       ev.stopPropagation();
@@ -6710,7 +6713,7 @@ class BloodmanActorSheet {
       await this.updateTrustedCharacteristicBaseInput(ev.currentTarget);
     });
 
-    html.on("change", VOYAGE_RESOURCE_INPUT_SELECTOR, async ev => {
+    html.on("change.bloodmanSheet", VOYAGE_RESOURCE_INPUT_SELECTOR, async ev => {
       if (!canCurrentUserEditCharacteristics()) return;
       ev.preventDefault();
       ev.stopPropagation();
@@ -6718,14 +6721,14 @@ class BloodmanActorSheet {
       await this.updateVoyageResourceInput(ev.currentTarget, html);
     });
 
-    html.on("change", ARCHETYPE_BONUS_INPUT_SELECTOR, async ev => {
+    html.on("change.bloodmanSheet", ARCHETYPE_BONUS_INPUT_SELECTOR, async ev => {
       ev.preventDefault();
       ev.stopPropagation();
       ev.stopImmediatePropagation?.();
       await this.updateArchetypeBonusInputs(ev.currentTarget, html);
     });
 
-    html.on("input change", VITAL_RESOURCE_INPUT_SELECTOR, () => {
+    html.on("input.bloodmanSheet change.bloodmanSheet", VITAL_RESOURCE_INPUT_SELECTOR, () => {
       this.queueResourceGaugeRefresh(html);
     });
 

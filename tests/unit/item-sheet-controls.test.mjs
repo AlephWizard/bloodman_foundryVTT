@@ -75,8 +75,16 @@ function createRoot() {
       if (selector === "[data-price-error]") return errorNode;
       return new FakeSelection({ length: 0 });
     },
+    offCalls: [],
     on(eventName, selector, handler) {
       this.handlers.set(`${eventName}|${selector}`, handler);
+      return this;
+    },
+    off(eventName) {
+      this.offCalls.push(eventName);
+      for (const key of [...this.handlers.keys()]) {
+        if (key.includes(eventName)) this.handlers.delete(key);
+      }
       return this;
     }
   };
@@ -211,8 +219,13 @@ async function run() {
 
   const { root: listenerRoot } = createRoot();
   controller.activatePricePreviewListeners(sheet, listenerRoot);
-  assert.ok(listenerRoot.handlers.has("input change blur|input[name='system.price']"));
-  assert.ok(listenerRoot.handlers.has("input change blur|input[name='system.salePrice']"));
+  const priceEvents = "input.bloodmanPrice change.bloodmanPrice blur.bloodmanPrice";
+  assert.ok(listenerRoot.handlers.has(`${priceEvents}|input[name='system.price']`));
+  assert.ok(listenerRoot.handlers.has(`${priceEvents}|input[name='system.salePrice']`));
+  // A second redraw first removes the previous listeners instead of stacking a new copy.
+  controller.activatePricePreviewListeners(sheet, listenerRoot);
+  assert.deepEqual(listenerRoot.offCalls, [".bloodmanPrice", ".bloodmanPrice"]);
+  assert.equal(listenerRoot.handlers.size, 2);
 }
 
 run()
