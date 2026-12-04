@@ -8827,7 +8827,9 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
   _replaceHTML(result, content, options) {
     const autosave = this.getTextAutosave();
     const drafts = autosave.captureDrafts(content);
-    if (typeof super._replaceHTML === "function") super._replaceHTML(result, content, options);
+    if (typeof super._replaceHTML === "function") {
+      autosave.runReplacement(this.element, () => super._replaceHTML(result, content, options));
+    }
     // The new HTML has every tab closed: the open tab comes back first, so that the field being
     // typed in is visible and can take its focus back.
     applyActiveSheetTab(content, this._bloodmanActivePrimaryTab || "equipement");
@@ -9583,7 +9585,9 @@ class BloodmanItemSheet extends BloodmanItemSheetV2Base {
   _replaceHTML(result, content, options) {
     const autosave = this.getTextAutosave();
     const drafts = autosave.captureDrafts(content);
-    if (typeof super._replaceHTML === "function") super._replaceHTML(result, content, options);
+    if (typeof super._replaceHTML === "function") {
+      autosave.runReplacement(this.element, () => super._replaceHTML(result, content, options));
+    }
     autosave.restoreDrafts(content, drafts);
   }
 

@@ -120,6 +120,104 @@ async function run() {
   ownerDocument.activeElement = null;
   const quiet = autosave.captureDrafts(content);
   assert.deepEqual(quiet, []);
+
+  await testRedrawDoesNotSave();
+  await testSaveOnItsWay();
+  await testFieldBeingTypedIn();
+}
+
+// The redraw takes the focused field out of the page: the browser reports it as left, which the
+// sheet listens to for saving. During the redraw these reports are stopped for text fields only.
+async function testRedrawDoesNotSave() {
+  const listeners = new Map();
+  const view = {
+    addEventListener(type, callback, capture) { listeners.set(`${type}:${capture}`, callback); },
+    removeEventListener(type, callback, capture) {
+      if (listeners.get(`${type}:${capture}`) === callback) listeners.delete(`${type}:${capture}`);
+    }
+  };
+  const element = { ownerDocument: { defaultView: view } };
+  const autosave = createTextAutosave({ save: async () => {}, setTimer, clearTimer });
+  const field = createField("system.profile.vice", "", { tag: "INPUT" });
+  const counter = { matches: () => false };
+  const fire = (type, target) => {
+    let stopped = false;
+    listeners.get(`${type}:true`)?.({ target, stopImmediatePropagation() { stopped = true; } });
+    return stopped;
+  };
+  const stopped = autosave.runReplacement(element, () => ({
+    focusout: fire("focusout", field),
+    blur: fire("blur", field),
+    change: fire("change", field),
+    counter: fire("change", counter)
+  }));
+  assert.deepEqual(stopped, { focusout: true, blur: true, change: true, counter: false });
+  // Once the redraw is done, leaving a field is reported again.
+  assert.equal(listeners.size, 0);
+
+  // Without a window (tests, closed sheet) the redraw simply runs.
+  assert.equal(autosave.runReplacement({}, () => "drawn"), "drawn");
+}
+
+// A save sent and not answered yet: a redraw in the meantime may carry an older text.
+async function testSaveOnItsWay() {
+  let answer;
+  const autosave = createTextAutosave({
+    save: () => new Promise(resolve => { answer = resolve; }),
+    setTimer,
+    clearTimer
+  });
+  const field = createField("system.profile.vice", "", { tag: "INPUT" });
+  const content = createContainer([field]);
+  autosave.attach(content);
+  ownerDocument.activeElement = null;
+  field.value = "Joueur";
+  content.fire("input", field);
+  content.fire("focusout", field);
+  runTimers();
+  const drafts = autosave.captureDrafts(content);
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].dirty, true);
+  const redrawn = createField("system.profile.vice", "", { tag: "INPUT" });
+  content.fields = [redrawn];
+  autosave.restoreDrafts(content, drafts);
+  assert.equal(redrawn.value, "Joueur");
+  answer();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(autosave.captureDrafts(content), []);
+}
+
+// The field the user is typing in keeps its text, even once saved (the server may have trimmed
+// the final space). A field only clicked in takes the redrawn value (someone else's change).
+async function testFieldBeingTypedIn() {
+  const autosave = createTextAutosave({ save: async () => {}, setTimer, clearTimer });
+  const field = createField("name", "", { tag: "INPUT" });
+  const content = createContainer([field]);
+  autosave.attach(content);
+  field.focus();
+  field.value = "Jean ";
+  content.fire("input", field);
+  runTimers();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(autosave.hasPending("name"), false);
+  let drafts = autosave.captureDrafts(content);
+  const redrawn = createField("name", "Jean", { tag: "INPUT" });
+  content.fields = [redrawn];
+  autosave.restoreDrafts(content, drafts);
+  assert.equal(redrawn.value, "Jean ");
+  assert.equal(redrawn.focused, true);
+
+  // Left, then clicked again without typing: the redraw wins.
+  content.fire("focusout", redrawn);
+  redrawn.focus();
+  drafts = autosave.captureDrafts(content);
+  const fromGm = createField("name", "Jean Dupont", { tag: "INPUT" });
+  content.fields = [fromGm];
+  autosave.restoreDrafts(content, drafts);
+  assert.equal(fromGm.value, "Jean Dupont");
+  assert.equal(fromGm.focused, true);
 }
 
 run()

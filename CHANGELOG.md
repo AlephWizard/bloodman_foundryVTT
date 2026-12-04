@@ -1,5 +1,9 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Fiches de personnage, PNJ et objet : on peut de nouveau taper sans pause dans les cases de texte (Identité, notes, nom). Quand on reprenait la frappe au moment de l'enregistrement automatique, des lettres se perdaient ou s'inséraient au mauvais endroit, et la fiche pouvait se mettre à alterner sans fin entre deux versions du texte. Le redessin de la fiche était pris pour une sortie de la case et enregistrait un texte périmé. Les espaces tapés juste avant une pause ne disparaissent plus non plus.
+
 ## 0.19.1 (2 décembre 2026)
 
 - Fiches de personnage et PNJ : en tapant une note, le curseur ne sort plus de la case au moment de l'enregistrement automatique. La fiche se redessinait avec tous ses onglets fermés un court instant, et la case cachée ne pouvait pas reprendre le curseur.
