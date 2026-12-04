@@ -931,9 +931,9 @@
   }
 }
 
-/* ===== Sell mode (player sheets, opened by the GM) =====
-   A gold banner on top of the equipment tab, a VENTE switch in the currencies title for the GM, and a
-   SELL button on each sellable item: dark with a gold edge, so it stands apart from the action chips. */
+/* ===== Sell mode (player sheets, opened by the GM from the Bloodman panel) =====
+   A gold banner on top of the equipment tab and a SELL button on each sellable item: dark with a gold
+   edge, so it stands apart from the action chips. */
 
 .bm-sheet .bm-sell-banner {
   display: flex;
@@ -965,38 +965,6 @@
   margin-right: 6px;
   color: #f2d27a;
   letter-spacing: 0.04em;
-}
-
-.bm-sheet :is(.bm-sell-banner-close, .bm-sell-mode-toggle) {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 5px;
-  width: auto;
-  height: 20px;
-  margin: 0;
-  padding: 0 8px;
-  border: 1px solid #e6c25a;
-  border-radius: 3px;
-  background: rgba(20, 17, 8, 0.85);
-  color: #f2d27a;
-  font-family: var(--bm-sheet-font);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.bm-sheet .bm-sell-mode-toggle.is-active {
-  background: #e6c25a;
-  color: #000;
-}
-
-.bm-sheet :is(.bm-sell-banner-close, .bm-sell-mode-toggle):is(:hover, :focus-visible) {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 9px rgba(230, 194, 90, 0.75);
-  filter: brightness(1.1);
 }
 
 .bm-sheet .bm-item-row .bm-btn-sell {

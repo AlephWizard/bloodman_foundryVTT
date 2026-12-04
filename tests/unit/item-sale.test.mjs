@@ -26,18 +26,17 @@ async function run() {
   assert.equal(isSellableItemType("aptitude"), false);
   assert.equal(isSellableItemType("pouvoir"), false);
 
-  // Sell mode lives in a flag of player characters only.
-  const pc = { type: "personnage", getFlag: (scope, key) => (scope === "bloodman" && key === "sellMode" ? true : undefined) };
-  assert.equal(isActorSellModeActive(pc), true);
-  assert.equal(isActorSellModeActive({ type: "personnage", flags: { bloodman: { sellMode: true } } }), true);
-  assert.equal(isActorSellModeActive({ type: "personnage", flags: { bloodman: { sellMode: "yes" } } }), false);
-  assert.equal(isActorSellModeActive({ type: "personnage-non-joueur", flags: { bloodman: { sellMode: true } } }), false);
-  assert.equal(isActorSellModeActive(null), false);
+  // One switch for the whole world, shown on player characters only.
+  assert.equal(isActorSellModeActive({ type: "personnage" }, true), true);
+  assert.equal(isActorSellModeActive({ type: "personnage" }, false), false);
+  assert.equal(isActorSellModeActive({ type: "personnage" }, "true"), false);
+  assert.equal(isActorSellModeActive({ type: "personnage-non-joueur" }, true), false);
+  assert.equal(isActorSellModeActive(null, true), false);
 
-  // Only the GM opens it, on a player character.
-  assert.equal(canUserToggleSellMode({ isGM: true }, { type: "personnage" }), true);
-  assert.equal(canUserToggleSellMode({ isGM: false }, { type: "personnage" }), false);
-  assert.equal(canUserToggleSellMode({ isGM: true }, { type: "personnage-non-joueur" }), false);
+  // Only the GM opens it.
+  assert.equal(canUserToggleSellMode({ isGM: true }), true);
+  assert.equal(canUserToggleSellMode({ isGM: false }), false);
+  assert.equal(canUserToggleSellMode(null), false);
 
   // Sale offers.
   assert.deepEqual(

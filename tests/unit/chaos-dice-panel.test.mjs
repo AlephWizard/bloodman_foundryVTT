@@ -71,4 +71,34 @@ function run() {
 }
 
 await run();
+
+// Sell mode button of the GM panel: lit and renamed while the players can sell.
+{
+  const classes = new Set();
+  const attributes = new Map();
+  const button = {
+    textContent: "MODE VENTE",
+    dataset: {},
+    classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
+    setAttribute: (name, value) => attributes.set(name, value)
+  };
+  const panel = { querySelector: selector => (selector === ".bm-chaos-sell-btn" ? button : null) };
+  const controller = createChaosDicePanelController({
+    getGame: () => createGameMock(),
+    getDocument: () => ({ getElementById: id => (id === "bm-chaos-dice" ? panel : null) }),
+    translate: (_key, fallback) => fallback
+  });
+  controller.updateSellModeUI(true);
+  assert.equal(classes.has("is-active"), true);
+  assert.equal(attributes.get("aria-pressed"), "true");
+  assert.equal(button.textContent, "VENTE OUVERTE");
+  assert.match(button.dataset.tooltip, /Fermer/);
+  controller.updateSellModeUI(false);
+  assert.equal(classes.has("is-active"), false);
+  assert.equal(attributes.get("aria-pressed"), "false");
+  assert.equal(button.textContent, "MODE VENTE");
+  // No panel (a player): nothing happens.
+  createChaosDicePanelController({ getDocument: () => ({ getElementById: () => null }) }).updateSellModeUI(true);
+}
+
 console.log("chaos-dice-panel.test.mjs: OK");

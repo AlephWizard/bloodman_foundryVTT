@@ -132,29 +132,33 @@ assert.equal(resolveBloodDropCount(0), 0);
 assert.ok(resolveBloodDropCount(0.2) < resolveBloodDropCount(1));
 assert.equal(resolveBloodDropCount(1), 24);
 
-// Drops leave the middle of the token, rise or fly aside, then land on their floor line and stay there.
+// Seen from above: drops leave the middle of the token in every direction and land in a ring around it.
 {
   let seed = 7;
   const random = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  const drops = buildBloodDrops(30, { width: 100, height: 100, intensity: 1, random });
-  assert.equal(drops.length, 30);
+  const drops = buildBloodDrops(24, { width: 100, height: 100, intensity: 1, random });
+  assert.equal(drops.length, 24);
+  const quarters = new Set();
   for (const drop of drops) {
-    assert.ok(drop.x > 30 && drop.x < 70 && drop.y > 30 && drop.y < 60, "Drops start in the middle of the token");
-    assert.ok(drop.floorY > drop.y, "Their floor is under their start");
+    assert.ok(Math.abs(drop.x - 50) <= 6 && Math.abs(drop.y - 50) <= 6, "Drops start in the middle of the token");
     assert.ok(drop.radius > 0 && drop.radius < 6);
-    const gravity = 700;
-    const start = bloodDropPosition(drop, 0, gravity);
+    const start = bloodDropPosition(drop, 0);
     assert.equal(start.landed, false);
-    assert.equal(start.y, drop.y);
-    const end = bloodDropPosition(drop, 2, gravity);
-    assert.equal(end.landed, true, "Every drop falls back");
-    assert.equal(end.y, drop.floorY);
-    assert.deepEqual(bloodDropPosition(drop, 3, gravity), end, "A landed drop stays where it fell");
+    assert.equal(start.x, drop.x);
+    const flying = bloodDropPosition(drop, drop.delay + (drop.flight / 2));
+    assert.ok(flying.lift > 0.9, "Halfway, the drop is at its highest");
+    const end = bloodDropPosition(drop, 2);
+    assert.equal(end.landed, true, "Every drop lands");
+    assert.equal(end.lift, 0);
+    const reach = Math.hypot(end.x - 50, end.y - 50);
+    assert.ok(reach > 35 && reach < 100, `Stains land around the edge of the token (${reach.toFixed(1)})`);
+    assert.deepEqual(bloodDropPosition(drop, 3), end, "A landed drop stays where it fell");
+    quarters.add(`${end.x > 50 ? "E" : "W"}${end.y > 50 ? "S" : "N"}`);
   }
-  assert.ok(drops.some(drop => drop.vy < 0), "Some drops are thrown upwards");
+  assert.equal(quarters.size, 4, "Stains fall all around the token, not only below it");
 }
 
 // A blow on a token: freeze at the impact, then the shake, a red flash and a spray of blood; the

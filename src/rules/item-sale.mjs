@@ -1,8 +1,8 @@
-// Sell mode of player sheets: the GM opens it, then every sellable item of the equipment tab shows a
-// SELL button. One click removes the item and adds its sale price to the current wallet.
+// Sell mode of player sheets: the GM opens it for every player at once from the Bloodman panel, then
+// every sellable item of the equipment tab shows a SELL button. One click removes the item and adds
+// its sale price to the current wallet.
 
-export const SELL_MODE_FLAG_SCOPE = "bloodman";
-export const SELL_MODE_FLAG_KEY = "sellMode";
+export const SELL_MODE_SETTING = "sellMode";
 export const SELLABLE_ITEM_TYPES = Object.freeze(["arme", "protection", "objet", "soin", "ration"]);
 
 const SELLABLE_TYPE_SET = new Set(SELLABLE_ITEM_TYPES);
@@ -36,17 +36,13 @@ export function isSellableItemType(type) {
   return SELLABLE_TYPE_SET.has(normalizeType(type));
 }
 
-// Sell mode only exists on player characters.
-export function isActorSellModeActive(actor) {
-  if (normalizeType(actor?.type) !== "personnage") return false;
-  const flag = typeof actor?.getFlag === "function"
-    ? actor.getFlag(SELL_MODE_FLAG_SCOPE, SELL_MODE_FLAG_KEY)
-    : actor?.flags?.[SELL_MODE_FLAG_SCOPE]?.[SELL_MODE_FLAG_KEY];
-  return flag === true;
+// The sell mode is one switch for the whole world, and it only shows on player characters.
+export function isActorSellModeActive(actor, sellModeOn) {
+  return sellModeOn === true && normalizeType(actor?.type) === "personnage";
 }
 
-export function canUserToggleSellMode(user, actor) {
-  return Boolean(user?.isGM) && normalizeType(actor?.type) === "personnage";
+export function canUserToggleSellMode(user) {
+  return Boolean(user?.isGM);
 }
 
 /**

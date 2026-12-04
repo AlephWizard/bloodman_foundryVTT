@@ -1,6 +1,7 @@
 // Token animations on the battle map, in the spirit of the sheet portrait:
 // - PV lost: the blow lands with a very short freeze (the token jolts, swells and turns red), then
-//   it shakes, a red flash bursts and drops of blood spray out and fall back around it. All of it
+//   it shakes, a red flash bursts and drops of blood spray out all around it and land as stains in a
+//   ring, as seen from above. All of it
 //   grows with the damage compared to the PV maximum, and so does the red number rising over the
 //   token. PV regained: soft green glow and a green number. A hit with no damage (all stopped by
 //   the armour) shows a silver "0".
@@ -16,7 +17,7 @@
 
 const HIT_MS = 600;
 const BURST_MS = 340;
-const BLOOD_MS = 1150;
+const BLOOD_MS = 1500;
 const BLOOD_COLORS = [0x6e0000, 0x8f0606, 0xb10f0f, 0xc81d1d];
 const HEAL_MS = 900;
 const DOWN_MS = 1100;
@@ -80,40 +81,45 @@ export function resolveBloodDropCount(intensity) {
   return Math.round(4 + (20 * Math.min(1, level)));
 }
 
-// Drops of blood thrown from the middle of the token, mostly upwards and outwards, which fall back
-// to the ground around its feet. Sizes and speeds are in token pixels and seconds.
+// Drops of blood seen from above: thrown from the middle of the token all around it, they fly out
+// fast, slow down and land as stains in a ring around the token. A harder blow throws them farther.
+// Sizes are in token pixels, times in seconds.
 export function buildBloodDrops(count, { width = 100, height = 100, intensity = 0.5, random = Math.random } = {}) {
   const drops = [];
   const size = Math.min(width, height);
   const level = Math.max(0.2, Math.min(1, Number(intensity) || 0));
+  const step = (Math.PI * 2) / Math.max(1, count);
+  const turn = random() * Math.PI * 2;
   for (let index = 0; index < count; index += 1) {
-    const angle = -Math.PI / 2 + ((random() - 0.5) * Math.PI * 1.5);
-    const speed = size * (0.9 + (random() * 1.6)) * (0.7 + (0.5 * level));
     const mist = random() < 0.3;
     drops.push({
-      x: (width / 2) + ((random() - 0.5) * size * 0.3),
-      y: (height * 0.45) + ((random() - 0.5) * size * 0.2),
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      radius: size * (mist ? 0.012 + (random() * 0.01) : 0.022 + (random() * 0.024)),
+      x: (width / 2) + ((random() - 0.5) * size * 0.12),
+      y: (height / 2) + ((random() - 0.5) * size * 0.12),
+      // Spread evenly all around, each drop a little off its share so the ring is not regular.
+      angle: turn + (index * step) + ((random() - 0.5) * step * 1.6),
+      distance: size * (0.42 + (random() * (0.24 + (0.2 * level)))) * (mist ? 1.15 : 1),
+      flight: 0.16 + (random() * 0.18),
+      radius: size * (mist ? 0.01 + (random() * 0.008) : 0.018 + (random() * 0.02)),
       color: BLOOD_COLORS[Math.floor(random() * BLOOD_COLORS.length) % BLOOD_COLORS.length],
-      floorY: height * (0.9 + (random() * 0.22)),
-      delay: random() * 0.06
+      delay: random() * 0.05,
+      mist
     });
   }
   return drops;
 }
 
-// Where a drop is after some time: thrown, then pulled down until it lands on its floor line.
-export function bloodDropPosition(drop, seconds, gravity) {
+// Where a drop is after some time. "lift" (0 to 1) is how high it flies: a drop in the air looks a
+// little bigger, as it comes closer to the eye, then lands.
+export function bloodDropPosition(drop, seconds) {
   const time = Math.max(0, (Number(seconds) || 0) - (drop.delay || 0));
-  const y = drop.y + (drop.vy * time) + (0.5 * gravity * time * time);
-  if (y < drop.floorY) {
-    return { x: drop.x + (drop.vx * time), y, landed: false };
-  }
-  const reach = drop.floorY - drop.y;
-  const landing = (-drop.vy + Math.sqrt(Math.max(0, (drop.vy * drop.vy) + (2 * gravity * reach)))) / gravity;
-  return { x: drop.x + (drop.vx * landing), y: drop.floorY, landed: true };
+  const progress = Math.min(1, time / Math.max(0.01, drop.flight));
+  const travelled = drop.distance * (1 - ((1 - progress) ** 3));
+  return {
+    x: drop.x + (Math.cos(drop.angle) * travelled),
+    y: drop.y + (Math.sin(drop.angle) * travelled),
+    landed: progress >= 1,
+    lift: progress >= 1 ? 0 : Math.sin(Math.PI * progress)
+  };
 }
 
 export function isLowPv(current, max) {
@@ -238,8 +244,8 @@ export function createTokenFeedbackController({
         if (elapsed < hold) {
           // Freeze at the impact: the token jolts aside, swells a little, turns fully red and holds.
           token.mesh.tint = HIT_TINT;
-          token.mesh.x = effect.baseX + effect.jolt;
-          token.mesh.y = effect.baseY - (Math.abs(effect.jolt) * 0.35);
+          token.mesh.x = effect.baseX + effect.joltX;
+          token.mesh.y = effect.baseY + effect.joltY;
           if (effect.baseScale) token.mesh.scale.set(effect.baseScale.x * swell, effect.baseScale.y * swell);
           continue;
         }
@@ -336,13 +342,17 @@ export function createTokenFeedbackController({
     const level = Math.max(0.2, Math.min(1, Number(intensity) || 0));
     const timing = isBlow ? resolveHitTiming(kind, level) : { holdMs: 0, duration: HEAL_MS };
     const baseScale = token[BASE_SCALE] || { x: token.mesh.scale?.x ?? 1, y: token.mesh.scale?.y ?? 1 };
+    // The jolt of the impact goes in any direction: the map is seen from above.
+    const joltAngle = Math.random() * Math.PI * 2;
+    const jolt = Math.max(2, (token.w || 100) * (0.025 + (0.05 * level)));
     transient.set(token, {
       kind,
       intensity: kind === "down" ? Math.max(0.8, level) : level,
       startedAt: Date.now(),
       duration: timing.duration,
       holdMs: timing.holdMs,
-      jolt: (Math.random() < 0.5 ? -1 : 1) * Math.max(2, (token.w || 100) * (0.025 + (0.05 * level))),
+      joltX: Math.cos(joltAngle) * jolt,
+      joltY: Math.sin(joltAngle) * jolt,
       baseX: previous?.baseX ?? token.mesh.x,
       baseY: previous?.baseY ?? token.mesh.y,
       baseScale: previous?.baseScale ?? (token.mesh.scale ? { x: baseScale.x, y: baseScale.y } : null),
@@ -384,18 +394,24 @@ export function createTokenFeedbackController({
     const width = token.w || 100;
     const height = token.h || 100;
     const drops = buildBloodDrops(count, { width, height, intensity });
-    const gravity = Math.min(width, height) * 7;
     const graphics = new PIXIClass.Graphics();
     addOverlay(token, graphics, (blood, t) => {
       const seconds = (t * BLOOD_MS) / 1000;
-      const fade = t < 0.6 ? 1 : 1 - ((t - 0.6) / 0.4);
+      const fade = t < 0.55 ? 1 : 1 - ((t - 0.55) / 0.45);
       blood.clear();
       for (const drop of drops) {
-        const spot = bloodDropPosition(drop, seconds, gravity);
+        const spot = bloodDropPosition(drop, seconds);
         blood.beginFill(drop.color, 0.95 * fade);
-        // A landed drop spreads into a small flat stain.
-        if (spot.landed && blood.drawEllipse) blood.drawEllipse(spot.x, spot.y, drop.radius * 1.6, drop.radius * 0.55);
-        else blood.drawCircle(spot.x, spot.y, drop.radius);
+        if (!spot.landed) {
+          blood.drawCircle(spot.x, spot.y, drop.radius * (1 + (0.6 * spot.lift)));
+        } else {
+          // A landed drop spreads into a stain, with a smaller splash thrown a little farther out.
+          blood.drawCircle(spot.x, spot.y, drop.radius * (drop.mist ? 1.1 : 1.35));
+          if (!drop.mist) {
+            const reach = drop.radius * 1.6;
+            blood.drawCircle(spot.x + (Math.cos(drop.angle) * reach), spot.y + (Math.sin(drop.angle) * reach), drop.radius * 0.55);
+          }
+        }
         blood.endFill();
       }
     }, BLOOD_MS, "blood");

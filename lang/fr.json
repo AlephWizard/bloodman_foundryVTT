@@ -115,12 +115,14 @@
       }
     },
     "Sale": {
-      "Toggle": "VENTE",
-      "ToggleOnTooltip": "Ouvrir le mode vente. Chaque objet du joueur affiche alors un bouton VENDRE avec son prix de vente.",
-      "ToggleOffTooltip": "Fermer le mode vente",
+      "PanelOff": "MODE VENTE",
+      "PanelOn": "VENTE OUVERTE",
+      "PanelOffTooltip": "Ouvrir le mode vente pour tous les joueurs. Chaque objet de leurs fiches affiche alors un bouton VENDRE avec son prix de vente.",
+      "PanelOnTooltip": "Fermer le mode vente pour tous les joueurs",
+      "OpenedNotice": "Le MJ a ouvert le mode vente. Dans l'onglet Équipement de votre fiche, cliquez sur VENDRE à côté d'un objet pour le vendre.",
+      "ClosedNotice": "Le MJ a fermé le mode vente.",
       "BannerTitle": "MODE VENTE",
       "BannerHint": "Cliquez sur VENDRE à côté d'un objet. Il quitte la fiche et son prix de vente va dans le portefeuille.",
-      "Close": "TERMINER LA VENTE",
       "Sell": "VENDRE",
       "SellTooltip": "Vendre cet objet à son prix de vente. Les objets équipés avec lui restent sur la fiche.",
       "NoPriceTooltip": "Pas de prix de vente. Le MJ doit en donner un sur la fiche de l'objet.",

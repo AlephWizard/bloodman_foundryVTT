@@ -211,8 +211,7 @@ import { normalizeRollDieFormula, validateRollFormula } from "./src/rules/roll-f
 import { buildPowerCostRules } from "./src/rules/power-cost.mjs";
 import { createItemPriceRules } from "./src/rules/item-price.mjs";
 import {
-  SELL_MODE_FLAG_KEY,
-  SELL_MODE_FLAG_SCOPE,
+  SELL_MODE_SETTING,
   buildItemSaleChatContent,
   buildSoldItemChildUpdates,
   canUserToggleSellMode,
@@ -1061,16 +1060,46 @@ const chaosDicePanelController = createChaosDicePanelController({
   escapeMarkup: escapeChatMarkup,
   showVoyageXpGrantDialog: () => showSelectedVoyageXpGrantDialog(),
   showFullPvRestoreConfirmDialog: () => showSelectedFullPvRestoreConfirmDialog(),
-  showFullPpRestoreConfirmDialog: () => showSelectedFullPpRestoreConfirmDialog()
+  showFullPpRestoreConfirmDialog: () => showSelectedFullPpRestoreConfirmDialog(),
+  isSellModeOn: () => isWorldSellModeOn(),
+  toggleSellMode: () => toggleWorldSellMode()
 });
 const {
   getChaosValue,
   setChaosValue,
   requestChaosDelta,
   updateChaosDiceUI,
+  updateSellModeUI,
   positionChaosDiceUI,
   ensureChaosDiceUI
 } = chaosDicePanelController;
+
+// Sell mode: one switch for the whole world, turned on and off by the GM from the Bloodman panel.
+function isWorldSellModeOn() {
+  try {
+    return game?.settings?.get?.(SYSTEM_ID, SELL_MODE_SETTING) === true;
+  } catch (_error) {
+    return false;
+  }
+}
+
+async function toggleWorldSellMode() {
+  if (!canUserToggleSellMode(game?.user)) return false;
+  const next = !isWorldSellModeOn();
+  await game.settings.set(SYSTEM_ID, SELL_MODE_SETTING, next);
+  return next;
+}
+
+// Every client: the panel button follows, open player sheets show or hide their SELL buttons, and
+// the players are told.
+function onWorldSellModeChange(value) {
+  const on = value === true;
+  updateSellModeUI(on);
+  for (const app of collectOpenApplications()) {
+    if (app?.actor?.type === "personnage" && typeof app.render === "function") app.render(false);
+  }
+  if (!game?.user?.isGM) ui.notifications?.info(t(on ? "BLOODMAN.Sale.OpenedNotice" : "BLOODMAN.Sale.ClosedNotice"));
+}
 
 function areInternalCanvasPatchesEnabled() {
   try {
@@ -1154,6 +1183,15 @@ function registerBloodmanRuntimeSettings() {
         if (app instanceof BloodmanNpcSheet || app instanceof BloodmanNpcSheetV2) app.render(false);
       }
     }
+  });
+
+  registerSettingIfMissing(SELL_MODE_SETTING, {
+    name: "Mode vente",
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false,
+    onChange: value => onWorldSellModeChange(value)
   });
 
   registerSettingIfMissing(CHAOS_DICE_PANEL_POSITION_SETTING, {
@@ -4806,13 +4844,6 @@ class BloodmanActorSheet {
     });
   }
 
-  async toggleSellMode() {
-    if (!canUserToggleSellMode(game.user, this.actor)) return false;
-    const next = !isActorSellModeActive(this.actor);
-    await this.actor.setFlag(SELL_MODE_FLAG_SCOPE, SELL_MODE_FLAG_KEY, next);
-    return next;
-  }
-
   // Sells an item: its "equipped with" items stay on the character, the item leaves, its sale price
   // goes to the current wallet and the chat tells everyone. Sales of one sheet run one after the
   // other, so two quick sales both count in the wallet.
@@ -4826,7 +4857,7 @@ class BloodmanActorSheet {
 
     const sell = async () => {
       const actor = this.actor;
-      if (!isActorSellModeActive(actor)) {
+      if (!isActorSellModeActive(actor, isWorldSellModeOn())) {
         safeWarn(t("BLOODMAN.Sale.ModeClosed"));
         return false;
       }
@@ -6472,10 +6503,9 @@ class BloodmanActorSheet {
         return protection;
       });
     const objectItems = (carriedColumnState.columns[CARRY_COLUMN_OBJECTS_ONE] || []).map(buildCarryDisplayItem);
-    // Sell mode (player sheets, opened by the GM): a SELL button with the sale price on every
-    // sellable item of the equipment tab, items "equipped with" another one included.
-    const sellModeActive = isActorSellModeActive(this.actor);
-    const canToggleSellMode = canUserToggleSellMode(game.user, this.actor);
+    // Sell mode (player sheets, opened by the GM from the Bloodman panel): a SELL button with the
+    // sale price on every sellable item of the equipment tab, items "equipped with" another one included.
+    const sellModeActive = isActorSellModeActive(this.actor, isWorldSellModeOn());
     if (sellModeActive) {
       const attachSaleOffer = row => {
         const rowId = String(row?._id || row?.id || "").trim();
@@ -6535,7 +6565,6 @@ class BloodmanActorSheet {
       protections,
       objectItems,
       sellModeActive,
-      canToggleSellMode,
       aptitudes,
       pouvoirs,
       itemLinkAcceptedTypes: ITEM_LINK_EQUIPER_AVEC_ACCEPTED_TYPES,
@@ -6960,14 +6989,7 @@ class BloodmanActorSheet {
       this.render(false);
     });
 
-    // Sell mode: the GM opens or closes it, then a SELL button sells an item (or an item
-    // "equipped with" another one) at its sale price.
-    html.find(".bm-sell-mode-toggle").click(async ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      await this.toggleSellMode();
-    });
-
+    // Sell mode: a SELL button sells an item (or an item "equipped with" another one) at its sale price.
     html.find(".item-sell").click(async ev => {
       ev.preventDefault();
       ev.stopPropagation();

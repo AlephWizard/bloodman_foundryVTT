@@ -45,6 +45,8 @@ export function createChaosDicePanelController({
   showVoyageXpGrantDialog = () => {},
   showFullPvRestoreConfirmDialog = () => {},
   showFullPpRestoreConfirmDialog = () => {},
+  isSellModeOn = () => false,
+  toggleSellMode = async () => false,
   getGame = () => globalThis.game,
   getDocument = () => globalThis.document,
   getWindow = () => globalThis.window,
@@ -105,6 +107,22 @@ export function createChaosDicePanelController({
     const display = root.querySelector?.(".bm-chaos-value");
     if (display) display.textContent = String(chaosValue);
     root.classList?.toggle?.("is-active", chaosValue > 0);
+  }
+
+  // Sell mode button: lit while the players can sell.
+  function updateSellModeUI(on) {
+    const documentRef = getDocument();
+    const button = documentRef?.getElementById?.("bm-chaos-dice")?.querySelector?.(".bm-chaos-sell-btn");
+    if (!button) return;
+    const active = on === true;
+    button.classList?.toggle?.("is-active", active);
+    button.setAttribute?.("aria-pressed", active ? "true" : "false");
+    button.textContent = active
+      ? translate("BLOODMAN.Sale.PanelOn", "VENTE OUVERTE")
+      : translate("BLOODMAN.Sale.PanelOff", "MODE VENTE");
+    button.dataset.tooltip = active
+      ? translate("BLOODMAN.Sale.PanelOnTooltip", "Fermer le mode vente pour tous les joueurs")
+      : translate("BLOODMAN.Sale.PanelOffTooltip", "Ouvrir le mode vente pour tous les joueurs");
   }
 
   function clampChaosDicePanelPosition(position, root) {
@@ -287,6 +305,7 @@ export function createChaosDicePanelController({
         <button type="button" class="bm-chaos-full-pv-btn" aria-label="${fullPvAriaLabel}">FULL PV</button>
         <button type="button" class="bm-chaos-full-pp-btn" aria-label="${fullPpAriaLabel}">FULL PP</button>
       </div>
+      <button type="button" class="bm-chaos-sell-btn" aria-pressed="false">MODE VENTE</button>
     </div>
   `;
 
@@ -295,6 +314,7 @@ export function createChaosDicePanelController({
     const xp = container.querySelector?.(".bm-chaos-xp-btn");
     const fullPv = container.querySelector?.(".bm-chaos-full-pv-btn");
     const fullPp = container.querySelector?.(".bm-chaos-full-pp-btn");
+    const sell = container.querySelector?.(".bm-chaos-sell-btn");
     const minus = container.querySelector?.(".bm-chaos-minus");
     const plus = container.querySelector?.(".bm-chaos-plus");
     const chaosIconImage = container.querySelector?.(".bm-chaos-icon img");
@@ -327,7 +347,12 @@ export function createChaosDicePanelController({
       showFullPpRestoreConfirmDialog();
     });
 
+    sell?.addEventListener?.("click", async () => {
+      await toggleSellMode();
+    });
+
     updateChaosDiceUI(getChaosValue());
+    updateSellModeUI(isSellModeOn());
     positionChaosDiceUI();
     installChaosDicePanelDrag(container);
 
@@ -345,6 +370,7 @@ export function createChaosDicePanelController({
     setChaosValue,
     requestChaosDelta,
     updateChaosDiceUI,
+    updateSellModeUI,
     positionChaosDiceUI,
     ensureChaosDiceUI
   };

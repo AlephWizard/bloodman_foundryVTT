@@ -38,7 +38,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   grid-template-areas:
     "chaos chaos chaos"
-    "pv xp pp" !important;
+    "pv xp pp"
+    "sell sell sell" !important;
   gap: 8px !important;
   align-items: center !important;
 }
@@ -272,6 +273,40 @@
   box-shadow:
     0 0 0 1px #d63c3c,
     inset 0 0 0 1px rgba(214, 60, 60, 0.18) !important;
+}
+
+/* Sell mode: a whole row under the others. Gold and lit while the players can sell. */
+#bm-chaos-dice .bm-chaos-sell-btn {
+  grid-area: sell !important;
+  width: 100% !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid #e6c25a !important;
+  border-radius: 4px !important;
+  background: #14110a !important;
+  color: #f2d27a !important;
+  font-size: 8px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+  box-shadow: none !important;
+  transition: transform 110ms ease, filter 110ms ease, background-color 110ms ease, color 110ms ease, box-shadow 110ms ease !important;
+}
+
+#bm-chaos-dice .bm-chaos-sell-btn:hover,
+#bm-chaos-dice .bm-chaos-sell-btn:focus-visible {
+  transform: scale(1.04);
+  box-shadow: 0 0 8px rgba(230, 194, 90, 0.7) !important;
+}
+
+#bm-chaos-dice .bm-chaos-sell-btn.is-active {
+  background: #e6c25a !important;
+  color: #111111 !important;
+  box-shadow: 0 0 10px rgba(230, 194, 90, 0.75) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
