@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation (branche developpement)
+## 0.21.0 (7 décembre 2026)
 
 - Sang sur la carte : les gouttes ont maintenant la forme de vraies taches de sang vues du dessus. Une goutte lente laisse une tache ronde, une goutte rapide une tache allongée avec une pointe et quelques gouttelettes au bout, tournée dans le sens où elle a volé. Le sang gicle à l'opposé de l'attaquant, en éventail, avec quelques gouttes qui partent vers lui. L'attaquant est le jeton qui lance les dégâts, ou à défaut celui dont c'est le tour dans le combat. Sinon le sang part tout autour du jeton, comme avant.
 - Sang sur la carte : les taches restent au sol, sous les jetons, et brunissent en séchant. Pendant un combat elles restent jusqu'à la fin du combat, puis s'effacent en deux secondes. Hors combat elles s'effacent au bout d'une demi-minute. Tous les joueurs voient les mêmes taches au même endroit. Elles disparaissent aussi quand on change de scène.
