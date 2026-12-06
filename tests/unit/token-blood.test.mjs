@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
 import {
   BLOOD_COLORS,
-  WOUND_STAIN_MAX,
   bloodDropPosition,
   buildBloodDrops,
   buildSplatShape,
-  buildWoundStains,
   createBloodFloor,
   createSeededRandom,
   dryingTint,
   hashSeed,
-  resolveBloodDropCount,
-  resolveWoundStainCount
+  resolveBloodDropCount
 } from "../../src/ui/token-blood.mjs";
 
 // The same seed gives the same numbers: every client draws the same blood.
@@ -68,26 +65,6 @@ assert.equal(resolveBloodDropCount(1, { fatal: true }), 38, "A fatal blow throws
   };
   const solid = drops.filter(drop => !drop.mist).sort((a, b) => a.distance - b.distance);
   assert.ok(length(solid.at(-1)) > length(solid[0]), "A drop that flies far leaves a longer stain");
-}
-
-// Blood on a wounded token: none with almost all its PV, more and more, all of it at 0 PV.
-{
-  assert.equal(resolveWoundStainCount(12, 12), 0);
-  assert.equal(resolveWoundStainCount(11, 12), 0, "A scratch leaves no blood on the token");
-  assert.ok(resolveWoundStainCount(10, 12) >= 1);
-  assert.equal(resolveWoundStainCount(0, 12), WOUND_STAIN_MAX);
-  assert.equal(resolveWoundStainCount(-3, 12), WOUND_STAIN_MAX);
-  assert.equal(resolveWoundStainCount(5, 0), 0);
-  let previous = 0;
-  for (let pv = 12; pv >= 0; pv -= 1) {
-    const count = resolveWoundStainCount(pv, 12);
-    assert.ok(count >= previous && count <= WOUND_STAIN_MAX, "The more PV lost, the more blood");
-    previous = count;
-  }
-  const stains = buildWoundStains(hashSeed("wound", "Token.t"), 100, 100);
-  assert.deepEqual(buildWoundStains(hashSeed("wound", "Token.t"), 100, 100), stains, "Always the same stains on a token");
-  assert.equal(stains.length, WOUND_STAIN_MAX);
-  for (const stain of stains) assert.ok(stain.x >= 22 && stain.x <= 78 && stain.y >= 22 && stain.y <= 78, "On the token, not on its edge");
 }
 
 // A stain darkens as it dries.

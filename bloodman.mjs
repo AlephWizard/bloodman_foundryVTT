@@ -3125,12 +3125,11 @@ Hooks.once("init", () => {
   });
   game.settings.register(SYSTEM_ID, "tokenBlood", {
     name: "Bloodman : sang",
-    hint: "Quand un jeton perd des PV, du sang gicle dans le sens du coup et reste au sol jusqu'à la fin du combat. Un jeton blessé garde aussi du sang sur lui.",
+    hint: "Quand un jeton perd des PV, du sang gicle dans le sens du coup et reste au sol jusqu'à la fin du combat. Un jeton à moins d'un quart de ses PV laisse aussi des gouttes en marchant.",
     scope: "client",
     config: true,
     type: Boolean,
-    default: true,
-    onChange: () => tokenFeedback.refreshBlood()
+    default: true
   });
   game.settings.register(SYSTEM_ID, "woundVignette", {
     name: "Bloodman : voile de blessure",

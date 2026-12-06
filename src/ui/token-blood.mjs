@@ -5,11 +5,9 @@
 //   a few small droplets beyond it for a fast one, always pointing the way the drop flew.
 // - Stains stay on the ground, under the tokens, and darken as they dry: until the end of the combat,
 //   or about half a minute out of combat. A fatal blow also leaves a pool that spreads under the token.
-// - A wounded token keeps some blood on itself, more as its PV go down, gone once healed.
 // Every client draws the same blood: the random numbers come from a seed shared by all of them.
 
 export const BLOOD_COLORS = Object.freeze([0x5c0000, 0x7a0505, 0x960b0b, 0xb01414]);
-const WOUND_COLORS = [0x4f0000, 0x6b0303, 0x850909];
 const DRY_MS = 25000;
 const DRY_TINT = 0x6a4646;
 const LOOSE_STAIN_MS = 30000;
@@ -18,7 +16,6 @@ const COMBAT_END_FADE_MS = 2000;
 const POOL_GROW_MS = 1400;
 // Between the drawings (600) and the tokens (700) of Foundry's primary canvas group.
 const FLOOR_SORT_LAYER = 650;
-export const WOUND_STAIN_MAX = 8;
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, Number(value) || 0));
@@ -197,36 +194,6 @@ export function drawSplat(graphics, x, y, shape, color, alpha = 1, scale = 1) {
     graphics.drawCircle(x + (droplet.x * scale), y + (droplet.y * scale), droplet.r * scale);
   }
   graphics.endFill();
-}
-
-// Blood kept on a wounded token: none above 85 % of its PV, then more and more, all of it at 0 PV.
-export function resolveWoundStainCount(current, max) {
-  const value = Number(current);
-  const maximum = Number(max);
-  if (!Number.isFinite(value) || !Number.isFinite(maximum) || maximum <= 0) return 0;
-  const lost = 1 - (Math.max(0, value) / maximum);
-  if (lost < 0.15) return 0;
-  if (value <= 0) return WOUND_STAIN_MAX;
-  return Math.min(WOUND_STAIN_MAX, Math.ceil((lost - 0.1) * WOUND_STAIN_MAX * 1.15));
-}
-
-// The same stains for a token every time (seeded by the token): new ones are added as it loses PV.
-export function buildWoundStains(seed, width = 100, height = 100) {
-  const random = createSeededRandom(seed);
-  const size = Math.min(width, height);
-  const stains = [];
-  for (let index = 0; index < WOUND_STAIN_MAX; index += 1) {
-    const radius = size * (0.03 + (random() * 0.045));
-    const angle = random() * Math.PI * 2;
-    stains.push({
-      x: width * (0.22 + (random() * 0.56)),
-      y: height * (0.22 + (random() * 0.56)),
-      color: WOUND_COLORS[Math.floor(random() * WOUND_COLORS.length) % WOUND_COLORS.length],
-      // Mostly round blots, a few with a short tail, with droplets around them.
-      shape: buildSplatShape({ radius, angle, stretch: 1 + (random() * 0.4), random, jag: 0.24 })
-    });
-  }
-  return stains;
 }
 
 // Colour filter of a drying stain: bright red when fresh, browner after DRY_MS.

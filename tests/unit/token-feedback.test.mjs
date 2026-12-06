@@ -230,7 +230,7 @@ function makeToken(id, x, pv) {
 }
 
 // A blow from the left: freeze at the impact, knocked back to the right, red flash, blood thrown to
-// the right that lands on the ground under the tokens, blood left on the wounded token, and a dark
+// the right that lands on the ground under the tokens (none stays on the token), and a dark
 // red number that leaps to the right. The token gets its place and size back at the end.
 {
   let tick = null;
@@ -250,7 +250,6 @@ function makeToken(id, x, pv) {
     prefersReducedMotion: () => false
   });
   controller.onDrawToken(token);
-  assert.equal(token.children.length, 2, "A token with all its PV has no blood on it");
   const realNow = Date.now;
   let clock = 1_000_000;
   Date.now = () => clock;
@@ -264,10 +263,8 @@ function makeToken(id, x, pv) {
     const bigSize = number.style.fontSize;
     const flash = graphics.find(g => g.blendMode === 1);
     assert.ok(flash, "The flash adds light");
-    const blood = graphics.find(g => g !== flash && g.parent === token && token.children.indexOf(g) > 2);
+    const blood = graphics.find(g => g !== flash && g.parent === token);
     assert.ok(blood, "A spray of blood");
-    const wound = token.children[2];
-    assert.ok(wound.calls > 0 && wound !== flash && wound !== blood, "The wounded token keeps blood on itself, above the picture and under its other drawings");
 
     clock += 30;
     tick();
@@ -275,7 +272,6 @@ function makeToken(id, x, pv) {
     assert.ok(mesh.x > 50, "It jolts away from the attacker");
     assert.equal(mesh.y, 80, "Straight along the blow");
     assert.ok(mesh.scale.x > 1, "It swells a little");
-    assert.equal(wound.position.x, mesh.x - 50, "The blood on it follows the token");
     const frozenX = mesh.x;
     clock += 40;
     tick();
@@ -291,10 +287,9 @@ function makeToken(id, x, pv) {
     assert.equal(mesh.x, 50);
     assert.equal(mesh.y, 80);
     assert.equal(mesh.scale.x, 1);
-    assert.equal(wound.position.x, 0);
     assert.ok(refreshes.length > 0, "Foundry gets the token back");
     assert.ok(flash.destroyed && blood.destroyed, "Flash and spray are cleaned up");
-    assert.equal(wound.destroyed, false, "The blood on the token stays");
+    assert.equal(token.children.filter(child => child instanceof FakeGraphics && !child.destroyed).length, 0, "No blood stays on the token");
 
     const layer = primary.children[0];
     assert.ok(layer, "The stains go to a layer on the ground");
@@ -303,20 +298,18 @@ function makeToken(id, x, pv) {
     const right = layer.children.filter(stain => stain.position.x > 50).length;
     assert.ok(right >= 18, `Most of the blood lands on the far side (${right}/24)`);
 
-    // A scratch: a smaller and lighter number, a little more blood on the token.
+    // A scratch: a smaller and lighter number.
     actor.system.resources.pv.current = 5;
     controller.onUpdateActor(actor);
     assert.ok(texts.at(-1).style.fontSize < bigSize, "A scratch gives a smaller number");
     assert.notEqual(texts.at(-1).style.fill, resolveDamageNumberColor(1), "and a lighter red");
-    assert.ok(wound.destroyed && token.children[2] !== wound && !token.children[2].destroyed, "The blood on the token is drawn again");
 
-    // Blood turned off: only the flash, and no blood on the token.
+    // Blood turned off: only the flash.
     bloodOn = false;
     const before = graphics.length;
     actor.system.resources.pv.current = 4;
     controller.onUpdateActor(actor);
     assert.equal(graphics.length, before + 1, "Without blood only the flash is drawn");
-    assert.ok(token.children.filter(child => child.calls > 0 && !child.destroyed && child.blendMode !== 1).every(child => child === texts.at(-1)), "No blood left on the token");
     clock += 5000;
     tick();
 
@@ -336,7 +329,6 @@ function makeToken(id, x, pv) {
     tick();
     assert.equal(pool.scale.x, 1, "The pool has spread");
     assert.equal(layer.children.length, stainsBefore + 1 + 38, "A fatal blow throws much more blood");
-    assert.equal(token.children[2].calls > 0, true, "A token at 0 PV is covered with blood");
 
     // The killing blow on a token already at 0 PV plays a fatal blow too.
     const flashes = graphics.filter(g => g.blendMode === 1).length;

@@ -12,7 +12,6 @@
 //   armour) shows a silver "0".
 // - PV at 0: the character is down, not dead (a second blow kills): the token keeps a little of its
 //   colour, a bit transparent, and still breathes. Dead: fully grey, more transparent, no breathing.
-// - A wounded token keeps some blood on itself, more as its PV go down.
 // - Under a quarter of its PV, a token that moves leaves a few drops behind it, about one per
 //   square of the grid, which stay on the ground like the other stains.
 // - Tokens breathe slowly (client setting, can be turned off).
@@ -28,14 +27,11 @@ import {
   bloodDropPosition,
   buildBloodDrops,
   buildSplatShape,
-  buildWoundStains,
   createBloodFloor,
   createSeededRandom,
-  drawSoakedSplat,
   drawSplat,
   hashSeed,
-  resolveBloodDropCount,
-  resolveWoundStainCount
+  resolveBloodDropCount
 } from "./token-blood.mjs";
 
 export { bloodDropPosition, buildBloodDrops, resolveBloodDropCount } from "./token-blood.mjs";
@@ -196,7 +192,6 @@ export function createTokenFeedbackController({
   const deadCache = new Map();
   const lastBlowAt = new Map();
   const hitHints = new Map();
-  const wounds = new Map();
   const transient = new Map();
   const overlays = new Set();
   const highlights = new Map();
@@ -288,39 +283,6 @@ export function createTokenFeedbackController({
     return Math.atan2(dy, dx);
   }
 
-  // Foundry erases the token picture from everything drawn on the token before its "void" layer:
-  // the blood goes just after it (and its detection layer), under the bars and the status icons.
-  function woundLayerIndex(token) {
-    const children = Array.isArray(token?.children) ? token.children : [];
-    let index = 0;
-    for (const child of [token?.voidMesh, token?.detectionFilterMesh]) {
-      const at = child ? children.indexOf(child) : -1;
-      if (at >= index) index = at + 1;
-    }
-    return index;
-  }
-
-  // The blood a wounded token keeps on itself, redrawn when its PV change.
-  function syncWounds(token) {
-    const key = tokenKey(token);
-    if (!key) return;
-    const existing = wounds.get(key);
-    const pv = readPv(token);
-    const count = isBloodEnabled() && token?.mesh ? resolveWoundStainCount(pv?.current, pv?.max) : 0;
-    const width = token?.w || 100;
-    if (existing && !existing.graphics.destroyed && existing.graphics.parent === token
-      && existing.count === count && existing.width === width) return;
-    if (existing && !existing.graphics.destroyed) existing.graphics.destroy?.();
-    wounds.delete(key);
-    const PIXIClass = getPixi();
-    if (!count || !PIXIClass?.Graphics || typeof token?.addChildAt !== "function") return;
-    const graphics = new PIXIClass.Graphics();
-    const stains = buildWoundStains(hashSeed("wound", key), width, token.h || 100);
-    for (const stain of stains.slice(0, count)) drawSoakedSplat(graphics, stain.x, stain.y, stain.shape, stain.color, 0.72);
-    token.addChildAt(graphics, woundLayerIndex(token));
-    wounds.set(key, { graphics, count, width });
-  }
-
   function gridSize() {
     const canvas = getCanvas();
     return Number(canvas?.grid?.size) || Number(canvas?.dimensions?.size) || 100;
@@ -387,12 +349,6 @@ export function createTokenFeedbackController({
     next.since = step - (along - spacing);
   }
 
-  // The blood on a token follows the token when it is knocked back.
-  function moveWounds(token, dx, dy) {
-    const wound = wounds.get(tokenKey(token));
-    if (wound && !wound.graphics.destroyed) wound.graphics.position?.set?.(dx, dy);
-  }
-
   function tick() {
     const now = Date.now();
     const reduced = prefersReducedMotion();
@@ -408,7 +364,6 @@ export function createTokenFeedbackController({
         if (effect.baseX !== undefined) token.mesh.x = effect.baseX;
         if (effect.baseY !== undefined) token.mesh.y = effect.baseY;
         if (effect.baseScale) token.mesh.scale.set(effect.baseScale.x, effect.baseScale.y);
-        moveWounds(token, 0, 0);
         handBack(token);
         continue;
       }
@@ -425,7 +380,6 @@ export function createTokenFeedbackController({
           token.mesh.x = effect.baseX + (effect.dirX * effect.jolt);
           token.mesh.y = effect.baseY + (effect.dirY * effect.jolt);
           if (effect.baseScale) token.mesh.scale.set(effect.baseScale.x * swell, effect.baseScale.y * swell);
-          moveWounds(token, effect.dirX * effect.jolt, effect.dirY * effect.jolt);
           continue;
         }
         const real = Math.min(1, (elapsed - hold) / Math.max(1, effect.duration - hold));
@@ -441,7 +395,6 @@ export function createTokenFeedbackController({
         const offsetY = (effect.dirY * push) + (effect.dirX * tremble);
         token.mesh.x = effect.baseX + offsetX;
         token.mesh.y = effect.baseY + offsetY;
-        moveWounds(token, offsetX, offsetY);
         if (effect.baseScale) {
           // Squashed on the side of the blow, a little wider across, while it is pushed.
           const back = 1 + ((swell - 1) * Math.max(0, 1 - (after / 0.25)));
@@ -780,7 +733,6 @@ export function createTokenFeedbackController({
         playBlow(token, "down", 0, { fatal: true, seedParts: ["dead", current] });
       }
     }
-    syncWounds(token);
     applyZeroPvState(token);
     startTicker();
   }
@@ -826,7 +778,6 @@ export function createTokenFeedbackController({
       pvCache.clear();
       deadCache.clear();
       hitHints.clear();
-      wounds.clear();
       trails.clear();
       floor.reset();
       for (const token of placeables()) checkToken(token);
@@ -840,7 +791,6 @@ export function createTokenFeedbackController({
       if (token?.mesh && (flags.refreshMesh || flags.refreshSize || !token[BASE_SCALE])) {
         token[BASE_SCALE] = { x: token.mesh.scale.x, y: token.mesh.scale.y };
       }
-      if (flags.refreshSize) syncWounds(token);
       if (flags.refreshPosition) trackTrail(token);
       applyZeroPvState(token);
     },
@@ -864,10 +814,6 @@ export function createTokenFeedbackController({
         floorBusy = true;
         startTicker();
       }
-    },
-    // The blood setting changed: the blood on the tokens follows.
-    refreshBlood() {
-      for (const token of placeables()) syncWounds(token);
     },
     // Hit with no damage: the PV do not change, so the "0" is played on request.
     onDamageAbsorbed(actor) {
