@@ -133,6 +133,7 @@ export function buildGmDamageSummaryMarkup({
   finalDamage = 0,
   hpAfter = Number.NaN,
   ignoreArmor = false,
+  isReroll = false,
   escapeHtml = defaultEscapeHtml
 } = {}) {
   const safeAttacker = normalizeLabel(attackerName, "Attaquant");
@@ -160,10 +161,11 @@ export function buildGmDamageSummaryMarkup({
     Number.isFinite(safeHpAfter) ? { label: "PV actuels", value: String(toNonNegativeInt(safeHpAfter, 0)) } : null
   ];
 
-  const metaEntries = [];
+  // A reroll replaces the previous hit on this target: its loss is not added to the other card.
+  const metaEntries = isReroll === true ? ["Remplace le coup précédent"] : [];
   return `<section class="bm-damage-chat bm-damage-chat--gm">
     <div class="bm-damage-chat-head">
-      <p class="bm-damage-chat-eyebrow">Suivi MJ</p>
+      <p class="bm-damage-chat-eyebrow">${isReroll === true ? "Suivi MJ · Relance" : "Suivi MJ"}</p>
       <p class="bm-damage-chat-title"><strong>${escapeHtml(safeAttacker)}</strong> inflige <strong class="bm-damage-chat-title-damage">${safeFinalDamage}</strong> degats a <strong>${escapeHtml(safeTarget)}</strong></p>
     </div>
     <div class="bm-damage-chat-grid">${buildCards(cards, escapeHtml)}</div>

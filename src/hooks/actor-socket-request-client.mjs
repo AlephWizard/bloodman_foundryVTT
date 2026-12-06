@@ -10,20 +10,28 @@ export function buildActorSocketRequestClient({
   toFiniteNumber,
   vitalResourcePaths,
   hasActorUpdatePayload,
-  flattenObject
+  flattenObject,
+  // Foundry counts an assistant as a GM: either one applies the requests of the players.
+  hasActiveGM = () => Boolean(globalThis.game?.users?.activeGM)
 } = {}) {
   const normalizeNumber = typeof toFiniteNumber === "function"
     ? toFiniteNumber
     : defaultNormalizeFiniteNumber;
+
+  // A request is only sent when a GM is connected to apply it. Otherwise the caller says so to the
+  // player, instead of a request that nobody receives.
+  function canRelay() {
+    return typeof hasSocket === "function" && hasSocket() && Boolean(hasActiveGM());
+  }
 
   function getSocketActorBaseId(actor) {
     return String(actor?.token?.actorId || actor?.parent?.actorId || actor?.baseActor?.id || actor?.id || "");
   }
 
   function requestVitalResourceUpdate(actor, path, value) {
-    if (!actor || typeof hasSocket !== "function" || !hasSocket()) return;
-    if (!vitalResourcePaths?.has(String(path || ""))) return;
-    socketEmit(systemSocket, {
+    if (!actor || !canRelay()) return false;
+    if (!vitalResourcePaths?.has(String(path || ""))) return false;
+    return socketEmit(systemSocket, {
       type: "updateVitalResources",
       requesterId: String(game.user?.id || ""),
       actorUuid: String(actor.uuid || ""),
@@ -38,7 +46,7 @@ export function buildActorSocketRequestClient({
     const hasPayload = typeof hasActorUpdatePayload === "function"
       ? hasActorUpdatePayload(updateData, flattenObject)
       : Boolean(updateData && typeof updateData === "object" && Object.keys(updateData).length > 0);
-    if (!actor || typeof hasSocket !== "function" || !hasSocket() || !hasPayload) return false;
+    if (!actor || !canRelay() || !hasPayload) return false;
     return socketEmit(systemSocket, {
       type: "updateActorSheetData",
       requesterId: String(game.user?.id || ""),
@@ -55,7 +63,7 @@ export function buildActorSocketRequestClient({
   }
 
   function requestDeleteActorItem(actor, item) {
-    if (!actor || !item || typeof hasSocket !== "function" || !hasSocket()) return false;
+    if (!actor || !item || !canRelay()) return false;
     return socketEmit(systemSocket, {
       type: "deleteActorItem",
       requesterId: String(game.user?.id || ""),
@@ -70,7 +78,7 @@ export function buildActorSocketRequestClient({
   }
 
   function requestReorderActorItems(actor, updates = []) {
-    if (!actor || typeof hasSocket !== "function" || !hasSocket() || !Array.isArray(updates)) return false;
+    if (!actor || !canRelay() || !Array.isArray(updates)) return false;
     const sanitizedUpdates = updates
       .map(entry => {
         const itemId = String(entry?._id || entry?.id || "").trim();
@@ -92,7 +100,7 @@ export function buildActorSocketRequestClient({
   }
 
   function requestActorItemTransfer(targetActor, transferEntries = []) {
-    if (!targetActor || typeof hasSocket !== "function" || !hasSocket() || !Array.isArray(transferEntries)) return false;
+    if (!targetActor || !canRelay() || !Array.isArray(transferEntries)) return false;
     const entries = transferEntries
       .map(entry => {
         const droppedItem = entry?.droppedItem || null;

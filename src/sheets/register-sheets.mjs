@@ -11,8 +11,6 @@ export function registerSystemDocumentSheets({
   itemSheetClass,
   actorsCollection,
   itemsCollection,
-  baseActorSheet,
-  baseItemSheet,
   logger = null
 } = {}) {
   if (!actorSheetClass || !npcSheetClass || !itemSheetClass) {
@@ -28,9 +26,7 @@ export function registerSystemDocumentSheets({
     return false;
   }
 
-  if (typeof actorsCollection.unregisterSheet === "function" && baseActorSheet) {
-    actorsCollection.unregisterSheet("core", baseActorSheet);
-  }
+  // Foundry V14 has no default ("core") sheet for actors and items: there is nothing to remove first.
   actorsCollection.registerSheet(SYSTEM_ID, actorSheetClass, {
     types: [PLAYER_ACTOR_TYPE],
     makeDefault: true
@@ -40,9 +36,6 @@ export function registerSystemDocumentSheets({
     makeDefault: true
   });
 
-  if (typeof itemsCollection.unregisterSheet === "function" && baseItemSheet) {
-    itemsCollection.unregisterSheet("core", baseItemSheet);
-  }
   itemsCollection.registerSheet(SYSTEM_ID, itemSheetClass, {
     types: [...SYSTEM_ITEM_TYPES],
     makeDefault: true

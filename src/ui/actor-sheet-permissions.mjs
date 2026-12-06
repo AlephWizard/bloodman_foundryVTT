@@ -1,6 +1,9 @@
 // Player and NPC sheets share the characteristic values, locked until the lock of the window
 // header is opened.
 const CHARACTERISTIC_LOCK_ACTOR_TYPES = new Set(["personnage", "personnage-non-joueur"]);
+// Fields and buttons of a sheet opened only to look at it. Folding the sheet or one of its blocks
+// stays possible: it only changes what is shown.
+export const READ_ONLY_LOCKED_CONTROLS = "input, textarea, select, button:not(.bm-sheet-fold):not(.bm-block-toggle)";
 
 export function createActorSheetPermissionController({
   isBasicPlayerRole,
@@ -16,15 +19,21 @@ export function createActorSheetPermissionController({
 
     const userRole = getUserRole?.();
     const basicPlayer = Boolean(isBasicPlayerRole?.(userRole));
-    const canToggleCharacteristicsEdit = Boolean(canCurrentUserEditCharacteristics?.());
+    // A sheet the user may only look at (not their own character) stays as Foundry locked it.
+    const editable = sheet?.isEditable !== false;
+    const canToggleCharacteristicsEdit = editable && Boolean(canCurrentUserEditCharacteristics?.());
     const characteristicsUnlocked = canToggleCharacteristicsEdit && Boolean(sheet?._characteristicsEditEnabled);
     const hasCharacteristicLock = CHARACTERISTIC_LOCK_ACTOR_TYPES.has(String(sheet?.actor?.type || ""));
     root.toggleClass?.(
       "characteristics-edit-active",
       hasCharacteristicLock && characteristicsUnlocked
     );
+    // Foundry greys out a read-only sheet only when the sheet is a form, and the Bloodman sheet is
+    // not one: its fields are locked here.
+    root.toggleClass?.("bm-sheet-readonly", !editable);
+    if (!editable) root.find(READ_ONLY_LOCKED_CONTROLS).prop("disabled", true).attr("disabled", "disabled");
 
-    if (basicPlayer) {
+    if (basicPlayer && editable) {
       root.find("input, textarea, select, button").prop("disabled", false).removeAttr("disabled");
     }
     if (canToggleCharacteristicsEdit) {

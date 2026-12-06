@@ -7,6 +7,7 @@ import { SYSTEM_ID, SYSTEM_SOCKET } from "../core/constants.mjs";
 import { toCheckboxBoolean } from "../core/value-normalization.mjs";
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionStowedInBag } from "../rules/item-bonus-toggles.mjs";
 import { createActorModifierRules } from "../rules/actor-modifiers.mjs";
+import { createGrowthRollRules } from "../rules/growth-roll.mjs";
 import { CHARACTERISTICS } from "../config/actors.mjs";
 import {
   canUserProcessPrivilegedRequests,
@@ -258,7 +259,8 @@ export async function postDamageTakenChatMessage({
   hpBefore = Number.NaN,
   hpAfter = Number.NaN,
   sourceName = "",
-  ignoreArmor = false
+  ignoreArmor = false,
+  isReroll = false
 } = {}) {
   if (typeof ChatMessage?.create !== "function") return;
   const safeName = String(name || "Cible").trim() || "Cible";
@@ -295,7 +297,8 @@ export async function postDamageTakenChatMessage({
         hpBefore,
         hpAfter,
         sourceName: String(sourceName || "").trim(),
-        ignoreArmor: toCheckboxBoolean(ignoreArmor, false)
+        ignoreArmor: toCheckboxBoolean(ignoreArmor, false),
+        isReroll: isReroll === true
       })
       : t("BLOODMAN.Rolls.Damage.Take", { name: safeName, amount: safeAmount, pa: safePa });
     await ChatMessage.create({
@@ -1925,14 +1928,18 @@ export async function doDirectDamageRoll(actor, formula, sourceName = "", option
   };
 }
 
+const growthRollRules = createGrowthRollRules();
+
+// Experience test: above the raw characteristic, +1; the three boxes are emptied either way.
 export async function doGrowthRoll(actor, key) {
   const base = Number(actor.system.characteristics?.[key]?.base || 0);
-  const effective = base;
+  const effective = growthRollRules.computeGrowthEffectiveScore({ base });
   const characteristicLabel = getCharacteristicDisplayLabel(key);
 
   const roll = await createRoll("1d100").evaluate();
   const rollTotal = Number(roll.total) || 0;
-  const success = rollTotal > effective;
+  const { success } = growthRollRules.resolveGrowthOutcome({ rollTotal, effectiveScore: effective });
+  const { nextBase, nextXp } = growthRollRules.buildGrowthUpdateData({ base, success, xpSlots: 3 });
   const outcome = t(success ? "BLOODMAN.Rolls.Success" : "BLOODMAN.Rolls.Failure");
   const xpPath = `system.characteristics.${key}.xp`;
   const basePath = `system.characteristics.${key}.base`;
@@ -1940,8 +1947,8 @@ export async function doGrowthRoll(actor, key) {
   await updateActorWithFallback(
     actor,
     {
-      [basePath]: base + (success ? 1 : 0),
-      [xpPath]: [false, false, false]
+      [basePath]: nextBase,
+      [xpPath]: nextXp
     },
     { allowCharacteristicBase: true }
   );

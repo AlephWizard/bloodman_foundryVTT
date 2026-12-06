@@ -16,6 +16,12 @@
 - Bulle d'une caractéristique : elle nomme maintenant chaque objet qui donne un bonus ou un malus, par exemple « base 60 · Casque +2 · Gants −1 = 61 », au lieu d'un seul total pour tous les objets.
 - Fiches de personnage et PNJ : la fiche ne remonte plus tout en haut à chaque changement (PV, argent, objet retiré, vente, mode vente). Elle reste là où on l'avait laissée.
 - Rien de ces mouvements ne se joue si l'ordinateur demande de réduire les animations.
+- Fiches de personnage : un joueur qui a seulement le droit de regarder la fiche d'un autre personnage la voit grisée. Il ne peut plus rien y changer ni y lancer de dés. Avant, la fiche avait l'air modifiable, mais les changements n'étaient jamais enregistrés et une relance pouvait se faire sans payer les PP.
+- Sans MJ ni assistant connecté : glisser un objet d'un personnage à un autre, et les autres actions qui passent par le MJ, affichent un message au lieu de ne rien faire sans prévenir.
+- Test d'expérience : un seul test pour trois cases cochées, même si l'on clique la fenêtre puis la flèche. Avant, deux tests pouvaient partir, et le second pouvait effacer le +1 gagné par le premier.
+- Relance de dégâts : la carte « Suivi MJ » de la relance porte « Relance » et « Remplace le coup précédent », pour ne pas additionner les deux cartes en lisant le chat.
+- Relance de dégâts sans MJ connecté : elle est refusée avant de payer les PP quand une cible appartient à quelqu'un d'autre. Avant, les 4 PP étaient perdus.
+- Caractéristiques : une case vidée pour être retapée garde sa valeur, au lieu de passer à 0 (et le personnage à 0 PV). Les nombres à virgule sont arrondis.
 
 ## 0.20.0 (4 décembre 2026)
 

@@ -29,7 +29,8 @@ function run() {
       },
       vitalResourcePaths: new Set(["system.resources.pv.current"]),
       hasActorUpdatePayload: updateData => Boolean(updateData && Object.keys(updateData).length > 0),
-      flattenObject: value => value
+      flattenObject: value => value,
+      hasActiveGM: () => true
     });
 
     assert.equal(
@@ -149,6 +150,30 @@ function run() {
         itemName: "Potion"
       }]
     });
+  });
+
+  // No GM (nor assistant) connected: nothing is sent, and the caller learns it to warn the player.
+  withGameUser("u1", () => {
+    const emitted = [];
+    const client = buildActorSocketRequestClient({
+      systemSocket: "system.bloodman",
+      hasSocket: () => true,
+      socketEmit: (channel, payload) => {
+        emitted.push({ channel, payload });
+        return true;
+      },
+      vitalResourcePaths: new Set(["system.resources.pv.current"]),
+      hasActorUpdatePayload: updateData => Boolean(updateData && Object.keys(updateData).length > 0),
+      flattenObject: value => value,
+      hasActiveGM: () => false
+    });
+    const actor = { uuid: "Actor.a1", id: "a1" };
+    assert.equal(client.requestVitalResourceUpdate(actor, "system.resources.pv.current", 3), false);
+    assert.equal(client.requestActorSheetUpdate(actor, { "system.resources.pv.current": 2 }), false);
+    assert.equal(client.requestDeleteActorItem(actor, { id: "it1" }), false);
+    assert.equal(client.requestReorderActorItems(actor, [{ _id: "it1", sort: 1 }]), false);
+    assert.equal(client.requestActorItemTransfer(actor, [{ droppedItem: { id: "it2", actor: { id: "source" } } }]), false);
+    assert.equal(emitted.length, 0, "Nothing goes out without a GM");
   });
 }
 

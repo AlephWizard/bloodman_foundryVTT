@@ -15,8 +15,6 @@ function run() {
   const actorSheetClass = class ActorSheet {};
   const npcSheetClass = class NpcSheet {};
   const itemSheetClass = class ItemSheet {};
-  const baseActorSheet = class BaseActorSheet {};
-  const baseItemSheet = class BaseItemSheet {};
   const actorsCollection = createCollectionRecorder();
   const itemsCollection = createCollectionRecorder();
   const errors = [];
@@ -28,26 +26,24 @@ function run() {
     itemSheetClass,
     actorsCollection,
     itemsCollection,
-    baseActorSheet,
-    baseItemSheet,
     logger
   });
 
   assert.equal(registered, true);
   assert.equal(errors.length, 0);
-  assert.equal(actorsCollection.calls.length, 3);
-  assert.equal(itemsCollection.calls.length, 2);
-  assert.deepEqual(actorsCollection.calls[0], ["unregisterSheet", "core", baseActorSheet]);
-  assert.equal(actorsCollection.calls[1][0], "registerSheet");
-  assert.equal(actorsCollection.calls[1][1], "bloodman");
-  assert.equal(actorsCollection.calls[1][2], actorSheetClass);
-  assert.deepEqual(actorsCollection.calls[1][3]?.types, ["personnage"]);
-  assert.equal(actorsCollection.calls[2][2], npcSheetClass);
-  assert.deepEqual(actorsCollection.calls[2][3]?.types, ["personnage-non-joueur"]);
-  assert.deepEqual(itemsCollection.calls[0], ["unregisterSheet", "core", baseItemSheet]);
-  assert.equal(itemsCollection.calls[1][2], itemSheetClass);
+  // Foundry V14 has no default sheet to remove: only the Bloodman sheets are registered.
+  assert.equal(actorsCollection.calls.length, 2);
+  assert.equal(itemsCollection.calls.length, 1);
+  assert.equal(actorsCollection.calls.some(call => call[0] === "unregisterSheet"), false);
+  assert.equal(actorsCollection.calls[0][0], "registerSheet");
+  assert.equal(actorsCollection.calls[0][1], "bloodman");
+  assert.equal(actorsCollection.calls[0][2], actorSheetClass);
+  assert.deepEqual(actorsCollection.calls[0][3]?.types, ["personnage"]);
+  assert.equal(actorsCollection.calls[1][2], npcSheetClass);
+  assert.deepEqual(actorsCollection.calls[1][3]?.types, ["personnage-non-joueur"]);
+  assert.equal(itemsCollection.calls[0][2], itemSheetClass);
   assert.deepEqual(
-    itemsCollection.calls[1][3]?.types,
+    itemsCollection.calls[0][3]?.types,
     ["arme", "objet", "ration", "soin", "protection", "aptitude", "pouvoir"]
   );
 

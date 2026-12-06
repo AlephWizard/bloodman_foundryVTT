@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createActorSheetPermissionController } from "../../src/ui/actor-sheet-permissions.mjs";
+import { READ_ONLY_LOCKED_CONTROLS, createActorSheetPermissionController } from "../../src/ui/actor-sheet-permissions.mjs";
 
 class FakeSelection {
   constructor({ length = 1 } = {}) {
@@ -114,6 +114,23 @@ function run() {
   createController({ canEditCharacteristics: true, root: lockedNpcRoot })
     .applyInteractivePermissions({ actor: { type: "personnage-non-joueur" }, _characteristicsEditEnabled: false });
   assert.equal(lockedNpcRoot.find(".characteristic-base-inputs").props.get("readonly"), true, "A locked NPC stays read only");
+
+  // Someone else's character, only to look at: nothing is unlocked again, whatever the role.
+  for (const basicPlayer of [true, false]) {
+    const readOnlyRoot = new FakeRoot();
+    createController({ basicPlayer, canEditCharacteristics: !basicPlayer, root: readOnlyRoot })
+      .applyInteractivePermissions({ actor: { type: "personnage" }, isEditable: false, _characteristicsEditEnabled: true });
+    assert.equal(readOnlyRoot.find("input, textarea, select, button").props.has("disabled"), false, "Fields stay disabled");
+    assert.equal(readOnlyRoot.find(".vital-inputs").props.has("disabled"), false, "PV and PP stay disabled");
+    assert.equal(readOnlyRoot.find(".char-edit-toggle").props.has("disabled"), false, "The lock stays disabled");
+    assert.equal(readOnlyRoot.classes.get("characteristics-edit-active"), false);
+    assert.equal(readOnlyRoot.find(READ_ONLY_LOCKED_CONTROLS).props.get("disabled"), true, "Its fields are greyed out");
+    assert.equal(readOnlyRoot.classes.get("bm-sheet-readonly"), true);
+  }
+  assert.equal(READ_ONLY_LOCKED_CONTROLS.includes(":not(.bm-sheet-fold)"), true, "Folding the sheet stays possible");
+  const ownRoot = new FakeRoot();
+  createController({ basicPlayer: true, root: ownRoot }).applyInteractivePermissions({ actor: { type: "personnage" }, isEditable: true });
+  assert.equal(ownRoot.find(READ_ONLY_LOCKED_CONTROLS).props.has("disabled"), false, "One's own sheet is not locked");
 
   const missingRootController = createController({ root: { length: 0 } });
   assert.equal(missingRootController.applyInteractivePermissions({ actor: { type: "personnage" } }), false);

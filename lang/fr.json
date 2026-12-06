@@ -290,6 +290,7 @@
       "NotEnoughPPReroll": "Pas assez de points de puissance pour relancer cette caracteristique ({cost} PP requis).",
       "NotEnoughChaosReroll": "Pas assez de des du chaos pour relancer.",
       "NoActiveGMApplyDamage": "Aucun MJ actif pour appliquer les degats.",
+      "RerollRequiresGM": "Aucun MJ connecté pour appliquer la relance. Aucun PP n'a été dépensé.",
       "NoTargetSelected": "Aucune cible selectionnee.",
       "MoveLimitExceeded": "Deplacement restant insuffisant : {max} case(s) disponible(s) (tentative: {attempted}).",
       "MoveRestrictedToActiveTurn": "Deplacement refuse : un joueur ne peut deplacer que le token du combattant dont c'est le tour.",

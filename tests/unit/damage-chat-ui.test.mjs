@@ -68,6 +68,12 @@ async function run() {
   assert.equal(ignoredMarkup.includes("3 -&gt; 0") || ignoredMarkup.includes("3 -> 0"), false);
   const penetrationMarkup = buildGmDamageSummaryMarkup({ paInitial: 3, paEffective: 0, finalDamage: 8, penetration: 3 });
   assert.equal(penetrationMarkup.includes("Ignorée"), false);
+
+  // A reroll says it replaces the previous hit, so the two cards are not added up.
+  const rerollMarkup = buildGmDamageSummaryMarkup({ finalDamage: 3, hpAfter: 9, isReroll: true });
+  assert.equal(rerollMarkup.includes("Suivi MJ · Relance"), true);
+  assert.equal(rerollMarkup.includes("Remplace le coup précédent"), true);
+  assert.equal(gmMarkup.includes("Relance"), false, "A first hit is not marked");
 }
 
 run()

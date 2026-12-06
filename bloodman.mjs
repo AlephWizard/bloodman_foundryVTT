@@ -107,7 +107,6 @@ import {
   getDialogClass,
   getDialogV2Class,
   getDocumentCollectionClass,
-  getLegacyApplicationClass,
   getRollClass,
   createRoll,
   hasSocket,
@@ -272,7 +271,6 @@ import {
   VOYAGE_XP_SKIP_CREATE_OPTION,
   createItemVoyageXpRules
 } from "./src/rules/item-voyage-xp.mjs";
-import { createGrowthRollRules } from "./src/rules/growth-roll.mjs";
 import { createUiRefreshQueueRules } from "./src/rules/ui-refresh-queue.mjs";
 import { installCombatantInitiativePatch } from "./src/rules/combatant-initiative-patch.mjs";
 import { createStartupNormalizationRunner } from "./src/rules/startup-normalization.mjs";
@@ -312,11 +310,6 @@ import {
 } from "./src/rules/actor-updates.mjs";
 import { t, tl } from "./src/core/localization.mjs";
 
-// AppV1 (deprecated since V13) is scheduled for removal in V16. The V1 classes below are
-// declared when this module loads, so an empty base keeps the system loadable without AppV1.
-// The item sheet still needs an ApplicationV2 rewrite to work once AppV1 is gone.
-const LegacyActorSheet = getLegacyApplicationClass("ActorSheet");
-const LegacyItemSheet = getLegacyApplicationClass("ItemSheet");
 const ActorsCollection = getDocumentCollectionClass("Actors");
 const ItemsCollection = getDocumentCollectionClass("Items");
 
@@ -1669,13 +1662,6 @@ const {
   isObjectUseEnabled,
   buildHealAudioReference
 } = itemUseFlowRules;
-const growthRollRules = createGrowthRollRules({ toFiniteNumber });
-const {
-  computeGrowthEffectiveScore,
-  resolveGrowthOutcome,
-  buildGrowthUpdateData
-} = growthRollRules;
-
 function isCharacterLikeActorType(actorType) {
   const normalized = String(actorType || "").trim();
   return normalized === PLAYER_ACTOR_TYPE || normalized === NPC_ACTOR_TYPE;
@@ -2761,7 +2747,6 @@ const actorSocketRequestClient = buildActorSocketRequestClient({
 });
 const {
   getSocketActorBaseId,
-  requestVitalResourceUpdate,
   requestActorSheetUpdate,
   requestDeleteActorItem,
   requestReorderActorItems,
@@ -3244,8 +3229,6 @@ Hooks.once("init", () => {
     itemSheetClass: BloodmanItemSheet,
     actorsCollection: ActorsCollection,
     itemsCollection: ItemsCollection,
-    baseActorSheet: LegacyActorSheet,
-    baseItemSheet: LegacyItemSheet,
     logger: bmLog
   });
 
@@ -4543,26 +4526,16 @@ class BloodmanActorSheet {
 
   async applyActorUpdate(updateData, options = {}) {
     if (!hasActorUpdatePayload(updateData, foundry.utils.flattenObject)) return false;
-    if (this.actor?.isOwner || game.user?.isGM) {
-      return this.actor.update(updateData, options);
-    }
-    const sent = requestActorSheetUpdate(this.actor, updateData, {
-      allowCharacteristicBase: Boolean(options?.bloodmanAllowCharacteristicBase),
-      allowVitalResourceUpdate: Boolean(options?.bloodmanAllowVitalResourceUpdate),
-      allowAmmoUpdate: Boolean(options?.bloodmanAllowAmmoUpdate)
-    });
-    if (!sent) safeWarn("Mise a jour impossible: aucun GM ou assistant actif.");
-    if (sent) {
-      // Keep the local sheet responsive while the GM applies the real update.
-      try {
-        if (typeof this.actor?.updateSource === "function") {
-          this.actor.updateSource(foundry.utils.deepClone(updateData));
-        }
-      } catch (_error) {
-        // Non-fatal optimistic update.
-      }
-    }
-    return sent;
+    // The owner of the character (or the GM) writes it. Anyone else may only look at the sheet:
+    // the GM would refuse the change, so nothing is sent and nothing pretends to change.
+    if (!this.canActFromSheet()) return false;
+    return this.actor.update(updateData, options);
+  }
+
+  // Rolls, uses, sales and changes are made from one's own sheet only. A sheet opened only to look
+  // at it (someone else's character) does nothing when clicked.
+  canActFromSheet() {
+    return Boolean(this.actor) && this.isEditable !== false;
   }
 
   applyActorSheetInteractivePermissions(htmlLike = null) {
@@ -4648,9 +4621,17 @@ class BloodmanActorSheet {
     if (!match) return false;
     const characteristicKey = match[1];
     const fallback = toFiniteNumber(this.actor?.system?.characteristics?.[characteristicKey]?.base, CHARACTERISTIC_BASE_MIN);
+    // A field left empty (erased to be typed again) keeps its value instead of becoming 0, and a
+    // characteristic is a whole number.
+    const typed = String(input?.value ?? "").trim();
+    if (!typed || !Number.isFinite(Number(typed))) {
+      input.value = String(fallback);
+      return false;
+    }
+    const wholeValue = Math.round(Number(typed));
     const nextValue = this.actor?.type === PLAYER_ACTOR_TYPE
-      ? clampCharacteristicBaseForRole(game.user?.role, input?.value, fallback)
-      : toFiniteNumber(input?.value, fallback);
+      ? clampCharacteristicBaseForRole(game.user?.role, wholeValue, fallback)
+      : wholeValue;
     input.value = String(nextValue);
     const updated = await this.applyActorUpdate({ [path]: nextValue }, {
       bloodmanAllowCharacteristicBase: true
@@ -4848,6 +4829,7 @@ class BloodmanActorSheet {
   }
 
   async deleteActorItem(item) {
+    if (!this.canActFromSheet()) return false;
     if (!item) return false;
     const itemId = String(item.id || "").trim();
     const actorCandidates = [];
@@ -4922,6 +4904,7 @@ class BloodmanActorSheet {
   // goes to the current wallet and the chat tells everyone. Sales of one sheet run one after the
   // other, so two quick sales both count in the wallet.
   async sellActorItem(item) {
+    if (!this.canActFromSheet()) return false;
     if (!item || !this.actor) return false;
     const itemId = String(item.id || "").trim();
     if (!itemId) return false;
@@ -6932,14 +6915,10 @@ class BloodmanActorSheet {
       if (!VITAL_RESOURCE_PATHS.has(path)) return;
       const nextValue = Math.max(0, Math.floor(toFiniteNumber(input?.value, 0)));
       input.value = String(nextValue);
-      if (this.actor?.isOwner || game.user?.isGM) {
-        const updated = await this.applyActorUpdate({ [path]: nextValue }, {
-          bloodmanAllowVitalResourceUpdate: true
-        });
-        if (updated) foundry.utils.setProperty(this.actor, path, nextValue);
-      } else {
-        requestVitalResourceUpdate(this.actor, path, nextValue);
-      }
+      const updated = await this.applyActorUpdate({ [path]: nextValue }, {
+        bloodmanAllowVitalResourceUpdate: true
+      });
+      if (updated) foundry.utils.setProperty(this.actor, path, nextValue);
     });
 
     html.on("change.bloodmanSheet", CHARACTERISTIC_BASE_INPUT_SELECTOR, async ev => {
@@ -7273,6 +7252,7 @@ class BloodmanActorSheet {
   }
 
   async toggleStatePreset(stateId) {
+    if (!this.canActFromSheet()) return;
     const preset = STATE_PRESET_BY_ID.get(String(stateId || "").trim());
     if (!preset) return;
     const currentLabel = String(this.actor?.system?.modifiers?.label || "");
@@ -8148,6 +8128,7 @@ class BloodmanActorSheet {
   }
 
   async rollLuck() {
+    if (!this.canActFromSheet()) return;
     if (this.actor.type !== "personnage") return;
 
     const roll = await createRoll("2d100").evaluate();
@@ -8193,6 +8174,7 @@ class BloodmanActorSheet {
   }
 
   async handleCharacteristicRoll(key) {
+    if (!this.canActFromSheet()) return;
     if (!key) return;
     this.markCharacteristicReroll(key);
     await doCharacteristicRoll(this.actor, key);
@@ -8203,6 +8185,7 @@ class BloodmanActorSheet {
   }
 
   async rerollCharacteristic(key) {
+    if (!this.canActFromSheet()) return;
     const plan = resolveCharacteristicRerollPlan({
       actorType: this.actor?.type,
       requestedKey: key,
@@ -8263,6 +8246,7 @@ class BloodmanActorSheet {
   }
 
   async rollDamage(item) {
+    if (!this.canActFromSheet()) return;
     if (!item) return;
     const result = await doDamageRoll(this.actor, item);
     if (!result) return;
@@ -8328,6 +8312,7 @@ class BloodmanActorSheet {
   }
 
   async reloadWeapon(item) {
+    if (!this.canActFromSheet()) return;
     const ammoState = this.getAmmoPoolState();
     const reloadPlan = resolveWeaponReloadPlan({
       item,
@@ -8366,6 +8351,7 @@ class BloodmanActorSheet {
   }
 
   async rollSimpleAttack() {
+    if (!this.canActFromSheet()) return;
     if (!this.actor) return;
     const sourceName = getSimpleAttackRerollLabel();
     const damageDialog = {
@@ -8390,6 +8376,7 @@ class BloodmanActorSheet {
   }
 
   async rollAbilityDamage(item) {
+    if (!this.canActFromSheet()) return;
     if (!item) return;
     const runtimeType = getItemRuntimeType(item);
     const runtimeItem = buildRuntimeTypedItem(item, runtimeType);
@@ -8481,6 +8468,7 @@ class BloodmanActorSheet {
   }
 
   async usePower(item, options = {}) {
+    if (!this.canActFromSheet()) return;
     const runtimeType = String(options?.runtimeType || getItemRuntimeType(item)).trim().toLowerCase();
     if (!item || runtimeType !== "pouvoir") return;
     const runtimeItem = buildRuntimeTypedItem(item, runtimeType);
@@ -8500,6 +8488,7 @@ class BloodmanActorSheet {
   }
 
   async useAptitude(item, options = {}) {
+    if (!this.canActFromSheet()) return;
     const runtimeType = String(options?.runtimeType || getItemRuntimeType(item)).trim().toLowerCase();
     if (!item || runtimeType !== "aptitude") return;
     emitPowerUsePopup(this.actor, item, {
@@ -8530,6 +8519,7 @@ class BloodmanActorSheet {
   }
 
   async useItem(item) {
+    if (!this.canActFromSheet()) return;
     if (!item) return;
     const runtimeType = getItemRuntimeType(item);
     const runtimeItem = buildRuntimeTypedItem(item, runtimeType);
@@ -8585,6 +8575,7 @@ class BloodmanActorSheet {
   }
 
   async rerollItemRoll(itemId) {
+    if (!this.canActFromSheet()) return;
     // The actor may have several open sheets. Share the guard between them.
     if (this.actor?._bloodmanItemRerollInFlight) return;
     if (this.actor) this.actor._bloodmanItemRerollInFlight = true;
@@ -8596,6 +8587,14 @@ class BloodmanActorSheet {
     } finally {
       if (this.actor) delete this.actor._bloodmanItemRerollInFlight;
     }
+  }
+
+  canApplyRerollLocally(targets = []) {
+    return targets.every(target => {
+      const tokenDoc = target?.tokenUuid ? compatFromUuidSync(target.tokenUuid) : null;
+      const actor = tokenDoc?.actor || game.actors?.get(String(target?.actorId || "")) || null;
+      return Boolean(actor?.isOwner);
+    });
   }
 
   async _performItemDamageReroll(itemId) {
@@ -8622,6 +8621,12 @@ class BloodmanActorSheet {
     if (!this.isDamageRerollReady({ ...context, targets })) {
       ui.notifications?.warn("Relance indisponible : le dernier jet de degats n'est pas encore confirme.");
       this.render(false);
+      return;
+    }
+    // Without a GM (or an assistant) connected, a player can only change the targets they own.
+    // The reroll is refused before any PP is spent when one target belongs to someone else.
+    if (!game.user?.isGM && !game.users?.activeGM && !this.canApplyRerollLocally(targets)) {
+      ui.notifications?.warn(tl("BLOODMAN.Notifications.RerollRequiresGM", "Aucun MJ connecte pour appliquer la relance. Aucun PP n'a ete depense."));
       return;
     }
 
@@ -8697,7 +8702,7 @@ class BloodmanActorSheet {
       .filter(Boolean);
 
     const flavorTag = [modeTag, t("BLOODMAN.Common.Reroll")].filter(Boolean).join(" | ");
-    roll.toMessage({
+    await roll.toMessage({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       flavor: buildDamageRollFlavorMarkup({
         attackerName: this.actor?.name || tl("BLOODMAN.Common.Name", "Attaquant"),
@@ -8864,49 +8869,20 @@ class BloodmanActorSheet {
   }
 
   async rollGrowth(key) {
+    if (!this.canActFromSheet()) return;
     if (!key) return;
     if (this.actor.type !== "personnage") return;
-    if (this.actor?.isOwner || game.user?.isGM) {
+    // One test for three ticked boxes. The window and the arrow of the sheet can both ask for it:
+    // the first one empties the boxes, the second one then finds nothing to test.
+    const xp = this.actor.system.characteristics?.[key]?.xp;
+    if (!Array.isArray(xp) || xp.length !== 3 || !xp.every(value => toCheckboxBoolean(value, false))) return;
+    if (this.actor._bloodmanGrowthRollInFlight) return;
+    this.actor._bloodmanGrowthRollInFlight = true;
+    try {
       await doGrowthRoll(this.actor, key);
-      this.render(false);
-      return;
+    } finally {
+      this.actor._bloodmanGrowthRollInFlight = false;
     }
-    const base = toFiniteNumber(this.actor.system.characteristics?.[key]?.base, 0);
-    const effective = computeGrowthEffectiveScore({
-      base
-    });
-
-    const roll = await createRoll("1d100").evaluate();
-    const outcomeState = resolveGrowthOutcome({
-      rollTotal: Number(roll.total || 0),
-      effectiveScore: effective
-    });
-    const rollTotal = outcomeState.rollTotal;
-    const success = outcomeState.success;
-    const characteristicLabelKey = CHARACTERISTICS.find(c => c.key === key)?.labelKey || "";
-    const characteristicLabel = characteristicLabelKey ? t(characteristicLabelKey) : key;
-    const outcome = t(success ? "BLOODMAN.Rolls.Success" : "BLOODMAN.Rolls.Failure");
-    const xpPath = `system.characteristics.${key}.xp`;
-    const basePath = `system.characteristics.${key}.base`;
-    const growthUpdate = buildGrowthUpdateData({
-      base,
-      success,
-      xpSlots: 3
-    });
-    await this.applyActorUpdate({
-      [basePath]: growthUpdate.nextBase,
-      [xpPath]: growthUpdate.nextXp
-    }, {
-      bloodmanAllowCharacteristicBase: true
-    });
-    foundry.utils.setProperty(this.actor, basePath, growthUpdate.nextBase);
-    foundry.utils.setProperty(this.actor, xpPath, growthUpdate.nextXp);
-
-    roll.toMessage({
-      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      flavor: buildCharacteristicSummaryFlavor({ outcome, characteristicLabel, rollTotal, success }),
-      flags: buildChatRollFlags(CHAT_ROLL_TYPES.EXPERIENCE)
-    });
     this.render(false);
   }
 
@@ -9021,11 +8997,6 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
 
   get token() {
     return this._bloodmanTokenDocument || this.document?.token || null;
-  }
-
-  get isEditable() {
-    if (this.actor?.type === "personnage") return true;
-    return Boolean(super.isEditable);
   }
 
   sanitizeStoredSheetOptions() {
