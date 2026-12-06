@@ -86,11 +86,17 @@ function createCombatFixture() {
   return { gm, player, outsider, actorA, combat, combatantA, combatantB, nextTurnCalls };
 }
 
-function createFakePixi() {
+function createFakePixi({ withEvents = false } = {}) {
   class Container {
     constructor() {
       this.children = [];
       this.parent = null;
+      this.handlers = {};
+      if (withEvents) {
+        this.on = (eventName, handler) => {
+          this.handlers[eventName] = handler;
+        };
+      }
     }
 
     addChild(child) {
@@ -105,26 +111,34 @@ function createFakePixi() {
       return child;
     }
 
-    destroy() {
+    destroy(options) {
       this.destroyed = true;
+      if (options?.children) for (const child of this.children) child.destroy?.(options);
     }
   }
 
-  class Sprite extends Container {
-    constructor(texture) {
+  class Graphics extends Container {
+    constructor() {
       super();
-      this.texture = texture;
-      this.handlers = {};
-      this.anchor = {
-        set: (x, y) => {
-          this.anchorX = x;
-          this.anchorY = y;
-        }
-      };
+      this.circles = [];
     }
 
-    on(eventName, handler) {
-      this.handlers[eventName] = handler;
+    lineStyle() {
+      return this;
+    }
+
+    beginFill(color, alpha) {
+      this.fill = { color, alpha };
+      return this;
+    }
+
+    drawCircle(x, y, radius) {
+      this.circles.push({ x, y, radius, ...this.fill });
+      return this;
+    }
+
+    endFill() {
+      return this;
     }
   }
 
@@ -139,9 +153,8 @@ function createFakePixi() {
 
   return {
     Container,
-    Sprite,
-    Rectangle,
-    Texture: { from: path => ({ path }) }
+    Graphics,
+    Rectangle
   };
 }
 
@@ -316,6 +329,121 @@ async function runConcurrencyTests() {
   assert.deepEqual(await Promise.all([staleReset, staleRequest]), [false, false]);
   assert.equal(stateWrites, beforeStale, "Queued work for an old turn cannot alter its actions after a turn change");
   assert.equal(await consumeController.handleConsumeCombatActionMarkerRequest(payload, ownerContext), false);
+}
+
+// The pellets of the combatant whose turn it is breathe, any pellet grows under the mouse, a spent one
+// shrinks away and a pellet given back for a new turn pops in. Time and frames are driven by hand.
+async function runMotionTests() {
+  const { gm, combat, combatantA, combatantB } = createCombatFixture();
+  const PIXI = createFakePixi({ withEvents: true });
+  const makeToken = id => {
+    const token = new PIXI.Container();
+    token.id = id;
+    token.w = 100;
+    token.h = 100;
+    token.document = { id };
+    return token;
+  };
+  const tokenA = makeToken("token-a");
+  const tokenB = makeToken("token-b");
+  combatantA.token.object = tokenA;
+  combatantB.token.object = tokenB;
+  for (const combatant of [combatantA, combatantB]) {
+    await combatant.setFlag("bloodman", TOKEN_ACTION_MARKER_FLAG, { simpleAvailable: true, complexAvailable: true });
+  }
+  let time = 1000;
+  const ticker = {
+    callbacks: new Set(),
+    add(callback) { this.callbacks.add(callback); },
+    remove(callback) { this.callbacks.delete(callback); }
+  };
+  const frame = ms => {
+    time += ms;
+    for (const callback of [...ticker.callbacks]) callback();
+  };
+  const gameValue = { user: gm, combat, combats: { get: () => combat } };
+  const tokens = { "token-a": tokenA, "token-b": tokenB };
+  const controller = createTokenActionMarkerController({
+    getGame: () => gameValue,
+    getCanvas: () => ({
+      tokens: { placeables: [tokenA, tokenB], get: id => tokens[id] || null },
+      scene: { dimensions: { size: 100 }, tokens: { get: id => tokens[id] || null } }
+    }),
+    getPixi: () => PIXI,
+    getTicker: () => ticker,
+    now: () => time,
+    prefersReducedMotion: () => false,
+    isCurrentUserPrimaryPrivilegedOperator: () => true,
+    advanceCombatTurn: async () => false
+  });
+  const pelletOf = (token, action) => token.__bloodmanActionMarkerContainer?.children
+    .find(child => child.name === `bloodman-action-marker-${action}`) || null;
+
+  // Turn of A: A's pellets breathe with their halo, B's stay still and no frame is spent on them.
+  assert.equal(controller.refreshTokenActionMarkers(tokenA), true);
+  assert.equal(controller.refreshTokenActionMarkers(tokenB), true);
+  frame(600);
+  const simpleA = pelletOf(tokenA, "simple");
+  assert.ok(simpleA.scale.x > 1.05 && simpleA.scale.x <= 1.14 + 1e-9);
+  assert.ok(simpleA.children[0].alpha > 0);
+  const simpleB = pelletOf(tokenB, "simple");
+  assert.equal(simpleB.scale.x, 1);
+  assert.equal(simpleB.children[0].alpha, 0);
+
+  // Foundry refreshes tokens all the time: an unchanged group is kept.
+  const groupA = tokenA.__bloodmanActionMarkerContainer;
+  assert.equal(controller.refreshTokenActionMarkers(tokenA), true);
+  assert.equal(tokenA.__bloodmanActionMarkerContainer, groupA);
+
+  // Mouse over B's simple pellet: it grows to 1.35 and glows, then comes back when the mouse leaves.
+  const groupB = tokenB.__bloodmanActionMarkerContainer;
+  groupB.handlers.pointermove({ x: simpleB.x, y: simpleB.y });
+  frame(80);
+  assert.ok(simpleB.scale.x > 1 && simpleB.scale.x < 1.35);
+  frame(100);
+  assert.ok(Math.abs(simpleB.scale.x - 1.35) < 1e-9);
+  assert.equal(simpleB.children[0].alpha, 1);
+  assert.equal(pelletOf(tokenB, "complex").scale.x, 1);
+  groupB.handlers.pointerleave({});
+  frame(200);
+  assert.equal(simpleB.scale.x, 1);
+
+  // A spends the simple action: its pellet leaves the group, shrinks away on the token, then is gone.
+  await combatantA.setFlag("bloodman", TOKEN_ACTION_MARKER_FLAG, { simpleAvailable: false, complexAvailable: true });
+  assert.equal(controller.refreshTokenActionMarkers(tokenA), true);
+  assert.equal(simpleA.parent, tokenA);
+  assert.equal(pelletOf(tokenA, "simple"), null);
+  assert.ok(pelletOf(tokenA, "complex"));
+  frame(175);
+  assert.ok(simpleA.scale.x < 1 && simpleA.alpha < 1);
+  frame(200);
+  assert.equal(simpleA.destroyed, true);
+  assert.equal(tokenA.children.includes(simpleA), false);
+
+  // Both spent: nothing left on A. Given back for a new turn: they pop in from nothing.
+  await combatantA.setFlag("bloodman", TOKEN_ACTION_MARKER_FLAG, { simpleAvailable: false, complexAvailable: false });
+  assert.equal(controller.refreshTokenActionMarkers(tokenA), false);
+  frame(400);
+  assert.equal(tokenA.__bloodmanActionMarkerContainer, null);
+  await combatantA.setFlag("bloodman", TOKEN_ACTION_MARKER_FLAG, { simpleAvailable: true, complexAvailable: true });
+  assert.equal(controller.refreshTokenActionMarkers(tokenA), true);
+  assert.ok(pelletOf(tokenA, "simple").scale.x < 0.1);
+  frame(300);
+  assert.ok(pelletOf(tokenA, "simple").scale.x >= 1);
+
+  // Turn of B: A's pellets stop breathing, B's start.
+  combat.turn = 1;
+  combat.combatant = combatantB;
+  controller.refreshTokenActionMarkers(tokenA);
+  controller.refreshTokenActionMarkers(tokenB);
+  frame(600);
+  assert.equal(pelletOf(tokenA, "simple").scale.x, 1);
+  assert.ok(pelletOf(tokenB, "simple").scale.x > 1);
+
+  // The combat ends: nothing is left to animate.
+  controller.clearAllTokenActionMarkers();
+  frame(16);
+  assert.equal(ticker.callbacks.size, 0);
 }
 
 async function run() {
@@ -568,13 +696,18 @@ async function run() {
     assert.equal(container.hitArea.width > 0, true);
     const simpleSprite = container.children.find(sprite => sprite.name === "bloodman-action-marker-simple");
     assert.ok(simpleSprite);
-    // Red complex gear above, green simple gear below it, both on the right.
+    // Red complex pellet above, green simple pellet below it, both on the right.
     const complexSprite = container.children.find(sprite => sprite.name === "bloodman-action-marker-complex");
     assert.ok(complexSprite);
     assert.equal(complexSprite.y < simpleSprite.y, true);
     assert.equal(simpleSprite.x > complexSprite.x, true);
-    assert.deepEqual(Object.keys(simpleSprite.handlers), ["pointertap"]);
-    simpleSprite.handlers.pointertap({ pointerType: "touch", stopPropagation() {}, preventDefault() {} });
+    // A round pellet in the action colour, about a third larger than the old gears (radius 50 -> 18.5 px).
+    const simpleDisc = simpleSprite.children.at(-1).circles[0];
+    assert.equal(simpleDisc.color, 0x22c33a);
+    assert.equal(simpleDisc.radius, 18.5 / 2);
+    assert.equal(complexSprite.children.at(-1).circles[0].color, 0xe04848);
+    assert.equal(typeof simpleSprite.pointertap, "function");
+    simpleSprite.pointertap({ pointerType: "touch", stopPropagation() {}, preventDefault() {} });
     await waitForQueuedPromise();
     assert.equal(combatantA.flags.bloodman[TOKEN_ACTION_MARKER_FLAG].simpleAvailable, false);
     const rerenderedContainer = tokenObject.__bloodmanActionMarkerContainer;
@@ -584,6 +717,7 @@ async function run() {
     await waitForQueuedPromise();
     assert.equal(combatantA.flags.bloodman[TOKEN_ACTION_MARKER_FLAG].complexAvailable, false);
     await runConcurrencyTests();
+    await runMotionTests();
   });
 }
 

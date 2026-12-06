@@ -2755,8 +2755,6 @@ async function applyActorItemTransferFromSocket(payload = {}) {
 const tokenActionMarkerController = createTokenActionMarkerController({
   systemId: SYSTEM_ID,
   systemSocket: SYSTEM_SOCKET,
-  simpleIconPath: `systems/${SYSTEM_ID}/images/action-simple-gear.svg`,
-  complexIconPath: `systems/${SYSTEM_ID}/images/action-complex-gear.svg`,
   getGame: () => game,
   getCanvas: () => canvas,
   getPixi: () => globalThis.PIXI,

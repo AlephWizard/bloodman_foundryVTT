@@ -4,11 +4,24 @@ export const TOKEN_ACTION_SIMPLE = "simple";
 export const TOKEN_ACTION_COMPLEX = "complex";
 
 const MARKER_CONTAINER_PROPERTY = "__bloodmanActionMarkerContainer";
-const DEFAULT_MARKER_SIZE_MIN = 12;
-const DEFAULT_MARKER_SIZE_MAX = 22;
-// Two small gears on the top-right edge of the token: complex action (red) at 60 degrees above the
+const MARKER_MOTION_PROPERTY = "__bloodmanActionMarkerMotion";
+const MARKER_SIZE_RATIO = 0.37;
+const DEFAULT_MARKER_SIZE_MIN = 16;
+const DEFAULT_MARKER_SIZE_MAX = 29;
+// Two round pellets on the top-right edge of the token: complex action (red) at 60 degrees above the
 // horizontal, simple action (green) at 30 degrees. Each keeps its place when the other one is spent.
 const MARKER_ANGLES = Object.freeze({ simple: -30, complex: -60 });
+const MARKER_COLORS = Object.freeze({ simple: 0x22c33a, complex: 0xe04848 });
+// The pellets of the combatant whose turn it is breathe: they swell softly with a halo. Any pellet grows
+// and glows under the mouse, a spent one shrinks away and a new one pops in.
+const BREATH_PERIOD_MS = 2400;
+const BREATH_SCALE = 0.14;
+const HOVER_SCALE = 1.35;
+const HOVER_FADE_MS = 140;
+const EXIT_DURATION_MS = 350;
+const APPEAR_DURATION_MS = 260;
+// Soft halo: rings that fade outwards (radius factor, opacity), drawn under the pellet.
+const HALO_RINGS = Object.freeze([[1.6, 0.1], [1.4, 0.16], [1.22, 0.24]]);
 
 function normalizeBoolean(value, fallback = true) {
   if (value === true || value === false) return value;
@@ -148,9 +161,41 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, numeric));
 }
 
-function getSpriteTexture(PIXIClass, iconPath) {
-  if (typeof PIXIClass?.Texture?.from === "function") return PIXIClass.Texture.from(iconPath);
-  return iconPath;
+function drawCircle(graphics, radius, color, alpha, outline = null) {
+  if (typeof graphics?.beginFill === "function") {
+    // PIXI 7, the version Foundry ships.
+    graphics.lineStyle?.(outline ? outline.width : 0, outline?.color ?? 0, outline?.alpha ?? 1);
+    graphics.beginFill(color, alpha);
+    graphics.drawCircle(0, 0, radius);
+    graphics.endFill();
+    return true;
+  }
+  if (typeof graphics?.circle === "function") {
+    graphics.circle(0, 0, radius).fill({ color, alpha });
+    if (outline) graphics.stroke({ width: outline.width, color: outline.color, alpha: outline.alpha });
+    return true;
+  }
+  return false;
+}
+
+function setDisplayScale(displayObject, value) {
+  if (typeof displayObject?.scale?.set === "function") displayObject.scale.set(value, value);
+  else if (displayObject) displayObject.scale = { x: value, y: value };
+}
+
+function getDisplayScale(displayObject) {
+  const value = Number(displayObject?.scale?.x);
+  return Number.isFinite(value) ? value : 1;
+}
+
+function easeOutBack(progress) {
+  const c1 = 1.70158;
+  const shifted = progress - 1;
+  return 1 + (c1 + 1) * shifted ** 3 + c1 * shifted ** 2;
+}
+
+function easeInOutQuad(progress) {
+  return progress < 0.5 ? 2 * progress * progress : 1 - ((-2 * progress + 2) ** 2) / 2;
 }
 
 function makeInteractive(displayObject) {
@@ -189,25 +234,27 @@ function getPointerLocalPosition(event, displayObject) {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
 
+function findMarkerTarget(event, container, targets, { fallbackToFirst = false } = {}) {
+  const local = getPointerLocalPosition(event, container);
+  if (!local) return fallbackToFirst ? targets[0] || null : null;
+  let target = null;
+  let best = Infinity;
+  for (const entry of targets) {
+    const distance = Math.hypot(local.x - entry.x, local.y - entry.y);
+    if (distance <= entry.reach && distance < best) {
+      best = distance;
+      target = entry;
+    }
+  }
+  return target;
+}
+
 function attachMarkerGroupPointerHandler(container, targets, handler) {
   if (!container || !Array.isArray(targets) || typeof handler !== "function") return;
   const wrapped = event => {
     event?.stopPropagation?.();
     event?.preventDefault?.();
-    const local = getPointerLocalPosition(event, container);
-    let target = null;
-    if (local) {
-      let best = Infinity;
-      for (const entry of targets) {
-        const distance = Math.hypot(local.x - entry.x, local.y - entry.y);
-        if (distance <= entry.reach && distance < best) {
-          best = distance;
-          target = entry;
-        }
-      }
-    } else {
-      target = targets[0];
-    }
+    const target = findMarkerTarget(event, container, targets, { fallbackToFirst: true });
     if (target?.action) handler(target.action);
   };
   if (typeof container.on === "function") {
@@ -217,24 +264,43 @@ function attachMarkerGroupPointerHandler(container, targets, handler) {
   container.pointertap = wrapped;
 }
 
-function createMarkerSprite({ PIXIClass, iconPath, size, x, y = 0, action, onClick }) {
-  const texture = getSpriteTexture(PIXIClass, iconPath);
-  const SpriteClass = PIXIClass?.Sprite;
-  const sprite = typeof SpriteClass === "function"
-    ? new SpriteClass(texture)
-    : null;
-  if (!sprite) return null;
-  if (sprite.anchor?.set) sprite.anchor.set(0.5, 0.5);
-  sprite.width = size;
-  sprite.height = size;
-  sprite.x = x;
-  sprite.y = y;
-  sprite.name = `bloodman-action-marker-${action}`;
-  makeInteractive(sprite);
-  // No hit area on the sprite itself (its texture size is only known once the SVG is loaded): the
-  // gear's own bounds are used, and the group around both gears picks the nearest one.
-  attachPointerHandler(sprite, () => onClick(action));
-  return sprite;
+// The pellet under the mouse, by the same nearest-pellet rule as the click.
+function attachMarkerGroupHoverHandler(container, targets, handler) {
+  if (typeof container?.on !== "function" || !Array.isArray(targets) || typeof handler !== "function") return;
+  container.on("pointermove", event => handler(findMarkerTarget(event, container, targets)?.action || ""));
+  container.on("pointerleave", () => handler(""));
+}
+
+function createMarkerPellet({ PIXIClass, size, x, y = 0, action, onClick }) {
+  const GraphicsClass = PIXIClass?.Graphics;
+  if (typeof PIXIClass?.Container !== "function" || typeof GraphicsClass !== "function") return null;
+  const color = MARKER_COLORS[action] ?? 0xffffff;
+  const radius = size / 2;
+  const pellet = new PIXIClass.Container();
+  const halo = new GraphicsClass();
+  for (const [factor, alpha] of HALO_RINGS) drawCircle(halo, radius * factor, color, alpha);
+  halo.alpha = 0;
+  const disc = new GraphicsClass();
+  drawCircle(disc, radius, color, 1, { width: Math.max(1, size * 0.07), color: 0x000000, alpha: 0.4 });
+  pellet.addChild(halo);
+  pellet.addChild(disc);
+  pellet.x = x;
+  pellet.y = y;
+  pellet.name = `bloodman-action-marker-${action}`;
+  pellet[MARKER_MOTION_PROPERTY] = {
+    action,
+    halo,
+    breathing: false,
+    hovered: false,
+    hoverLevel: 0,
+    appearStart: null,
+    exitStart: null,
+    exitFromScale: 1,
+    lastTime: null
+  };
+  makeInteractive(pellet);
+  attachPointerHandler(pellet, () => onClick(action));
+  return pellet;
 }
 
 export function normalizeTokenActionMarkerState(value = null) {
@@ -286,13 +352,14 @@ export function canUserControlCombatantActionMarker(combatant, user, {
 export function createTokenActionMarkerController({
   systemId = "bloodman",
   systemSocket = "system.bloodman",
-  simpleIconPath = "systems/bloodman/images/action-simple-gear.svg",
-  complexIconPath = "systems/bloodman/images/action-complex-gear.svg",
   actionFlag = TOKEN_ACTION_MARKER_FLAG,
   activeTurnFlag = TOKEN_ACTION_MARKER_ACTIVE_FLAG,
   getGame = () => globalThis.game,
   getCanvas = () => globalThis.canvas,
   getPixi = () => globalThis.PIXI,
+  getTicker = () => globalThis.foundry?.canvas?.animation?.CanvasAnimation?.ticker || globalThis.canvas?.app?.ticker || null,
+  now = () => (typeof globalThis.performance?.now === "function" ? globalThis.performance.now() : Date.now()),
+  prefersReducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches),
   socketEmit = () => false,
   hasSocket = () => false,
   isCurrentUserPrimaryPrivilegedOperator = () => Boolean(getGame()?.user?.isGM),
@@ -311,6 +378,109 @@ export function createTokenActionMarkerController({
   const combatOperationQueues = new WeakMap();
   const autoAdvanceInFlight = new WeakMap();
   const lastAutoAdvanceTurnKeys = new WeakMap();
+  const movingPellets = new Set();
+  // The actions last drawn on each token, so a pellet given back for a new turn can pop in.
+  const lastDrawnActions = new WeakMap();
+  let motionCallback = null;
+
+  function startMotion() {
+    if (motionCallback) return;
+    const ticker = getTicker();
+    if (typeof ticker?.add !== "function") return;
+    motionCallback = () => stepMotion();
+    ticker.add(motionCallback);
+  }
+
+  function stopMotion() {
+    if (!motionCallback) return;
+    getTicker()?.remove?.(motionCallback);
+    motionCallback = null;
+  }
+
+  // One frame of a pellet. Returns "moving" while it still changes, "idle" once it rests, and "done"
+  // when a spent pellet has finished shrinking away.
+  function applyPelletMotion(pellet, time) {
+    const motion = pellet?.[MARKER_MOTION_PROPERTY];
+    if (!motion) return "idle";
+    if (motion.exitStart != null) {
+      const progress = Math.min(1, Math.max(0, (time - motion.exitStart) / EXIT_DURATION_MS));
+      setDisplayScale(pellet, motion.exitFromScale * (1 - easeInOutQuad(progress)));
+      pellet.alpha = 1 - progress;
+      return progress >= 1 ? "done" : "moving";
+    }
+    const elapsed = motion.lastTime == null ? 0 : Math.max(0, time - motion.lastTime);
+    motion.lastTime = time;
+    const hoverTarget = motion.hovered ? 1 : 0;
+    const hoverStep = motion.reducedMotion ? 1 : elapsed / HOVER_FADE_MS;
+    motion.hoverLevel = hoverTarget > motion.hoverLevel
+      ? Math.min(hoverTarget, motion.hoverLevel + hoverStep)
+      : Math.max(hoverTarget, motion.hoverLevel - hoverStep);
+    const breath = motion.breathing
+      ? 0.5 - 0.5 * Math.cos(((time % BREATH_PERIOD_MS) / BREATH_PERIOD_MS) * Math.PI * 2)
+      : 0;
+    let scale = 1 + BREATH_SCALE * breath;
+    scale += (HOVER_SCALE - scale) * motion.hoverLevel;
+    let appearing = false;
+    if (motion.appearStart != null) {
+      const progress = Math.min(1, Math.max(0, (time - motion.appearStart) / APPEAR_DURATION_MS));
+      scale *= easeOutBack(progress);
+      if (progress >= 1) motion.appearStart = null;
+      else appearing = true;
+    }
+    setDisplayScale(pellet, scale);
+    if (motion.halo) motion.halo.alpha = Math.max(breath, motion.hoverLevel);
+    return motion.breathing || appearing || motion.hoverLevel !== hoverTarget ? "moving" : "idle";
+  }
+
+  function stepMotion() {
+    const time = now();
+    for (const pellet of movingPellets) {
+      if (!pellet || pellet.destroyed || !pellet.parent) {
+        movingPellets.delete(pellet);
+        continue;
+      }
+      const result = applyPelletMotion(pellet, time);
+      if (result === "moving") continue;
+      movingPellets.delete(pellet);
+      if (result === "done") {
+        pellet.parent?.removeChild?.(pellet);
+        pellet.destroy?.({ children: true });
+      }
+    }
+    if (!movingPellets.size) stopMotion();
+  }
+
+  function trackPellet(pellet) {
+    const motion = pellet?.[MARKER_MOTION_PROPERTY];
+    if (!motion) return;
+    motion.lastTime = null;
+    if (applyPelletMotion(pellet, now()) !== "moving") return;
+    movingPellets.add(pellet);
+    startMotion();
+  }
+
+  // A spent pellet leaves its group and shrinks away on the token, so the new group can be drawn at once.
+  function retirePellet(token, container, pellet) {
+    const motion = pellet?.[MARKER_MOTION_PROPERTY];
+    if (!motion || prefersReducedMotion() || typeof getTicker()?.add !== "function") return;
+    container.removeChild?.(pellet);
+    pellet.x += Number(container.x || 0);
+    pellet.y += Number(container.y || 0);
+    pellet.zIndex = container.zIndex;
+    pellet.eventMode = "none";
+    pellet.interactive = false;
+    pellet.cursor = null;
+    motion.exitFromScale = getDisplayScale(pellet);
+    motion.exitStart = now();
+    token.addChild?.(pellet);
+    trackPellet(pellet);
+  }
+
+  function getLiveMarkerContainer(token) {
+    const container = token?.[MARKER_CONTAINER_PROPERTY] || null;
+    if (!container || container.destroyed || container.parent !== token) return null;
+    return container;
+  }
 
   function queueCombatOperation(combat, operation) {
     if (!combat || typeof combat !== "object") return Promise.resolve(false);
@@ -466,15 +636,39 @@ export function createTokenActionMarkerController({
 
   function renderTokenActionMarkers(token, combatant, combat) {
     const PIXIClass = getPixi();
-    if (!PIXIClass?.Container || !PIXIClass?.Sprite) return false;
+    if (!PIXIClass?.Container || !PIXIClass?.Graphics) return false;
     const state = getCombatantState(combatant);
-    const entries = [
-      state.simpleAvailable ? { action: TOKEN_ACTION_SIMPLE, iconPath: simpleIconPath } : null,
-      state.complexAvailable ? { action: TOKEN_ACTION_COMPLEX, iconPath: complexIconPath } : null
+    const actions = [
+      state.simpleAvailable ? TOKEN_ACTION_SIMPLE : null,
+      state.complexAvailable ? TOKEN_ACTION_COMPLEX : null
     ].filter(Boolean);
 
+    const gridSize = getTokenGridSize(token, getCanvas());
+    const tokenWidth = Number(token?.w || token?.width || gridSize);
+    const tokenHeight = Number(token?.h || token?.height || gridSize);
+    const radius = Math.min(tokenWidth, tokenHeight) / 2;
+    const size = clamp(radius * MARKER_SIZE_RATIO, DEFAULT_MARKER_SIZE_MIN, DEFAULT_MARKER_SIZE_MAX);
+    const reducedMotion = prefersReducedMotion();
+    const breathing = !reducedMotion && isActiveCombatant(combat, combatant);
+    const combatantId = getCombatantId(combatant);
+    const lastDrawn = lastDrawnActions.get(token) || null;
+    const sameCombatant = lastDrawn?.combatantId === combatantId;
+    lastDrawnActions.set(token, { combatantId, actions });
+
+    // Foundry refreshes a token very often (hover, movement): an unchanged group is kept, so its pellets
+    // keep their hover and their breathing.
+    const layoutKey = [combatantId, actions.join("+"), size, tokenWidth, tokenHeight, breathing, reducedMotion].join("|");
+    const previous = getLiveMarkerContainer(token);
+    if (previous && previous.__bloodmanLayoutKey === layoutKey) return true;
+
+    if (previous && previous.__bloodmanCombatantId === combatantId) {
+      for (const pellet of [...(previous.children || [])]) {
+        const motion = pellet?.[MARKER_MOTION_PROPERTY];
+        if (motion && !actions.includes(motion.action)) retirePellet(token, previous, pellet);
+      }
+    }
     destroyMarkerContainer(token);
-    if (!entries.length) return false;
+    if (!actions.length) return false;
 
     const container = new PIXIClass.Container();
     container.name = "bloodman-action-markers";
@@ -482,36 +676,36 @@ export function createTokenActionMarkerController({
     container.zIndex = 10_000;
     makeInteractive(container);
 
-    const gridSize = getTokenGridSize(token, getCanvas());
-    const tokenWidth = Number(token?.w || token?.width || gridSize);
-    const tokenHeight = Number(token?.h || token?.height || gridSize);
-    const radius = Math.min(tokenWidth, tokenHeight) / 2;
-    const size = clamp(radius * 0.28, DEFAULT_MARKER_SIZE_MIN, DEFAULT_MARKER_SIZE_MAX);
     // On the edge of the round image, but inside the token square: Foundry ignores clicks outside it.
     const distance = Math.min((radius - size / 2) / Math.sin(Math.PI / 3), radius * 1.05);
     container.x = tokenWidth / 2;
     container.y = tokenHeight / 2;
 
     const markerHitTargets = [];
-    entries.forEach(entry => {
-      const angle = (MARKER_ANGLES[entry.action] ?? -45) * Math.PI / 180;
+    actions.forEach(action => {
+      const angle = (MARKER_ANGLES[action] ?? -45) * Math.PI / 180;
       const x = distance * Math.cos(angle);
       const y = distance * Math.sin(angle);
-      markerHitTargets.push({ action: entry.action, x, y, reach: size * 0.75 });
-      const sprite = createMarkerSprite({
+      markerHitTargets.push({ action, x, y, reach: size * 0.75 });
+      const pellet = createMarkerPellet({
         PIXIClass,
-        iconPath: entry.iconPath,
         size,
         x,
         y,
-        action: entry.action,
+        action,
         onClick: clickedAction => {
           void consumeCombatantActionMarker(combatant, clickedAction).catch(error => {
             logger?.warn?.("[bloodman] action marker click failed", error);
           });
         }
       });
-      if (sprite) container.addChild(sprite);
+      if (!pellet) return;
+      const motion = pellet[MARKER_MOTION_PROPERTY];
+      motion.breathing = breathing;
+      motion.reducedMotion = reducedMotion;
+      // A pellet given back for a new turn pops in; the first drawing of the token does not.
+      if (sameCombatant && !reducedMotion && !lastDrawn.actions.includes(action)) motion.appearStart = now();
+      container.addChild(pellet);
     });
     const xs = markerHitTargets.map(target => target.x);
     const ys = markerHitTargets.map(target => target.y);
@@ -529,13 +723,24 @@ export function createTokenActionMarkerController({
         logger?.warn?.("[bloodman] action marker click failed", error);
       });
     });
+    attachMarkerGroupHoverHandler(container, markerHitTargets, hoveredAction => {
+      for (const pellet of container.children || []) {
+        const motion = pellet?.[MARKER_MOTION_PROPERTY];
+        if (!motion || motion.hovered === (motion.action === hoveredAction)) continue;
+        motion.hovered = motion.action === hoveredAction;
+        trackPellet(pellet);
+      }
+    });
 
     if (!container.children?.length) {
       container.destroy?.({ children: true });
       return false;
     }
+    container.__bloodmanLayoutKey = layoutKey;
+    container.__bloodmanCombatantId = combatantId;
     token.addChild?.(container);
     token[MARKER_CONTAINER_PROPERTY] = container;
+    for (const pellet of [...container.children]) trackPellet(pellet);
     return true;
   }
 

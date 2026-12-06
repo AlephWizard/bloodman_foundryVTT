@@ -35,6 +35,7 @@
 - Rations : UTILISABLE est toujours sur OUI (verrouillé sur la fiche), pour garder le bouton MANGER.
 - Aptitudes : MONTRER AU MJ reste sur une aptitude qui n'est pas utilisable. Une aptitude utilisable prévient le MJ avec UTILISER.
 - Fenêtre d'achat : elle montre les dégâts, le soin, les PA, la catégorie et le chargeur de tout objet, plus seulement des armes, soins et protections.
+- Combat : les engrenages vert et rouge des actions, sur les jetons, deviennent des pastilles rondes un peu plus grosses. Les pastilles du jeton dont c'est le tour respirent doucement avec un petit halo, celles des autres jetons restent fixes. Sous la souris, une pastille grossit et brille. Au clic, l'action est dépensée et la pastille rétrécit puis s'efface. Au tour suivant, les pastilles rendues réapparaissent en grossissant. Rien ne bouge si l'ordinateur demande de réduire les animations.
 
 ## 0.20.0 (4 décembre 2026)
 
