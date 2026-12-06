@@ -39,6 +39,7 @@
 - Panneau BLOODMAN du MJ : le nombre de dés du chaos se tape directement dans sa case, de 0 à 100. Entrée valide, Échap annule. Quand le nombre change, il roule jusqu'à sa nouvelle valeur, et la case s'allume en rouge quand il monte, en blanc quand il baisse.
 - Panneau BLOODMAN : quand un joueur ajoute un dé du chaos avec une relance, une petite bulle « +1 » avec le nom de son personnage sort de la case.
 - Panneau BLOODMAN : les boutons s'enfoncent sous le clic, et une bulle d'aide explique chacun au survol.
+- Panneau BLOODMAN : version sombre, de la même taille. Le panneau et ses boutons sont noirs avec un liseré rouge sang, et la case des dés du chaos est noire avec le chiffre en blanc. Sous la souris, chaque bouton grossit un peu et s'entoure d'un halo rouge, comme MODE VENTE avec son doré.
 - PNJ boss seul : ses PV max ne comptent plus que les personnages joueurs du même niveau que lui, sur une carte à plusieurs niveaux. Ils sont recalculés quand un joueur ou le boss change de niveau, arrive ou part.
 
 ## 0.20.0 (4 décembre 2026)

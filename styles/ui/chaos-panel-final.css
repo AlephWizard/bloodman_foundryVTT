@@ -438,6 +438,81 @@
   transition-duration: 60ms !important;
 }
 
+/* Dark version: black panel, black buttons with a blood-red edge. Under the mouse a button grows and
+   glows red, like MODE VENTE grows and glows gold. Same size as before. */
+#bm-chaos-dice {
+  border-color: #3a2a2a !important;
+  background: #070606 !important;
+}
+
+#bm-chaos-dice.is-active {
+  border-color: #d63c3c !important;
+}
+
+#bm-chaos-dice .bm-chaos-btn,
+#bm-chaos-dice .bm-chaos-xp-btn,
+#bm-chaos-dice .bm-chaos-full-pv-btn,
+#bm-chaos-dice .bm-chaos-full-pp-btn {
+  border: 1px solid #7a1f1f !important;
+  background: #120c0c !important;
+  color: #f1e6e4 !important;
+  box-shadow: none !important;
+  transition: transform 110ms ease, filter 110ms ease, background-color 110ms ease, border-color 110ms ease, color 110ms ease, box-shadow 110ms ease !important;
+}
+
+#bm-chaos-dice .bm-chaos-xp-btn:hover,
+#bm-chaos-dice .bm-chaos-full-pv-btn:hover,
+#bm-chaos-dice .bm-chaos-full-pp-btn:hover,
+#bm-chaos-dice .bm-chaos-xp-btn:focus-visible,
+#bm-chaos-dice .bm-chaos-full-pv-btn:focus-visible,
+#bm-chaos-dice .bm-chaos-full-pp-btn:focus-visible {
+  border-color: #d63c3c !important;
+  background: #1c0f0f !important;
+  color: #ffffff !important;
+  transform: scale(1.06);
+  box-shadow: 0 0 8px rgba(214, 60, 60, 0.7) !important;
+}
+
+/* The small square + and − grow a little more, so the change shows on them too. */
+#bm-chaos-dice .bm-chaos-btn:hover,
+#bm-chaos-dice .bm-chaos-btn:focus-visible {
+  border-color: #d63c3c !important;
+  background: #1c0f0f !important;
+  color: #ffffff !important;
+  transform: scale(1.14);
+  box-shadow: 0 0 8px rgba(214, 60, 60, 0.7) !important;
+}
+
+#bm-chaos-dice .bm-chaos-icon {
+  border: 1px solid #4a1c1c !important;
+  background: #0d0909 !important;
+}
+
+#bm-chaos-dice input.bm-chaos-value {
+  color: #ffffff !important;
+}
+
+#bm-chaos-dice .bm-chaos-icon:hover {
+  background: #140d0d !important;
+  border-color: #d63c3c !important;
+  box-shadow: 0 0 6px rgba(214, 60, 60, 0.45) !important;
+}
+
+#bm-chaos-dice .bm-chaos-icon:focus-within {
+  background: #1c0f0f !important;
+  border-color: #d63c3c !important;
+  box-shadow: 0 0 8px rgba(214, 60, 60, 0.7) !important;
+}
+
+#bm-chaos-dice.is-chaos-up input.bm-chaos-value {
+  color: #ff6b63 !important;
+}
+
+#bm-chaos-dice .bm-chaos-bubble.is-down {
+  background: #f1e6e4;
+  color: #120c0c;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #bm-chaos-dice,
   #bm-chaos-dice *,
