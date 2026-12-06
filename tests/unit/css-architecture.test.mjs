@@ -88,6 +88,7 @@ function run() {
     "styles/dialogs/dialogs.css",
     "styles/actors/actor-sheet.css",
     "styles/actors/actor-sheet-lists.css",
+    "styles/actors/actor-sheet-motion.css",
     "styles/items/item-sheet.css",
     "styles/base/visual-refinements.css"
   ], "System manifest should load leaf styles directly in facade cascade order");
@@ -113,7 +114,8 @@ function run() {
 
   assert.deepEqual(parseCssImports(readText("styles/actor-personnage.css")), [
     "./actors/actor-sheet.css",
-    "./actors/actor-sheet-lists.css"
+    "./actors/actor-sheet-lists.css",
+    "./actors/actor-sheet-motion.css"
   ]);
 
   assert.deepEqual(parseCssImports(readText("styles/item-unified.css")), [

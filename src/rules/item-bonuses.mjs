@@ -4,6 +4,7 @@ export function createItemBonusRules({
   resourceBonusItemTypes = new Set(),
   isActorItemLinkedChild = () => false,
   computeItemCharacteristicBonusTotals = () => ({}),
+  computeItemCharacteristicBonusSources = () => ({}),
   computeItemResourceBonusTotals = () => ({ pv: 0, pp: 0 }),
   toCheckboxBoolean = value => Boolean(value)
 } = {}) {
@@ -27,6 +28,19 @@ export function createItemBonusRules({
     });
   }
 
+  // The items behind each characteristic bonus, with their own value.
+  function getItemBonusSources(actor, options = {}) {
+    const filteredItems = Array.isArray(options?.items)
+      ? options.items.filter(Boolean)
+      : getVisibleActorItems(actor);
+    return computeItemCharacteristicBonusSources({
+      items: filteredItems,
+      characteristics,
+      characteristicBonusItemTypes,
+      isBonusEnabled: value => toCheckboxBoolean(value, false)
+    });
+  }
+
   function getItemResourceBonusTotals(actor, options = {}) {
     const filteredItems = Array.isArray(options?.items)
       ? options.items.filter(Boolean)
@@ -40,6 +54,7 @@ export function createItemBonusRules({
   return {
     getVisibleActorItems,
     getItemBonusTotals,
+    getItemBonusSources,
     getItemResourceBonusTotals
   };
 }

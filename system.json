@@ -35,6 +35,7 @@
     "styles/dialogs/dialogs.css",
     "styles/actors/actor-sheet.css",
     "styles/actors/actor-sheet-lists.css",
+    "styles/actors/actor-sheet-motion.css",
     "styles/items/item-sheet.css",
     "styles/base/visual-refinements.css"
   ],

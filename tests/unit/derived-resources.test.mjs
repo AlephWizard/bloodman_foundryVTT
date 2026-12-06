@@ -6,6 +6,7 @@ import {
   computeArchetypeCharacteristicBonus,
   computeDerivedPvMax,
   computeItemCharacteristicBonusTotals,
+  computeItemCharacteristicBonusSources,
   computeNormalizedMoveGauge,
   computeItemResourceBonusTotals,
   computeItemResourceBonusUpdateData,
@@ -124,6 +125,23 @@ function run() {
     isBonusEnabled: value => value === true
   });
   assert.deepEqual(lockedTotals, { PHY: 2, ESP: 0, MOU: -1 });
+
+  // The bubble of a characteristic names each item behind its bonus, with the same locks.
+  const sources = computeItemCharacteristicBonusSources({
+    items: [
+      { name: "Hache", type: "arme", system: { characteristicBonusEnabled: true, characteristicBonusToggles: { ESP: false }, characteristicBonuses: { PHY: 2, ESP: 1 } } },
+      { name: "Squelette en titane", type: "armure", system: { characteristicBonusEnabled: false, characteristicBonusToggles: { MOU: true }, characteristicBonuses: { PHY: 4, MOU: -2 } } },
+      { name: "Potion", type: "consommable", system: { characteristicBonusEnabled: true, characteristicBonuses: { PHY: 50 } } }
+    ],
+    characteristics,
+    characteristicBonusItemTypes: types,
+    isBonusEnabled: value => value === true
+  });
+  assert.deepEqual(sources, {
+    PHY: [{ name: "Hache", value: 2 }],
+    ESP: [],
+    MOU: [{ name: "Squelette en titane", value: -2 }]
+  });
 
   // Rule of the game: the weight of an item (inventorySlots) only counts the places it takes in the
   // bag. It never changes MOU; only a MOU value with its lock switched on does.

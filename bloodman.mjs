@@ -59,6 +59,7 @@ import {
 } from "./src/sheets/sheet-dom.mjs";
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionStowedInBag } from "./src/rules/item-bonus-toggles.mjs";
 import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
+import { ROLLING_FIELDS, createSheetMotion } from "./src/ui/sheet-motion.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
 import { attachScrambleHover } from "./src/ui/scramble-hover.mjs";
 import { createTextAutosave } from "./src/ui/text-autosave.mjs";
@@ -190,6 +191,7 @@ import {
   computeArchetypeCharacteristicBonus as ruleComputeArchetypeCharacteristicBonus,
   computeDerivedPvMax,
   computeItemCharacteristicBonusTotals,
+  computeItemCharacteristicBonusSources,
   computeNormalizedMoveGauge,
   computeItemResourceBonusTotals,
   computeItemResourceBonusUpdateData,
@@ -1090,6 +1092,46 @@ async function toggleWorldSellMode() {
   return next;
 }
 
+// A characteristic roll lights up its tile on the open sheets of the actor, once the 3D dice (if any)
+// have landed. A roll hidden from this user shows nothing.
+const pendingSheetRollResults = new Map();
+function playSheetRollResult(message) {
+  const flags = message?.flags?.[SYSTEM_ID] || {};
+  const key = String(flags.characteristicKey || "");
+  const outcome = String(flags.rollOutcome || "");
+  if (!key || !outcome || message?.isContentVisible === false) return;
+  const actor = globalThis.ChatMessage?.getSpeakerActor?.(message.speaker) || null;
+  if (!actor) return;
+  const play = () => {
+    for (const app of collectOpenApplications()) {
+      const appActor = getApplicationDocumentActor(app);
+      if (!appActor || (appActor !== actor && appActor.uuid !== actor.uuid)) continue;
+      if (typeof app.getSheetMotion !== "function") continue;
+      app.getSheetMotion().playResult(getSheetHTMLElement(app), key, outcome);
+    }
+  };
+  const messageId = String(message?.id || "");
+  if (!game?.dice3d || !messageId || !message?.rolls?.length) {
+    play();
+    return;
+  }
+  const timer = setTimeout(() => {
+    pendingSheetRollResults.delete(messageId);
+    play();
+  }, 5000);
+  pendingSheetRollResults.set(messageId, () => {
+    clearTimeout(timer);
+    play();
+  });
+}
+Hooks.on("createChatMessage", message => playSheetRollResult(message));
+Hooks.on("diceSoNiceRollComplete", messageId => {
+  const play = pendingSheetRollResults.get(String(messageId || ""));
+  if (!play) return;
+  pendingSheetRollResults.delete(String(messageId || ""));
+  play();
+});
+
 // Every client: the panel button follows, open player sheets show or hide their SELL buttons, and
 // the players are told.
 function onWorldSellModeChange(value) {
@@ -1329,12 +1371,14 @@ const itemBonusRules = createItemBonusRules({
   resourceBonusItemTypes: ITEM_RESOURCE_BONUS_ITEM_TYPES,
   isActorItemLinkedChild,
   computeItemCharacteristicBonusTotals,
+  computeItemCharacteristicBonusSources,
   computeItemResourceBonusTotals,
   toCheckboxBoolean
 });
 const {
   getVisibleActorItems,
   getItemBonusTotals,
+  getItemBonusSources,
   getItemResourceBonusTotals
 } = itemBonusRules;
 
@@ -4905,6 +4949,7 @@ class BloodmanActorSheet {
 
       const childUpdates = buildSoldItemChildUpdates(soldItem, actor.items, resolveItemLinkState);
       if (childUpdates.length) await applyActorItemLinkUpdates(actor, childUpdates);
+      this.getSheetMotion().noteSold(itemId);
       const deleted = await this.deleteActorItem(soldItem);
       if (!deleted) return false;
 
@@ -6180,6 +6225,7 @@ class BloodmanActorSheet {
 
     const visibleActorItems = getVisibleActorItems(this.actor);
     const itemBonuses = getItemBonusTotals(this.actor, { items: visibleActorItems });
+    const itemBonusSources = getItemBonusSources(this.actor, { items: visibleActorItems });
     const characteristics = CHARACTERISTICS.map(c => {
       const label = t(c.labelKey) || c.key;
       const base = Number(data.actor.system.characteristics?.[c.key]?.base || 0);
@@ -6201,7 +6247,13 @@ class BloodmanActorSheet {
       const signed = value => (value > 0 ? `+${value}` : `−${Math.abs(value)}`);
       const breakdownParts = [`${t("BLOODMAN.Sheet.Breakdown.Base")} ${base}`];
       if (flat) breakdownParts.push(`${t("BLOODMAN.Sheet.Breakdown.States")} ${signed(flat)}`);
-      if (itemBonus) breakdownParts.push(`${t("BLOODMAN.Sheet.Breakdown.Items")} ${signed(itemBonus)}`);
+      // Each item is named with its own bonus ("Titanium skeleton −2"); an item without a name
+      // keeps the word "items".
+      const bonusSources = itemBonusSources[c.key] || [];
+      for (const source of bonusSources) {
+        breakdownParts.push(`${source.name || t("BLOODMAN.Sheet.Breakdown.Items")} ${signed(source.value)}`);
+      }
+      if (itemBonus && !bonusSources.length) breakdownParts.push(`${t("BLOODMAN.Sheet.Breakdown.Items")} ${signed(itemBonus)}`);
       if (profileBonus) breakdownParts.push(`${t("BLOODMAN.Sheet.Breakdown.Archetype")} ${signed(profileBonus)}`);
       const breakdown = `${label} — ${breakdownParts.join(" · ")}${breakdownParts.length > 1 ? ` = ${effective}` : ""}`;
       const showReroll = canUseCharacteristicReroll && activeRerollKey === c.key;
@@ -6799,6 +6851,11 @@ class BloodmanActorSheet {
     this.refreshResourceVisuals(html, { fromRender: true });
     this.animateCharacteristicModifierChanges(html);
     this.animateProgressionChanges(html);
+    // A value typed by the player does not roll; the others roll to their new value.
+    const sheetMotion = this.getSheetMotion();
+    const rollingSelector = ROLLING_FIELDS.map(name => `input[name="${name}"]`).join(", ");
+    html.on("input.bloodmanSheet", rollingSelector, ev => sheetMotion.noteEdit(ev.currentTarget?.name));
+    sheetMotion.afterRender(getHTMLElementFromHtmlLike(html) || getSheetHTMLElement(this));
     this.setupCollapsibleBlocks(html);
     this.queueResourceGaugeRefresh(html);
     this.refreshAutoGrowTextareas(html);
@@ -7422,6 +7479,13 @@ class BloodmanActorSheet {
     }
   }
 
+  // Movement of the sheet (rolling numbers, gliding rows, roll results), remembered from one
+  // drawing to the next.
+  getSheetMotion() {
+    this._bmSheetMotion ||= createSheetMotion();
+    return this._bmSheetMotion;
+  }
+
   // Short animation that survives the renders following a change: started once (start = true), then
   // resumed where it left off on each new display until it is over.
   replayTrackedAnimation(key, element, className, durationMs, start = false) {
@@ -7532,6 +7596,7 @@ class BloodmanActorSheet {
     panel.classList.add("bm-tab-enter");
     clearTimeout(this._bmTabEnterTimer);
     this._bmTabEnterTimer = setTimeout(() => panel.classList.remove("bm-tab-enter"), 320);
+    this.getSheetMotion().playTabCascade(panel);
   }
 
   refreshResourceVisuals(html, { fromRender = false } = {}) {
@@ -9031,12 +9096,19 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
   _replaceHTML(result, content, options) {
     const autosave = this.getTextAutosave();
     const drafts = autosave.captureDrafts(content);
+    // Where the item rows are before the new drawing: they glide from there to their new place.
+    this.getSheetMotion().captureBeforeRender(this.element);
+    // Where the player had scrolled. Foundry cannot keep it: the new HTML has every tab closed,
+    // so the body is too short to hold that position until the open tab comes back below.
+    const bodyScroll = content?.querySelector?.(".sheet-body")?.scrollTop || 0;
     if (typeof super._replaceHTML === "function") {
       autosave.runReplacement(this.element, () => super._replaceHTML(result, content, options));
     }
     // The new HTML has every tab closed: the open tab comes back first, so that the field being
     // typed in is visible and can take its focus back.
     applyActiveSheetTab(content, this._bloodmanActivePrimaryTab || "equipement");
+    const body = bodyScroll > 0 ? content.querySelector(".sheet-body") : null;
+    if (body) body.scrollTop = bodyScroll;
     autosave.restoreDrafts(content, drafts);
   }
 

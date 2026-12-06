@@ -7,7 +7,16 @@
 - Sang sur les jetons : un personnage blessé garde du sang sur son jeton, de plus en plus quand ses PV baissent (rien au-dessus de 85 % de ses PV, le maximum à 0 PV). Le sang s'en va quand il est soigné.
 - Coups sur les jetons : le jeton recule à l'opposé de l'attaquant, s'écrase un peu du côté du coup, puis revient en place comme un ressort. Le chiffre des dégâts saute lui aussi à l'opposé de l'attaquant, retombe et rebondit. Il tremble pour un gros coup, et passe du rouge clair (égratignure) au rouge sombre (coup terrible).
 - Coup fatal (PV qui tombent à 0, ou coup de grâce) : l'arrêt sur le coup dure plus longtemps, puis le coup se joue au ralenti, avec un plus grand éclair, beaucoup plus de sang et une flaque qui s'étend sous le jeton.
-- Le réglage « Bloodman : sang » coupe tout le sang (gouttes, taches au sol et sang sur les jetons) pour le joueur qui le décoche.
+- Traînée de sang : un personnage qui n'a plus qu'un quart de ses PV (ou moins, 0 PV compris) laisse une goutte de sang par case quand son jeton se déplace, allongée dans le sens de la marche. Les gouttes suivent les mêmes règles que les autres taches (jusqu'à la fin du combat, ou une demi-minute hors combat) et tous les joueurs les voient au même endroit. Rien pour un jeton caché, ni pour un jeton qu'on téléporte d'un coup.
+- Le réglage « Bloodman : sang » coupe tout le sang (gouttes, taches au sol, traînées et sang sur les jetons) pour le joueur qui le décoche.
+- Fiches de personnage et PNJ : quand les PV, les PP, l'XP voyage ou l'argent changent, les chiffres roulent comme un compteur jusqu'à la nouvelle valeur, vers le haut quand ça monte et vers le bas quand ça baisse. Un chiffre qu'on vient de taper soi-même ne roule pas.
+- Fiches : un objet qui disparaît se replie au lieu de sauter, et les lignes en dessous glissent doucement à leur nouvelle place. Les lignes qui changent de place glissent aussi.
+- Mode vente : la ligne vendue devient dorée, une pièce s'envole jusqu'au portefeuille, puis l'argent roule vers le haut avec un reflet doré.
+- Jets de caractéristique : après le jet, la case de la caractéristique s'allume sur la fiche, en vert pour une réussite, en rouge pour un échec, en or et un peu plus grosse pour une réussite critique, en rouge qui tremble pour un échec critique. Avec les dés 3D, elle attend que les dés aient fini de rouler. Un jet caché n'allume rien.
+- Fiches : les boutons s'enfoncent légèrement sous le clic. En ouvrant un onglet, ses lignes apparaissent l'une après l'autre en une demi-seconde.
+- Bulle d'une caractéristique : elle nomme maintenant chaque objet qui donne un bonus ou un malus, par exemple « base 60 · Casque +2 · Gants −1 = 61 », au lieu d'un seul total pour tous les objets.
+- Fiches de personnage et PNJ : la fiche ne remonte plus tout en haut à chaque changement (PV, argent, objet retiré, vente, mode vente). Elle reste là où on l'avait laissée.
+- Rien de ces mouvements ne se joue si l'ordinateur demande de réduire les animations.
 
 ## 0.20.0 (4 décembre 2026)
 

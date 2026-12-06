@@ -1188,10 +1188,12 @@ export async function doCharacteristicRoll(actor, key, options = {}) {
   const messageData = {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor,
-    flags: buildChatRollFlags(
-      CHAT_ROLL_TYPES.CHARACTERISTIC,
-      options?.reroll === true ? { chatRollReroll: true } : null
-    )
+    // The characteristic and its result light up its tile on the open sheets (src/ui/sheet-motion.mjs).
+    flags: buildChatRollFlags(CHAT_ROLL_TYPES.CHARACTERISTIC, {
+      characteristicKey: String(key || ""),
+      rollOutcome: critical ? `crit-${critical}` : (success ? "success" : "failure"),
+      ...(options?.reroll === true ? { chatRollReroll: true } : {})
+    })
   };
   // Private rolls use Foundry's own roll modes (GM roll, blind roll).
   await r.toMessage(messageData);

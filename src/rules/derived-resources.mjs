@@ -82,6 +82,39 @@ export function computeItemCharacteristicBonusTotals({
   return totals;
 }
 
+// Same rules as the totals, item by item: for each characteristic, the items that change it and by
+// how much (for the bubble of the sheet, "Titanium skeleton −2" rather than "items −2").
+export function computeItemCharacteristicBonusSources({
+  items,
+  characteristics,
+  characteristicBonusItemTypes,
+  isBonusEnabled
+} = {}) {
+  const sources = {};
+  for (const characteristic of characteristics || []) {
+    const key = String(characteristic?.key || "").trim();
+    if (key) sources[key] = [];
+  }
+  if (!items) return sources;
+  const bonusTypes = characteristicBonusItemTypes instanceof Set
+    ? characteristicBonusItemTypes
+    : new Set(characteristicBonusItemTypes || []);
+  const isEnabled = typeof isBonusEnabled === "function" ? isBonusEnabled : value => Boolean(value);
+  for (const item of items) {
+    const type = String(item?.type || "").trim().toLowerCase();
+    if (!bonusTypes.has(type)) continue;
+    const groupEnabled = Boolean(isEnabled(item?.system?.characteristicBonusEnabled, item));
+    const ownToggles = item?.system?.characteristicBonusToggles;
+    for (const key of Object.keys(sources)) {
+      if (!resolveItemBonusToggle(ownToggles?.[key], groupEnabled)) continue;
+      const value = Number(item?.system?.characteristicBonuses?.[key]);
+      if (!Number.isFinite(value) || value === 0) continue;
+      sources[key].push({ name: String(item?.name || "").trim(), value });
+    }
+  }
+  return sources;
+}
+
 export function computeNormalizedMoveGauge({
   max,
   hasStoredMax,

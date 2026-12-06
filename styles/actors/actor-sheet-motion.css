@@ -1,0 +1,260 @@
+/* Movement on the character sheets (src/ui/sheet-motion.mjs). */
+
+/* Numbers that roll to their new value (PV, PP, travel XP, money). The field keeps its value; a
+   copy drawn over it rolls, then goes away. */
+.bm-sheet .bm-roll {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  pointer-events: none;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2em;
+  z-index: 2;
+}
+
+.bm-sheet input.bm-roll-hidden {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.bm-sheet .bm-roll-col {
+  display: inline-block;
+  height: 1.2em;
+  overflow: hidden;
+  text-align: center;
+  width: var(--bm-roll-w-to, 1ch);
+  animation: bm-roll-width 460ms ease-out var(--bm-roll-delay, 0ms) both;
+}
+
+.bm-sheet .bm-roll-strip {
+  display: flex;
+  flex-direction: column;
+}
+
+.bm-sheet .bm-roll-strip > span {
+  display: block;
+  height: 1.2em;
+  line-height: 1.2em;
+}
+
+.bm-sheet .bm-roll-strip.is-up {
+  animation: bm-roll-up 460ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--bm-roll-delay, 0ms) both;
+}
+
+.bm-sheet .bm-roll-strip.is-down {
+  animation: bm-roll-down 460ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--bm-roll-delay, 0ms) both;
+}
+
+/* PV and PP: the rolling copy pops and changes colour like the field under it. */
+.bm-sheet .bm-gauge.is-rising .bm-roll {
+  animation: bm-gauge-value-gain 720ms ease-out var(--bm-anim-offset, 0ms);
+}
+
+.bm-sheet .bm-gauge.is-falling .bm-roll {
+  animation: bm-gauge-value-loss 720ms ease-out var(--bm-anim-offset, 0ms);
+}
+
+@keyframes bm-roll-width {
+  from {
+    width: var(--bm-roll-w-from, 1ch);
+  }
+  to {
+    width: var(--bm-roll-w-to, 1ch);
+  }
+}
+
+@keyframes bm-roll-up {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-1.2em);
+  }
+}
+
+@keyframes bm-roll-down {
+  from {
+    transform: translateY(-1.2em);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* Money that goes up: a golden glint. */
+.bm-sheet .bm-money-gain :is(.bm-currency-amount, .bm-roll) {
+  animation: bm-money-gain 1100ms ease-out var(--bm-motion-offset, 0ms);
+}
+
+@keyframes bm-money-gain {
+  18% {
+    color: #ffd76a;
+    text-shadow: 0 0 2px #fff3c4, 0 0 9px rgba(255, 196, 64, 0.95), 0 0 18px rgba(255, 170, 40, 0.55);
+  }
+}
+
+/* A removed row folds away; a sold one turns gold first. */
+.bm-sheet .bm-row-ghost {
+  pointer-events: none;
+}
+
+.bm-sheet .bm-row-sold {
+  background: linear-gradient(90deg, rgba(232, 190, 80, 0.38), rgba(232, 190, 80, 0.06));
+  box-shadow: inset 0 0 0 1px rgba(240, 200, 96, 0.7);
+}
+
+/* The coin of a sale, from the SELL button to the wallet (drawn over the whole window). */
+.bm-sale-coin {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  font-size: 18px;
+  color: #ffd76a;
+  text-shadow: 0 0 2px #fff3c4, 0 0 10px rgba(255, 190, 60, 0.95);
+}
+
+/* Result of a characteristic roll on its tile. */
+.bm-sheet .bm-char[class*="bm-roll-result--"] {
+  border-radius: 8px;
+}
+
+.bm-sheet .bm-char.bm-roll-result--success {
+  animation: bm-result-success 1400ms ease-out var(--bm-motion-offset, 0ms);
+}
+
+.bm-sheet .bm-char.bm-roll-result--failure {
+  animation: bm-result-failure 1400ms ease-out var(--bm-motion-offset, 0ms);
+}
+
+.bm-sheet .bm-char.bm-roll-result--crit-success {
+  animation: bm-result-crit-success 1900ms ease-out var(--bm-motion-offset, 0ms);
+}
+
+.bm-sheet .bm-char.bm-roll-result--crit-failure {
+  animation: bm-result-crit-failure 1900ms ease-out var(--bm-motion-offset, 0ms);
+}
+
+.bm-sheet .bm-char.bm-roll-result--success .bm-char-value {
+  animation: bm-result-value-success 1400ms ease-out var(--bm-motion-offset, 0ms);
+}
+
+.bm-sheet .bm-char.bm-roll-result--failure .bm-char-value {
+  animation: bm-result-value-failure 1400ms ease-out var(--bm-motion-offset, 0ms);
+}
+
+.bm-sheet .bm-char.bm-roll-result--crit-success .bm-char-value {
+  animation: bm-result-value-crit-success 1900ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--bm-motion-offset, 0ms);
+}
+
+.bm-sheet .bm-char.bm-roll-result--crit-failure .bm-char-value {
+  animation: bm-result-value-crit-failure 1900ms ease-out var(--bm-motion-offset, 0ms);
+}
+
+@keyframes bm-result-success {
+  15% {
+    background-color: rgba(89, 241, 132, 0.14);
+    box-shadow: 0 0 0 2px rgba(89, 241, 132, 0.85), 0 0 14px 2px rgba(89, 241, 132, 0.45);
+  }
+}
+
+@keyframes bm-result-failure {
+  15% {
+    background-color: rgba(255, 72, 72, 0.14);
+    box-shadow: 0 0 0 2px rgba(255, 72, 72, 0.85), 0 0 14px 2px rgba(255, 72, 72, 0.45);
+  }
+}
+
+@keyframes bm-result-crit-success {
+  12%,
+  40% {
+    background-color: rgba(227, 189, 79, 0.2);
+    box-shadow: 0 0 0 2px rgba(255, 220, 110, 0.95), 0 0 22px 5px rgba(227, 189, 79, 0.6);
+  }
+}
+
+@keyframes bm-result-crit-failure {
+  12%,
+  40% {
+    background-color: rgba(160, 0, 0, 0.28);
+    box-shadow: 0 0 0 2px rgba(255, 40, 40, 0.95), 0 0 22px 5px rgba(200, 0, 0, 0.6);
+  }
+}
+
+@keyframes bm-result-value-success {
+  15% {
+    color: #59f184;
+  }
+}
+
+@keyframes bm-result-value-failure {
+  15% {
+    color: #ff5a5a;
+  }
+}
+
+@keyframes bm-result-value-crit-success {
+  12% {
+    color: #ffe08a;
+    transform: scale(1.28);
+  }
+  40% {
+    color: #ffe08a;
+    transform: scale(1);
+  }
+}
+
+@keyframes bm-result-value-crit-failure {
+  6%,
+  18%,
+  30% {
+    color: #ff3030;
+    transform: translateX(-2px);
+  }
+  12%,
+  24% {
+    color: #ff3030;
+    transform: translateX(2px);
+  }
+  40% {
+    color: #ff3030;
+    transform: translateX(0);
+  }
+}
+
+/* A clicked button sinks a little. */
+.application.bm-actor-window .window-content :is(button, a.char-roll, a[data-action], .item-control):not(:disabled):active,
+.application.bm-item-window .window-content :is(button, a[data-action], .item-control):not(:disabled):active {
+  scale: 0.95;
+}
+
+/* A tab that opens: its rows come in one after the other. */
+.bm-sheet .bm-tab-cascade :is(li[data-item-id], li[data-linked-child-item-id]) {
+  animation: bm-row-cascade 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--bm-row-i, 0) * 22ms);
+}
+
+@keyframes bm-row-cascade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-sheet .bm-roll,
+  .bm-sheet .bm-roll-col,
+  .bm-sheet .bm-roll-strip,
+  .bm-sheet .bm-money-gain :is(.bm-currency-amount, .bm-roll),
+  .bm-sheet .bm-char[class*="bm-roll-result--"],
+  .bm-sheet .bm-char[class*="bm-roll-result--"] .bm-char-value,
+  .bm-sheet .bm-tab-cascade :is(li[data-item-id], li[data-linked-child-item-id]) {
+    animation: none;
+  }
+
+  .application.bm-actor-window .window-content :is(button, a.char-roll, a[data-action], .item-control):active,
+  .application.bm-item-window .window-content :is(button, a[data-action], .item-control):active {
+    scale: none;
+  }
+}

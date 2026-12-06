@@ -424,6 +424,73 @@ function makeToken(id, x, pv) {
   }
 }
 
+// Under a quarter of its PV, a moving token leaves about one drop per square behind it; every
+// client draws the same drops, whatever its frame rate. No trail for a healthy, hidden or
+// teleported token.
+{
+  const makeClient = () => {
+    const primary = new FakeContainer();
+    const tokens = [];
+    const controller = createTokenFeedbackController({
+      getCanvas: () => ({ app: { ticker: { add() {}, remove() {} } }, primary, grid: { size: 100 }, tokens: { placeables: tokens, get: () => null } }),
+      getGame: () => ({ user: { isGM: true }, combat: null }),
+      getPixi: () => FAKE_PIXI,
+      isBreathingEnabled: () => false,
+      prefersReducedMotion: () => false
+    });
+    return { primary, tokens, controller, stains: () => (primary.children[0]?.children || []).filter(stain => !stain.destroyed) };
+  };
+  const realNow = Date.now;
+  let clock = 4_000_000;
+  Date.now = () => clock;
+  try {
+    const walk = (client, token, to, step) => {
+      while (token.x !== to) {
+        token.x = token.x < to ? Math.min(to, token.x + step) : Math.max(to, token.x - step);
+        clock += 16;
+        client.controller.onRefreshToken(token, { refreshPosition: true });
+      }
+    };
+    const a = makeClient();
+    const b = makeClient();
+    const tokenA = makeToken("runner", 0, 10);
+    const tokenB = makeToken("runner", 0, 10);
+    for (const [client, token] of [[a, tokenA], [b, tokenB]]) {
+      token.actor.system.resources.pv.current = 2;
+      client.tokens.push(token);
+      client.controller.onRefreshToken(token, { refreshPosition: true });
+    }
+    clock += 1000;
+    walk(a, tokenA, 350, 7);
+    clock += 1000;
+    walk(b, tokenB, 350, 23);
+    const xs = client => client.stains().map(stain => Math.round(stain.position.x));
+    assert.equal(a.stains().length, 4, "Three squares and a half: a drop at half a square, then one per square");
+    assert.deepEqual(xs(a).map(x => Math.round(x / 10) * 10), [100, 200, 300, 400], "One drop per square, half a square after the start");
+    assert.deepEqual(xs(b), xs(a), "Every client draws the same drops");
+    assert.ok(a.stains().every(stain => Math.abs(stain.position.y - 50) <= 15), "Close to the path");
+
+    const healthy = makeToken("healthy", 0, 10);
+    a.tokens.push(healthy);
+    a.controller.onRefreshToken(healthy, { refreshPosition: true });
+    clock += 1000;
+    walk(a, healthy, 400, 10);
+    assert.equal(a.stains().length, 4, "A token above a quarter of its PV leaves no trail");
+
+    clock += 1000;
+    tokenA.x = 2000;
+    a.controller.onRefreshToken(tokenA, { refreshPosition: true });
+    assert.equal(a.stains().length, 4, "A teleport leaves no trail");
+
+    tokenA.document = { hidden: true, uuid: "" };
+    clock += 1000;
+    walk(a, tokenA, 2400, 10);
+    assert.equal(a.stains().length, 4, "A hidden token leaves no trail");
+  } finally {
+    Date.now = realNow;
+  }
+}
+
 // The knock back goes out fast, springs back a little past its place, and stops.
 assert.equal(knockbackEnvelope(0), 0);
 assert.ok(Math.abs(knockbackEnvelope(0.12) - 1) < 1e-9, "Farthest right after the freeze");

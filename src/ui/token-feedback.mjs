@@ -13,6 +13,8 @@
 // - PV at 0: the character is down, not dead (a second blow kills): the token keeps a little of its
 //   colour, a bit transparent, and still breathes. Dead: fully grey, more transparent, no breathing.
 // - A wounded token keeps some blood on itself, more as its PV go down.
+// - Under a quarter of its PV, a token that moves leaves a few drops behind it, about one per
+//   square of the grid, which stay on the ground like the other stains.
 // - Tokens breathe slowly (client setting, can be turned off).
 // - PV under a quarter: slow red pulse, shown to the GM and the owners only.
 // - Critical roll: a ring spreads around the token, gold for a success, red for a failure.
@@ -22,6 +24,7 @@
 // is where a blow comes from, just before the damage, so every client pushes the token the same way.
 
 import {
+  BLOOD_COLORS,
   bloodDropPosition,
   buildBloodDrops,
   buildSplatShape,
@@ -48,6 +51,12 @@ const NUMBER_MS = 1300;
 const DAMAGE_NUMBER_MS = 1500;
 const HIT_HINT_MS = 4000;
 const DEAD_AFTER_BLOW_MS = 1500;
+// Trail of a badly wounded token: one drop per square, a new move after a short pause, and a jump
+// of several squares in one frame is a teleport (no drops).
+const TRAIL_PV_RATIO = 0.25;
+const TRAIL_SPACING = 1;
+const TRAIL_JUMP = 4;
+const TRAIL_PAUSE_MS = 400;
 const LOW_PV_PERIOD_MS = 1400;
 const BREATH_PERIOD_MS = 3800;
 const BREATH_AMPLITUDE = 0.014;
@@ -192,6 +201,7 @@ export function createTokenFeedbackController({
   const overlays = new Set();
   const highlights = new Map();
   const floor = createBloodFloor({ getCanvas, getPixi });
+  const trails = new Map();
   let floorBusy = false;
   let pulsing = new Set();
   let breathing = new Set();
@@ -309,6 +319,72 @@ export function createTokenFeedbackController({
     for (const stain of stains.slice(0, count)) drawSoakedSplat(graphics, stain.x, stain.y, stain.shape, stain.color, 0.72);
     token.addChildAt(graphics, woundLayerIndex(token));
     wounds.set(key, { graphics, count, width });
+  }
+
+  function gridSize() {
+    const canvas = getCanvas();
+    return Number(canvas?.grid?.size) || Number(canvas?.dimensions?.size) || 100;
+  }
+
+  function bleedsWhenMoving(token) {
+    if (!isBloodEnabled() || token?.document?.hidden) return false;
+    const pv = readPv(token);
+    const current = Number(pv?.current);
+    const max = Number(pv?.max);
+    return Number.isFinite(current) && Number.isFinite(max) && max > 0 && current / max <= TRAIL_PV_RATIO;
+  }
+
+  // One drop of the trail, a little to the side of the path. Its shape comes from its place, so
+  // every client draws the same drop.
+  function dropTrail(token, x, y, angle, grid) {
+    const random = createSeededRandom(hashSeed("trail", tokenKey(token), Math.round(x / 4), Math.round(y / 4)));
+    const side = (random() - 0.5) * grid * 0.3;
+    const radius = grid * (0.03 + (random() * 0.02));
+    const shape = buildSplatShape({ radius, angle, stretch: 1.1 + (random() * 0.5), random });
+    const color = BLOOD_COLORS[Math.floor(random() * BLOOD_COLORS.length) % BLOOD_COLORS.length];
+    const placed = floor.addStain(x - (Math.sin(angle) * side), y + (Math.cos(angle) * side), shape, color, {
+      persistent: isCombatRunning(),
+      alpha: 0.85
+    });
+    if (placed) {
+      floorBusy = true;
+      startTicker();
+    }
+  }
+
+  // Follows a token along its way (Foundry moves it frame by frame) and drops blood at each square.
+  function trackTrail(token) {
+    if (!token || token.isPreview || token.destroyed) return;
+    const key = tokenKey(token);
+    if (!key) return;
+    const center = tokenCenter(token);
+    const time = Date.now();
+    const grid = gridSize();
+    const spacing = grid * TRAIL_SPACING;
+    const last = trails.get(key);
+    if (!last) {
+      trails.set(key, { x: center.x, y: center.y, since: spacing / 2, at: time });
+      return;
+    }
+    const dx = center.x - last.x;
+    const dy = center.y - last.y;
+    const step = Math.hypot(dx, dy);
+    if (!(step >= 0.5)) return;
+    // After a pause, a new move: its first drop half a square from the start, on every client.
+    const since = time - last.at > TRAIL_PAUSE_MS ? spacing / 2 : last.since;
+    const next = { x: center.x, y: center.y, since, at: time };
+    trails.set(key, next);
+    if (step > grid * TRAIL_JUMP || !bleedsWhenMoving(token)) {
+      next.since = spacing / 2;
+      return;
+    }
+    const angle = Math.atan2(dy, dx);
+    let along = spacing - since;
+    while (along <= step) {
+      dropTrail(token, last.x + ((dx / step) * along), last.y + ((dy / step) * along), angle, grid);
+      along += spacing;
+    }
+    next.since = step - (along - spacing);
   }
 
   // The blood on a token follows the token when it is knocked back.
@@ -751,6 +827,7 @@ export function createTokenFeedbackController({
       deadCache.clear();
       hitHints.clear();
       wounds.clear();
+      trails.clear();
       floor.reset();
       for (const token of placeables()) checkToken(token);
     },
@@ -764,6 +841,7 @@ export function createTokenFeedbackController({
         token[BASE_SCALE] = { x: token.mesh.scale.x, y: token.mesh.scale.y };
       }
       if (flags.refreshSize) syncWounds(token);
+      if (flags.refreshPosition) trackTrail(token);
       applyZeroPvState(token);
     },
     onUpdateActor(actor) {
