@@ -22,6 +22,24 @@ function getElementClass(windowRef) {
   return windowRef?.Element || globalThis.Element || null;
 }
 
+// The value box: how long the number rolls to a new value, and how long a "+1 Peter" bubble floats.
+const CHAOS_ROLL_MIN_MS = 180;
+const CHAOS_ROLL_STEP_MS = 70;
+const CHAOS_ROLL_MAX_MS = 700;
+const CHAOS_FLASH_MS = 750;
+const CHAOS_BUBBLE_MS = 1800;
+
+function easeOutCubic(progress) {
+  return 1 - (1 - progress) ** 3;
+}
+
+// What the GM types in the value box: digits only, then 0 to 100. Empty means "no change".
+export function parseTypedChaosValue(text) {
+  const digits = String(text ?? "").replace(/[^0-9]/g, "");
+  if (!digits) return null;
+  return clampChaosValue(Number(digits));
+}
+
 function createRequestId(foundryRef) {
   return foundryRef?.utils?.randomID
     ? foundryRef.utils.randomID()
@@ -51,8 +69,15 @@ export function createChaosDicePanelController({
   getDocument = () => globalThis.document,
   getWindow = () => globalThis.window,
   getFoundry = () => globalThis.foundry,
-  getChatMessage = () => globalThis.ChatMessage
+  getChatMessage = () => globalThis.ChatMessage,
+  prefersReducedMotion = () => Boolean(getWindow()?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
 } = {}) {
+  // The number shown in the box (it rolls towards the setting) and the last value of the setting.
+  let lastChaosValue = null;
+  let shownChaosValue = null;
+  let rollFrame = null;
+  let flashTimer = null;
+
   function getChaosValue() {
     const gameRef = getGame();
     try {
@@ -99,14 +124,96 @@ export function createChaosDicePanelController({
     }).catch(() => null);
   }
 
+  // The GM may be typing in the box: what he types is never overwritten.
+  function writeChaosDisplay(display, value) {
+    shownChaosValue = value;
+    if (!display) return;
+    if (display.tagName === "INPUT" || "value" in display) {
+      if (getDocument()?.activeElement === display) return;
+      display.value = String(value);
+      return;
+    }
+    display.textContent = String(value);
+  }
+
+  function stopChaosRoll() {
+    if (rollFrame == null) return;
+    getWindow()?.cancelAnimationFrame?.(rollFrame);
+    rollFrame = null;
+  }
+
+  // The number rolls one by one to its new value, like the counters of the sheets.
+  function rollChaosDisplay(display, from, to) {
+    stopChaosRoll();
+    const windowRef = getWindow();
+    if (from === to || prefersReducedMotion() || typeof windowRef?.requestAnimationFrame !== "function") {
+      writeChaosDisplay(display, to);
+      return;
+    }
+    const duration = Math.min(CHAOS_ROLL_MAX_MS, CHAOS_ROLL_MIN_MS + CHAOS_ROLL_STEP_MS * Math.abs(to - from));
+    let start = null;
+    const step = time => {
+      if (start == null) start = time;
+      const progress = Math.min(1, Math.max(0, (time - start) / duration));
+      writeChaosDisplay(display, Math.round(from + (to - from) * easeOutCubic(progress)));
+      rollFrame = progress < 1 ? windowRef.requestAnimationFrame(step) : null;
+    };
+    rollFrame = windowRef.requestAnimationFrame(step);
+  }
+
+  // Red light when the chaos grows, white light when it falls.
+  function flashChaosPanel(root, rising) {
+    if (!root?.classList || prefersReducedMotion()) return;
+    const windowRef = getWindow();
+    root.classList.remove("is-chaos-up", "is-chaos-down");
+    void root.offsetWidth;
+    root.classList.add(rising ? "is-chaos-up" : "is-chaos-down");
+    if (flashTimer) windowRef?.clearTimeout?.(flashTimer);
+    flashTimer = windowRef?.setTimeout?.(() => {
+      root.classList.remove("is-chaos-up", "is-chaos-down");
+      flashTimer = null;
+    }, CHAOS_FLASH_MS) ?? null;
+  }
+
   function updateChaosDiceUI(value) {
     const documentRef = getDocument();
     const root = documentRef?.getElementById?.("bm-chaos-dice");
     if (!root) return;
     const chaosValue = clampChaosValue(value);
     const display = root.querySelector?.(".bm-chaos-value");
-    if (display) display.textContent = String(chaosValue);
     root.classList?.toggle?.("is-active", chaosValue > 0);
+    const previous = lastChaosValue;
+    lastChaosValue = chaosValue;
+    if (previous == null) {
+      writeChaosDisplay(display, chaosValue);
+      return;
+    }
+    // The same value told twice (by the GM's own change, then by the setting): nothing more to do.
+    if (previous === chaosValue) {
+      if (rollFrame == null) writeChaosDisplay(display, chaosValue);
+      return;
+    }
+    flashChaosPanel(root, chaosValue > previous);
+    rollChaosDisplay(display, shownChaosValue ?? previous, chaosValue);
+  }
+
+  // "+1 Peter": a player's reroll added a chaos die. A small bubble rises from the value box.
+  function showChaosDeltaBubble(delta, label = "") {
+    const documentRef = getDocument();
+    const root = documentRef?.getElementById?.("bm-chaos-dice");
+    const numeric = Number(delta);
+    if (!root || !Number.isFinite(numeric) || numeric === 0) return null;
+    const bubble = documentRef.createElement?.("span");
+    if (!bubble) return null;
+    const name = String(label || "").trim();
+    bubble.className = `bm-chaos-bubble ${numeric > 0 ? "is-up" : "is-down"}`;
+    bubble.textContent = `${numeric > 0 ? "+" : "−"}${Math.abs(numeric)}${name ? ` ${name}` : ""}`;
+    const box = root.querySelector?.(".bm-chaos-icon");
+    const waiting = root.querySelectorAll?.(".bm-chaos-bubble")?.length || 0;
+    bubble.style.top = `${Math.max(0, Number(box?.offsetTop) || 0) - waiting * 14}px`;
+    root.appendChild?.(bubble);
+    getWindow()?.setTimeout?.(() => bubble.remove?.(), prefersReducedMotion() ? 1200 : CHAOS_BUBBLE_MS);
+    return bubble;
   }
 
   // Sell mode button: lit while the players can sell.
@@ -280,32 +387,33 @@ export function createChaosDicePanelController({
     if (!container) return null;
     container.id = "bm-chaos-dice";
     container.className = "bm-chaos-dice";
-    container.title = translate("BLOODMAN.Settings.ChaosDiceName", "Des du chaos");
     const xpAriaLabel = escapeMarkup(translate("BLOODMAN.Dialogs.VoyageXPGrant.Title", "Attribution XP voyage"));
     const fullPvAriaLabel = escapeMarkup(translate("BLOODMAN.Dialogs.FullPVRestore.Title", "Restauration PV"));
     const fullPpAriaLabel = escapeMarkup(translate("BLOODMAN.Dialogs.FullPPRestore.Title", "Restauration PP"));
-    const plusAriaLabel = escapeMarkup("Augmenter les des du chaos");
-    const minusAriaLabel = escapeMarkup("Diminuer les des du chaos");
+    const plusAriaLabel = escapeMarkup("Ajouter un dé du chaos");
+    const minusAriaLabel = escapeMarkup("Retirer un dé du chaos");
+    const valueAriaLabel = escapeMarkup(translate("BLOODMAN.Settings.ChaosDiceName", "Dés du chaos"));
+    const tip = text => `data-tooltip="${escapeMarkup(text)}" data-tooltip-direction="UP"`;
     const panelTitle = "Bloodman";
     container.innerHTML = `
-    <div class="bm-chaos-panel-header" title="${panelTitle}">
+    <div class="bm-chaos-panel-header">
       <span>${panelTitle}</span>
     </div>
     <div class="bm-chaos-panel-body">
-      <button type="button" class="bm-chaos-xp-btn" aria-label="${xpAriaLabel}">XP</button>
+      <button type="button" class="bm-chaos-xp-btn" aria-label="${xpAriaLabel}" ${tip("Donner de l'XP voyage aux personnages des jetons sélectionnés")}>XP</button>
       <div class="bm-chaos-row">
-        <button type="button" class="bm-chaos-btn bm-chaos-plus" aria-label="${plusAriaLabel}">+</button>
-        <div class="bm-chaos-icon" aria-hidden="true">
-          <img src="${iconSrc}" data-fallback-src="${iconFallbackSrc}" alt="" />
-          <span class="bm-chaos-value">0</span>
+        <button type="button" class="bm-chaos-btn bm-chaos-plus" aria-label="${plusAriaLabel}" ${tip("Ajouter un dé du chaos")}>+</button>
+        <div class="bm-chaos-icon">
+          <img src="${iconSrc}" data-fallback-src="${iconFallbackSrc}" alt="" aria-hidden="true" />
+          <input type="text" class="bm-chaos-value" value="0" inputmode="numeric" maxlength="3" autocomplete="off" spellcheck="false" aria-label="${valueAriaLabel}" ${tip("Dés du chaos. Clique pour taper une valeur de 0 à 100, puis Entrée.")} />
         </div>
-        <button type="button" class="bm-chaos-btn bm-chaos-minus" aria-label="${minusAriaLabel}">-</button>
+        <button type="button" class="bm-chaos-btn bm-chaos-minus" aria-label="${minusAriaLabel}" ${tip("Retirer un dé du chaos")}>-</button>
       </div>
       <div class="bm-chaos-full-row">
-        <button type="button" class="bm-chaos-full-pv-btn" aria-label="${fullPvAriaLabel}">FULL PV</button>
-        <button type="button" class="bm-chaos-full-pp-btn" aria-label="${fullPpAriaLabel}">FULL PP</button>
+        <button type="button" class="bm-chaos-full-pv-btn" aria-label="${fullPvAriaLabel}" ${tip("Rendre tous leurs PV aux personnages des jetons sélectionnés")}>FULL PV</button>
+        <button type="button" class="bm-chaos-full-pp-btn" aria-label="${fullPpAriaLabel}" ${tip("Rendre tous leurs PP aux personnages des jetons sélectionnés")}>FULL PP</button>
       </div>
-      <button type="button" class="bm-chaos-sell-btn" aria-pressed="false">MODE VENTE</button>
+      <button type="button" class="bm-chaos-sell-btn" aria-pressed="false" data-tooltip-direction="UP">MODE VENTE</button>
     </div>
   `;
 
@@ -318,6 +426,7 @@ export function createChaosDicePanelController({
     const minus = container.querySelector?.(".bm-chaos-minus");
     const plus = container.querySelector?.(".bm-chaos-plus");
     const chaosIconImage = container.querySelector?.(".bm-chaos-icon img");
+    const valueInput = container.querySelector?.("input.bm-chaos-value");
 
     chaosIconImage?.addEventListener?.("error", () => {
       if (chaosIconImage.dataset.fallbackApplied === "true") return;
@@ -326,6 +435,47 @@ export function createChaosDicePanelController({
       chaosIconImage.dataset.fallbackApplied = "true";
       chaosIconImage.src = fallbackSrc;
     });
+
+    // The value box: the GM types a number and confirms with Enter (or by leaving the box). Escape gives
+    // the box back its value.
+    if (valueInput) {
+      let cancelled = false;
+      const commit = async () => {
+        const typed = parseTypedChaosValue(valueInput.value);
+        if (cancelled || typed == null) {
+          cancelled = false;
+          valueInput.value = String(getChaosValue());
+          return;
+        }
+        valueInput.value = String(typed);
+        if (typed === getChaosValue()) return;
+        // A typed value shows at once: no roll from the old number.
+        stopChaosRoll();
+        lastChaosValue = typed;
+        shownChaosValue = typed;
+        await setChaosValue(typed);
+      };
+      // Selected after the click that gave the focus, so typing replaces the number.
+      valueInput.addEventListener?.("focus", () => getWindow()?.setTimeout?.(() => valueInput.select?.(), 0));
+      valueInput.addEventListener?.("input", () => {
+        const digits = String(valueInput.value || "").replace(/[^0-9]/g, "").slice(0, 3);
+        if (digits !== valueInput.value) valueInput.value = digits;
+      });
+      valueInput.addEventListener?.("keydown", event => {
+        if (event.key === "Enter") {
+          event.preventDefault?.();
+          valueInput.blur?.();
+        } else if (event.key === "Escape") {
+          event.preventDefault?.();
+          event.stopPropagation?.();
+          cancelled = true;
+          valueInput.blur?.();
+        }
+      });
+      valueInput.addEventListener?.("blur", () => {
+        void commit();
+      });
+    }
 
     minus?.addEventListener?.("click", async () => {
       await requestChaosDelta(-1);
@@ -370,6 +520,7 @@ export function createChaosDicePanelController({
     setChaosValue,
     requestChaosDelta,
     updateChaosDiceUI,
+    showChaosDeltaBubble,
     updateSellModeUI,
     positionChaosDiceUI,
     ensureChaosDiceUI

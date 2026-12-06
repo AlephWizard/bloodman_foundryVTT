@@ -164,17 +164,27 @@ export function buildTokenCombatHooks({
     refreshTokenActionMarkers?.(token);
   }
 
+  // A lone boss's PV max counts the player characters on its level: placing, removing or moving a
+  // player or a lone boss to another level counts again.
+  function affectsBossPlayerCount(tokenDoc) {
+    const actorType = getTokenActorType(tokenDoc);
+    if (actorType === "personnage") return true;
+    if (actorType !== "personnage-non-joueur") return false;
+    const actor = tokenDoc?.actor || (tokenDoc?.actorId ? game.actors?.get(tokenDoc.actorId) : null);
+    return String(actor?.system?.npcRole || "") === "boss-seul";
+  }
+
   async function onCreateToken(tokenDoc) {
     await repairTokenTextureSource(tokenDoc);
     if (!isPrimaryPrivilegedOperator()) return;
-    if (getTokenActorType(tokenDoc) !== "personnage") return;
+    if (!affectsBossPlayerCount(tokenDoc)) return;
     await refreshBossSoloNpcPvMax();
   }
 
   async function onDeleteToken(tokenDoc) {
     removeTokenActionMarkers?.(tokenDoc?.object);
     if (!isPrimaryPrivilegedOperator()) return;
-    if (getTokenActorType(tokenDoc) !== "personnage") return;
+    if (!affectsBossPlayerCount(tokenDoc)) return;
     await refreshBossSoloNpcPvMax();
   }
 
@@ -377,6 +387,9 @@ export function buildTokenCombatHooks({
     if (!isPrimaryPrivilegedOperator()) return;
     if (foundry.utils.getProperty(changes, "name") != null) {
       await syncCombatantNameForToken(tokenDoc);
+    }
+    if (Object.prototype.hasOwnProperty.call(changes || {}, "level") && affectsBossPlayerCount(tokenDoc)) {
+      await refreshBossSoloNpcPvMax();
     }
     const actorType = getTokenActorType(tokenDoc);
     if (!isCharacterLikeActorType(actorType)) return;

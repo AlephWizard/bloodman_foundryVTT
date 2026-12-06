@@ -5,15 +5,16 @@ export const TOKEN_ACTION_COMPLEX = "complex";
 
 const MARKER_CONTAINER_PROPERTY = "__bloodmanActionMarkerContainer";
 const MARKER_MOTION_PROPERTY = "__bloodmanActionMarkerMotion";
-const MARKER_SIZE_RATIO = 0.37;
-const DEFAULT_MARKER_SIZE_MIN = 16;
-const DEFAULT_MARKER_SIZE_MAX = 29;
-// Two round pellets on the top-right edge of the token: complex action (red) at 60 degrees above the
+// The size the old gears had.
+const MARKER_SIZE_RATIO = 0.28;
+const DEFAULT_MARKER_SIZE_MIN = 12;
+const DEFAULT_MARKER_SIZE_MAX = 22;
+// Only the token whose turn it is shows its pellets. Two round pellets on its top-right edge: complex action (red) at 60 degrees above the
 // horizontal, simple action (green) at 30 degrees. Each keeps its place when the other one is spent.
 const MARKER_ANGLES = Object.freeze({ simple: -30, complex: -60 });
 const MARKER_COLORS = Object.freeze({ simple: 0x22c33a, complex: 0xe04848 });
-// The pellets of the combatant whose turn it is breathe: they swell softly with a halo. Any pellet grows
-// and glows under the mouse, a spent one shrinks away and a new one pops in.
+// The pellets breathe: they swell softly with a halo. A pellet grows and glows under the mouse, a spent
+// one shrinks away, and they pop in when the turn comes and shrink away when it passes.
 const BREATH_PERIOD_MS = 2400;
 const BREATH_SCALE = 0.14;
 const HOVER_SCALE = 1.35;
@@ -638,10 +639,13 @@ export function createTokenActionMarkerController({
     const PIXIClass = getPixi();
     if (!PIXIClass?.Container || !PIXIClass?.Graphics) return false;
     const state = getCombatantState(combatant);
-    const actions = [
-      state.simpleAvailable ? TOKEN_ACTION_SIMPLE : null,
-      state.complexAvailable ? TOKEN_ACTION_COMPLEX : null
-    ].filter(Boolean);
+    const active = isActiveCombatant(combat, combatant);
+    const actions = active
+      ? [
+        state.simpleAvailable ? TOKEN_ACTION_SIMPLE : null,
+        state.complexAvailable ? TOKEN_ACTION_COMPLEX : null
+      ].filter(Boolean)
+      : [];
 
     const gridSize = getTokenGridSize(token, getCanvas());
     const tokenWidth = Number(token?.w || token?.width || gridSize);
@@ -649,7 +653,7 @@ export function createTokenActionMarkerController({
     const radius = Math.min(tokenWidth, tokenHeight) / 2;
     const size = clamp(radius * MARKER_SIZE_RATIO, DEFAULT_MARKER_SIZE_MIN, DEFAULT_MARKER_SIZE_MAX);
     const reducedMotion = prefersReducedMotion();
-    const breathing = !reducedMotion && isActiveCombatant(combat, combatant);
+    const breathing = !reducedMotion && active;
     const combatantId = getCombatantId(combatant);
     const lastDrawn = lastDrawnActions.get(token) || null;
     const sameCombatant = lastDrawn?.combatantId === combatantId;
@@ -703,7 +707,7 @@ export function createTokenActionMarkerController({
       const motion = pellet[MARKER_MOTION_PROPERTY];
       motion.breathing = breathing;
       motion.reducedMotion = reducedMotion;
-      // A pellet given back for a new turn pops in; the first drawing of the token does not.
+      // A pellet that comes with a new turn pops in; the first drawing of the token does not.
       if (sameCombatant && !reducedMotion && !lastDrawn.actions.includes(action)) motion.appearStart = now();
       container.addChild(pellet);
     });

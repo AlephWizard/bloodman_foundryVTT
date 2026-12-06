@@ -197,6 +197,7 @@ import {
   computeResourceCharacteristicEffectiveScores,
   computeDerivedResourceSyncUpdateData
 } from "./src/rules/derived-resources.mjs";
+import { countPlayersFacingBoss, findBossTokens } from "./src/rules/boss-player-count.mjs";
 import { buildMovementCombatRules } from "./src/rules/movement-combat.mjs";
 import {
   hasActorUpdatePayload,
@@ -1067,10 +1068,26 @@ const {
   setChaosValue,
   requestChaosDelta,
   updateChaosDiceUI,
+  showChaosDeltaBubble,
   updateSellModeUI,
   positionChaosDiceUI,
   ensureChaosDiceUI
 } = chaosDicePanelController;
+
+// "+1 Peter" on the GM panel when a player's reroll adds a chaos die: the character, or else the player.
+function announceChaosDelta(data, context) {
+  let actor = null;
+  try {
+    const uuid = String(data?.actorUuid || "");
+    actor = (uuid && typeof globalThis.fromUuidSync === "function" ? globalThis.fromUuidSync(uuid) : null)
+      || game.actors?.get(String(data?.actorId || ""))
+      || null;
+  } catch (_error) {
+    actor = null;
+  }
+  const name = String(actor?.name || context?.requester?.name || "").trim();
+  showChaosDeltaBubble(Number(data?.delta), name);
+}
 
 // Sell mode: one switch for the whole world, turned on and off by the GM from the Bloodman panel.
 function isWorldSellModeOn() {
@@ -1790,19 +1807,20 @@ function getActiveNonGMCount() {
   return game.users?.filter(user => user.active && !user.isGM).length || 0;
 }
 
-function getPlayerCountOnScene() {
+// Player characters facing a lone boss: those on its level of the scene (see boss-player-count.mjs).
+function getPlayerCountOnScene(bossActor = null) {
   const scene = globalThis.canvas?.scene || game.scenes?.active;
   if (!scene) {
     const activePlayers = getActiveNonGMCount();
     return Math.max(1, activePlayers);
   }
   const tokens = scene.tokens?.contents || Array.from(scene.tokens || []);
-  let count = 0;
-  for (const token of tokens) {
-    const actorType = token?.actor?.type
-      || (token?.actorId ? game.actors?.get(token.actorId)?.type : "");
-    if (actorType === "personnage") count += 1;
-  }
+  const count = countPlayersFacingBoss({
+    tokens,
+    bossTokens: findBossTokens({ actor: bossActor, tokens }),
+    getActorType: token => token?.actor?.type
+      || (token?.actorId ? game.actors?.get(token.actorId)?.type : "")
+  });
   if (count > 0) return count;
   const activePlayers = getActiveNonGMCount();
   return Math.max(1, activePlayers);
@@ -2311,11 +2329,13 @@ function getProtectionPA(actor) {
 }
 
 function getDerivedPvMax(actor, phyEffective, roleOverride) {
+  const npcRole = (roleOverride ?? actor?.system?.npcRole) || "";
+  const isLoneBoss = actor?.type === "personnage-non-joueur" && npcRole === "boss-seul";
   return computeDerivedPvMax({
     actorType: actor?.type,
-    npcRole: (roleOverride ?? actor?.system?.npcRole) || "",
+    npcRole,
     phyEffective,
-    playerCount: getPlayerCountOnScene()
+    playerCount: isLoneBoss ? getPlayerCountOnScene(actor) : 1
   });
 }
 
@@ -2807,6 +2827,7 @@ const systemSocketHooks = buildSystemSocketHooks({
   rememberChaosRequest,
   setChaosValue,
   getChaosValue,
+  announceChaosDelta,
   handleIncomingDamageRequest,
   logError: (...args) => bmLog.error(...args)
 });
@@ -3801,6 +3822,7 @@ const chatMessageRoutingHooks = buildChatMessageRoutingHooks({
   rememberChaosRequest,
   setChaosValue,
   getChaosValue,
+  announceChaosDelta,
   handleIncomingDamageRequest,
   handleDamageRerollRequest,
   scheduleTransientChatMessageDeletion,

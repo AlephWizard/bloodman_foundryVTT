@@ -379,34 +379,29 @@ async function runMotionTests() {
   const pelletOf = (token, action) => token.__bloodmanActionMarkerContainer?.children
     .find(child => child.name === `bloodman-action-marker-${action}`) || null;
 
-  // Turn of A: A's pellets breathe with their halo, B's stay still and no frame is spent on them.
+  // Turn of A: only A shows its pellets, and they breathe with their halo. B shows nothing.
   assert.equal(controller.refreshTokenActionMarkers(tokenA), true);
-  assert.equal(controller.refreshTokenActionMarkers(tokenB), true);
+  assert.equal(controller.refreshTokenActionMarkers(tokenB), false);
+  assert.equal(tokenB.__bloodmanActionMarkerContainer ?? null, null);
   frame(600);
   const simpleA = pelletOf(tokenA, "simple");
   assert.ok(simpleA.scale.x > 1.05 && simpleA.scale.x <= 1.14 + 1e-9);
   assert.ok(simpleA.children[0].alpha > 0);
-  const simpleB = pelletOf(tokenB, "simple");
-  assert.equal(simpleB.scale.x, 1);
-  assert.equal(simpleB.children[0].alpha, 0);
 
   // Foundry refreshes tokens all the time: an unchanged group is kept.
   const groupA = tokenA.__bloodmanActionMarkerContainer;
   assert.equal(controller.refreshTokenActionMarkers(tokenA), true);
   assert.equal(tokenA.__bloodmanActionMarkerContainer, groupA);
 
-  // Mouse over B's simple pellet: it grows to 1.35 and glows, then comes back when the mouse leaves.
-  const groupB = tokenB.__bloodmanActionMarkerContainer;
-  groupB.handlers.pointermove({ x: simpleB.x, y: simpleB.y });
-  frame(80);
-  assert.ok(simpleB.scale.x > 1 && simpleB.scale.x < 1.35);
-  frame(100);
-  assert.ok(Math.abs(simpleB.scale.x - 1.35) < 1e-9);
-  assert.equal(simpleB.children[0].alpha, 1);
-  assert.equal(pelletOf(tokenB, "complex").scale.x, 1);
-  groupB.handlers.pointerleave({});
+  // Mouse over A's simple pellet: it grows to 1.35 and glows fully, then breathes again when the mouse leaves.
+  groupA.handlers.pointermove({ x: simpleA.x, y: simpleA.y });
+  frame(180);
+  assert.ok(Math.abs(simpleA.scale.x - 1.35) < 1e-9);
+  assert.equal(simpleA.children[0].alpha, 1);
+  assert.ok(pelletOf(tokenA, "complex").scale.x < 1.35);
+  groupA.handlers.pointerleave({});
   frame(200);
-  assert.equal(simpleB.scale.x, 1);
+  assert.ok(simpleA.scale.x <= 1.14 + 1e-9);
 
   // A spends the simple action: its pellet leaves the group, shrinks away on the token, then is gone.
   await combatantA.setFlag("bloodman", TOKEN_ACTION_MARKER_FLAG, { simpleAvailable: false, complexAvailable: true });
@@ -431,13 +426,16 @@ async function runMotionTests() {
   frame(300);
   assert.ok(pelletOf(tokenA, "simple").scale.x >= 1);
 
-  // Turn of B: A's pellets stop breathing, B's start.
+  // Turn of B: A's pellets shrink away, B's pop in and breathe.
   combat.turn = 1;
   combat.combatant = combatantB;
-  controller.refreshTokenActionMarkers(tokenA);
-  controller.refreshTokenActionMarkers(tokenB);
-  frame(600);
-  assert.equal(pelletOf(tokenA, "simple").scale.x, 1);
+  const leaving = pelletOf(tokenA, "simple");
+  assert.equal(controller.refreshTokenActionMarkers(tokenA), false);
+  assert.equal(controller.refreshTokenActionMarkers(tokenB), true);
+  assert.equal(leaving.parent, tokenA);
+  assert.ok(pelletOf(tokenB, "simple").scale.x < 0.1);
+  frame(400);
+  assert.equal(leaving.destroyed, true);
   assert.ok(pelletOf(tokenB, "simple").scale.x > 1);
 
   // The combat ends: nothing is left to animate.
@@ -701,10 +699,10 @@ async function run() {
     assert.ok(complexSprite);
     assert.equal(complexSprite.y < simpleSprite.y, true);
     assert.equal(simpleSprite.x > complexSprite.x, true);
-    // A round pellet in the action colour, about a third larger than the old gears (radius 50 -> 18.5 px).
+    // A round pellet in the action colour, the size of the old gears (radius 50 -> 14 px).
     const simpleDisc = simpleSprite.children.at(-1).circles[0];
     assert.equal(simpleDisc.color, 0x22c33a);
-    assert.equal(simpleDisc.radius, 18.5 / 2);
+    assert.ok(Math.abs(simpleDisc.radius - 7) < 1e-9);
     assert.equal(complexSprite.children.at(-1).circles[0].color, 0xe04848);
     assert.equal(typeof simpleSprite.pointertap, "function");
     simpleSprite.pointertap({ pointerType: "touch", stopPropagation() {}, preventDefault() {} });

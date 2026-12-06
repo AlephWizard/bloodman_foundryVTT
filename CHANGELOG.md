@@ -35,7 +35,11 @@
 - Rations : UTILISABLE est toujours sur OUI (verrouillé sur la fiche), pour garder le bouton MANGER.
 - Aptitudes : MONTRER AU MJ reste sur une aptitude qui n'est pas utilisable. Une aptitude utilisable prévient le MJ avec UTILISER.
 - Fenêtre d'achat : elle montre les dégâts, le soin, les PA, la catégorie et le chargeur de tout objet, plus seulement des armes, soins et protections.
-- Combat : les engrenages vert et rouge des actions, sur les jetons, deviennent des pastilles rondes un peu plus grosses. Les pastilles du jeton dont c'est le tour respirent doucement avec un petit halo, celles des autres jetons restent fixes. Sous la souris, une pastille grossit et brille. Au clic, l'action est dépensée et la pastille rétrécit puis s'efface. Au tour suivant, les pastilles rendues réapparaissent en grossissant. Rien ne bouge si l'ordinateur demande de réduire les animations.
+- Combat : les engrenages vert et rouge des actions deviennent des pastilles rondes, de la même taille. Elles n'apparaissent plus que sur le jeton dont c'est le tour, et respirent doucement avec un petit halo. Sous la souris, une pastille grossit et brille. Au clic, l'action est dépensée et la pastille rétrécit puis s'efface. Quand le tour passe, les pastilles quittent le jeton et apparaissent en grossissant sur le suivant. Rien ne bouge si l'ordinateur demande de réduire les animations.
+- Panneau BLOODMAN du MJ : le nombre de dés du chaos se tape directement dans sa case, de 0 à 100. Entrée valide, Échap annule. Quand le nombre change, il roule jusqu'à sa nouvelle valeur, et la case s'allume en rouge quand il monte, en blanc quand il baisse.
+- Panneau BLOODMAN : quand un joueur ajoute un dé du chaos avec une relance, une petite bulle « +1 » avec le nom de son personnage sort de la case.
+- Panneau BLOODMAN : les boutons s'enfoncent sous le clic, et une bulle d'aide explique chacun au survol.
+- PNJ boss seul : ses PV max ne comptent plus que les personnages joueurs du même niveau que lui, sur une carte à plusieurs niveaux. Ils sont recalculés quand un joueur ou le boss change de niveau, arrive ou part.
 
 ## 0.20.0 (4 décembre 2026)
 

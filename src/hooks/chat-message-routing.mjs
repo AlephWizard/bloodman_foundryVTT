@@ -18,6 +18,7 @@ export function buildChatMessageRoutingHooks({
   rememberChaosRequest,
   setChaosValue,
   getChaosValue,
+  announceChaosDelta,
   handleIncomingDamageRequest,
   handleDamageRerollRequest,
   scheduleTransientChatMessageDeletion,
@@ -121,6 +122,7 @@ export function buildChatMessageRoutingHooks({
         if (!requestId || !wasChaosProcessed(requestId)) {
           if (requestId) rememberChaos(requestId);
           await applyChaosDelta({ getValue: readChaosValue, setValue: applyChaosValue }, delta);
+          announceChaosDelta?.(authorized.data, authorized.context);
         }
       }
       scheduleDeletion(message, 250);

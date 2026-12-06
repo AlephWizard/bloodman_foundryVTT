@@ -25,6 +25,7 @@ export function buildSystemSocketHooks({
   rememberChaosRequest,
   setChaosValue,
   getChaosValue,
+  announceChaosDelta,
   handleIncomingDamageRequest,
   logError = () => {}
 } = {}) {
@@ -146,6 +147,7 @@ export function buildSystemSocketHooks({
         if (requestId && wasChaosRequestProcessed(requestId)) return;
         if (requestId) rememberChaosRequest(requestId);
         await applyChaosDelta({ getValue: getChaosValue, setValue: setChaosValue }, delta);
+        announceChaosDelta?.(data, context);
         return;
       }
       if (data.type !== "applyDamage") return;

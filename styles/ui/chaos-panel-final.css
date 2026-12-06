@@ -309,6 +309,135 @@
   box-shadow: 0 0 10px rgba(230, 194, 90, 0.75) !important;
 }
 
+/* Value box: the GM types the number of chaos dice there. */
+#bm-chaos-dice .bm-chaos-icon {
+  cursor: text;
+}
+
+#bm-chaos-dice input.bm-chaos-value {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #111111 !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+  cursor: text !important;
+  animation: none !important;
+  transition: color 160ms ease !important;
+}
+
+#bm-chaos-dice input.bm-chaos-value::selection {
+  background: #d63c3c;
+  color: #ffffff;
+}
+
+#bm-chaos-dice .bm-chaos-icon:focus-within {
+  background: #ffffff !important;
+  transform: scale(1.06);
+  box-shadow: 0 0 0 1px #d63c3c, 0 0 8px rgba(214, 60, 60, 0.65) !important;
+}
+
+/* The value changes: the box swells with a red light when the chaos grows, dips with a white light
+   when it falls, while the number rolls to its new value. */
+#bm-chaos-dice .bm-chaos-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
+#bm-chaos-dice.is-chaos-up .bm-chaos-icon {
+  animation: bm-chaos-pop 750ms ease-out !important;
+}
+
+#bm-chaos-dice.is-chaos-down .bm-chaos-icon {
+  animation: bm-chaos-dip 750ms ease-out !important;
+}
+
+#bm-chaos-dice.is-chaos-up .bm-chaos-icon::after {
+  box-shadow: 0 0 0 2px #d63c3c, 0 0 14px rgba(214, 60, 60, 0.95);
+  animation: bm-chaos-glow 750ms ease-out;
+}
+
+#bm-chaos-dice.is-chaos-down .bm-chaos-icon::after {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 12px rgba(255, 255, 255, 0.85);
+  animation: bm-chaos-glow 750ms ease-out;
+}
+
+#bm-chaos-dice.is-chaos-up input.bm-chaos-value {
+  color: #c62828 !important;
+}
+
+@keyframes bm-chaos-pop {
+  25% { transform: scale(1.12); }
+}
+
+@keyframes bm-chaos-dip {
+  25% { transform: scale(0.92); }
+}
+
+@keyframes bm-chaos-glow {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* "+1 Peter": a player's reroll added a chaos die. The bubble rises from the value box and fades. */
+#bm-chaos-dice .bm-chaos-bubble {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #d63c3c;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: translate(-50%, 0);
+  animation: bm-chaos-bubble 1800ms ease-out forwards;
+}
+
+#bm-chaos-dice .bm-chaos-bubble.is-down {
+  background: #efefef;
+  color: #111111;
+}
+
+@keyframes bm-chaos-bubble {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.8); }
+  12% { opacity: 1; transform: translate(-50%, -14px) scale(1.05); }
+  70% { opacity: 1; transform: translate(-50%, -26px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -38px) scale(1); }
+}
+
+/* Buttons sink under the click, like on the sheets. */
+#bm-chaos-dice .bm-chaos-btn:active,
+#bm-chaos-dice .bm-chaos-xp-btn:active,
+#bm-chaos-dice .bm-chaos-full-pv-btn:active,
+#bm-chaos-dice .bm-chaos-full-pp-btn:active,
+#bm-chaos-dice .bm-chaos-sell-btn:active {
+  transform: scale(0.92) !important;
+  filter: brightness(0.92) !important;
+  transition-duration: 60ms !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #bm-chaos-dice,
   #bm-chaos-dice *,
@@ -316,6 +445,12 @@
   #bm-chaos-dice *::after {
     animation: none !important;
     transition-duration: 0.001ms !important;
+  }
+
+  #bm-chaos-dice .bm-chaos-bubble {
+    animation: none !important;
+    opacity: 1;
+    transform: translate(-50%, -22px);
   }
 }
 
