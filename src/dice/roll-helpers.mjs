@@ -1532,6 +1532,8 @@ async function applyDamageToTargets(sourceActor, total, options = {}) {
   for (const token of targets) {
     const share = allocations ? Number(allocations[token.id] || 0) : totalDamage;
     if (!Number.isFinite(share) || share <= 0) continue;
+    // Tells every client where the blow comes from, before the damage lands (token animation).
+    globalThis.Hooks?.callAll?.("bloodmanHitIncoming", { target: token, sourceActor });
     if (!canUserProcessPrivilegedRequests(game.user) && hasActivePrivilegedOperator) {
       const ok = await requestDamageFromGM(token, share, {
         ...options,

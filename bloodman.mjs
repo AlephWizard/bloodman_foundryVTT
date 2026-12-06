@@ -2817,6 +2817,9 @@ const systemSocketHooks = buildSystemSocketHooks({
   handleDamageSplitPopupMessage,
   handlePowerUsePopupMessage,
   handleDamageAppliedMessage,
+  handleTokenHitSourceMessage: data => {
+    tokenFeedback.noteHitSource(String(data?.targetTokenUuid || ""), { x: Number(data?.x), y: Number(data?.y) });
+  },
   handleTokenDamageAbsorbedMessage: async data => {
     const actorUuid = String(data?.actorUuid || "");
     const actor = actorUuid && typeof globalThis.fromUuid === "function" ? await globalThis.fromUuid(actorUuid) : null;
@@ -3077,12 +3080,13 @@ Hooks.once("init", () => {
     onChange: () => tokenFeedback.refreshBreathing()
   });
   game.settings.register(SYSTEM_ID, "tokenBlood", {
-    name: "Bloodman : giclée de sang",
-    hint: "Quand un jeton perd des PV, des gouttes de sang jaillissent et retombent autour de lui, plus nombreuses pour un coup plus fort.",
+    name: "Bloodman : sang",
+    hint: "Quand un jeton perd des PV, du sang gicle dans le sens du coup et reste au sol jusqu'à la fin du combat. Un jeton blessé garde aussi du sang sur lui.",
     scope: "client",
     config: true,
     type: Boolean,
-    default: true
+    default: true,
+    onChange: () => tokenFeedback.refreshBlood()
   });
   game.settings.register(SYSTEM_ID, "woundVignette", {
     name: "Bloodman : voile de blessure",
@@ -3095,6 +3099,33 @@ Hooks.once("init", () => {
   });
 });
 Hooks.on("canvasReady", () => tokenFeedback.onCanvasReady());
+// The "dead" status of a killing blow and the end of a combat (its blood fades from the ground).
+Hooks.on("createActiveEffect", effect => {
+  if (effect?.parent?.documentName === "Actor") tokenFeedback.onUpdateActor(effect.parent);
+});
+Hooks.on("deleteActiveEffect", effect => {
+  if (effect?.parent?.documentName === "Actor") tokenFeedback.onUpdateActor(effect.parent);
+});
+Hooks.on("deleteCombat", () => tokenFeedback.onCombatEnd());
+// Where a blow comes from: the attacker's token nearest to the target, told to every client just
+// before the damage so the target is knocked back the same way everywhere.
+Hooks.on("bloodmanHitIncoming", ({ target, sourceActor } = {}) => {
+  const targetToken = target?.object || target;
+  const targetUuid = String(targetToken?.document?.uuid || "");
+  if (!targetUuid || !sourceActor) return;
+  const center = targetToken.center || { x: targetToken.x, y: targetToken.y };
+  const sources = (typeof sourceActor.getActiveTokens === "function" ? sourceActor.getActiveTokens() : [])
+    .filter(token => token && token !== targetToken);
+  if (!sources.length) return;
+  const source = sources.reduce((best, token) => (
+    Math.hypot(token.center.x - center.x, token.center.y - center.y) < Math.hypot(best.center.x - center.x, best.center.y - center.y) ? token : best
+  ));
+  const point = { x: source.center.x, y: source.center.y };
+  tokenFeedback.noteHitSource(targetUuid, point);
+  if (hasSocket()) {
+    socketEmit(SYSTEM_SOCKET, { type: "tokenHitSource", targetTokenUuid: targetUuid, sourceActorUuid: String(sourceActor.uuid || ""), x: point.x, y: point.y });
+  }
+});
 Hooks.on("drawToken", token => tokenFeedback.onDrawToken(token));
 Hooks.on("refreshToken", (token, flags) => tokenFeedback.onRefreshToken(token, flags));
 Hooks.on("updateActor", (actor, _changes, options = {}, userId = "") => {

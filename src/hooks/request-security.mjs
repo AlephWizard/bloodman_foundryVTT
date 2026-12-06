@@ -108,6 +108,13 @@ export async function authorizeSystemRequest(rawData, senderId, gameRef = global
     const actor = await resolveRequestActor({ uuid: data.actorUuid }, gameRef);
     return actor && userOwnsDocument(actor, requester) ? { data, context } : null;
   }
+  // Visual only: where a blow comes from, sent by the attacker just before the damage.
+  if (type === "tokenHitSource") {
+    if (!Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y)) || !String(data.targetTokenUuid || "")) return null;
+    if (isPrivilegedRequester(requester)) return { data, context };
+    const actor = await resolveRequestActor({ uuid: data.sourceActorUuid }, gameRef);
+    return actor && userOwnsDocument(actor, requester) ? { data, context } : null;
+  }
   if (type === "adjustChaosDice") {
     const delta = Number(data.delta);
     if (!Number.isFinite(delta) || delta === 0) return null;

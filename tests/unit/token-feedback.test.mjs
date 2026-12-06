@@ -4,14 +4,18 @@ import {
   breathFactor,
   buildBloodDrops,
   createTokenFeedbackController,
+  damageNumberPath,
   heartbeatIntensity,
   isLowPv,
+  knockbackEnvelope,
   mixColor,
   readCriticalKind,
   resolveBloodDropCount,
+  resolveDamageNumberColor,
   resolveHitIntensity,
   resolveHitTiming,
-  resolvePvFeedback
+  resolvePvFeedback,
+  slowMotionTime
 } from "../../src/ui/token-feedback.mjs";
 
 assert.equal(mixColor(0xffffff, 0xff0000, 0), 0xffffff);
@@ -125,7 +129,7 @@ assert.ok(resolveHitIntensity(5, 0) > 0.2, "Without a maximum the damage alone c
   const heavy = resolveHitTiming("hit", 1);
   assert.ok(light.holdMs >= 40 && light.holdMs < heavy.holdMs && heavy.holdMs <= 120, "The freeze stays very short");
   assert.ok(heavy.duration > light.duration, "A hard blow shakes longer");
-  assert.equal(resolveHitTiming("down", 0.5).duration, 1100 + 130);
+  assert.equal(resolveHitTiming("down", 0.5).duration, Math.round(1100 * 1.4) + 220, "A fatal blow freezes longer and lasts longer");
 }
 
 assert.equal(resolveBloodDropCount(0), 0);
@@ -154,101 +158,297 @@ assert.equal(resolveBloodDropCount(1), 24);
     assert.equal(end.landed, true, "Every drop lands");
     assert.equal(end.lift, 0);
     const reach = Math.hypot(end.x - 50, end.y - 50);
-    assert.ok(reach > 35 && reach < 100, `Stains land around the edge of the token (${reach.toFixed(1)})`);
+    assert.ok(reach > 35 && reach < 110, `Stains land around the edge of the token (${reach.toFixed(1)})`);
     assert.deepEqual(bloodDropPosition(drop, 3), end, "A landed drop stays where it fell");
     quarters.add(`${end.x > 50 ? "E" : "W"}${end.y > 50 ? "S" : "N"}`);
   }
   assert.equal(quarters.size, 4, "Stains fall all around the token, not only below it");
 }
 
-// A blow on a token: freeze at the impact, then the shake, a red flash and a spray of blood; the
-// number is bigger for a hard blow. The token gets its place and size back at the end.
+// Fakes of the PIXI objects used by the blows.
+const created = { graphics: [], texts: [] };
+class FakeText {
+  constructor(label, style) {
+    this.label = label;
+    this.style = style;
+    this.position = { x: 0, y: 0, set(x, y) { this.x = x; this.y = y; } };
+    this.scale = { set() {} };
+    this.anchor = { set() {} };
+    created.texts.push(this);
+  }
+}
+class FakeGraphics {
+  constructor() {
+    this.position = { x: 0, y: 0, set(x, y) { this.x = x; this.y = y; } };
+    this.scale = { x: 1, y: 1, set(x, y = x) { this.x = x; this.y = y; } };
+    this.alpha = 1;
+    this.destroyed = false;
+    this.calls = 0;
+    created.graphics.push(this);
+  }
+  beginFill() {}
+  endFill() {}
+  moveTo() {}
+  lineTo() {}
+  closePath() {}
+  quadraticCurveTo() { this.calls += 1; }
+  drawCircle() { this.calls += 1; }
+  clear() { this.calls = 0; }
+  lineStyle() {}
+  destroy() { this.destroyed = true; }
+}
+class FakeContainer {
+  constructor() {
+    this.children = [];
+    this.destroyed = false;
+  }
+  addChild(child) {
+    child.parent = this;
+    this.children.push(child);
+  }
+  destroy() {
+    this.destroyed = true;
+    for (const child of this.children) child.destroy?.();
+  }
+}
+const FAKE_PIXI = { Text: FakeText, Graphics: FakeGraphics, Container: FakeContainer, BLEND_MODES: { ADD: 1 }, LINE_CAP: { ROUND: "round" } };
+
+function makeToken(id, x, pv) {
+  const mesh = { x: x + 50, y: 80, alpha: 1, tint: 0xffffff, scale: { x: 1, y: 1, set(sx, sy) { this.x = sx; this.y = sy; } } };
+  const refreshes = [];
+  const actor = { system: { resources: { pv: { current: pv, max: pv } } }, statuses: new Set(), getActiveTokens: () => [token] };
+  // Foundry's layers that erase the token picture from what is drawn before them.
+  const voidMesh = { name: "void" };
+  const detectionFilterMesh = { name: "detection" };
+  const token = {
+    id, x, y: 0, visible: true, w: 100, h: 100, mesh, actor, refreshes, voidMesh, detectionFilterMesh, children: [voidMesh, detectionFilterMesh],
+    addChild(child) { child.parent = this; this.children.push(child); },
+    addChildAt(child, index) { child.parent = this; this.children.splice(index, 0, child); },
+    renderFlags: { set: flags => refreshes.push(flags) }
+  };
+  return token;
+}
+
+// A blow from the left: freeze at the impact, knocked back to the right, red flash, blood thrown to
+// the right that lands on the ground under the tokens, blood left on the wounded token, and a dark
+// red number that leaps to the right. The token gets its place and size back at the end.
 {
   let tick = null;
-  const texts = [];
-  const graphics = [];
-  class FakeText {
-    constructor(label, style) {
-      this.label = label;
-      this.style = style;
-      this.position = { y: 0, set(x, y) { this.x = x; this.y = y; } };
-      this.scale = { set() {} };
-      this.anchor = { set() {} };
-      texts.push(this);
-    }
-  }
-  class FakeGraphics {
-    constructor() {
-      this.position = { set() {} };
-      this.scale = { set() {} };
-      this.destroyed = false;
-      this.calls = 0;
-      graphics.push(this);
-    }
-    beginFill() {}
-    endFill() {}
-    drawCircle() { this.calls += 1; }
-    drawEllipse() { this.calls += 1; }
-    clear() { this.calls = 0; }
-    lineStyle() {}
-    destroy() { this.destroyed = true; }
-  }
-  const mesh = { x: 50, y: 80, alpha: 1, tint: 0xffffff, scale: { x: 1, y: 1, set(x, y) { this.x = x; this.y = y; } } };
-  const refreshes = [];
-  const actor = { system: { resources: { pv: { current: 12, max: 12 } } }, getActiveTokens: () => [token] };
-  const token = { id: "t1", visible: true, w: 100, h: 100, mesh, actor, addChild() {}, renderFlags: { set: flags => refreshes.push(flags) } };
+  created.graphics.length = 0;
+  created.texts.length = 0;
+  const { graphics, texts } = created;
+  const primary = new FakeContainer();
+  const token = makeToken("t1", 0, 12);
+  const { mesh, actor, refreshes } = token;
   let bloodOn = true;
   const controller = createTokenFeedbackController({
-    getCanvas: () => ({ app: { ticker: { add(callback) { tick = callback; }, remove() { tick = null; } } }, tokens: { placeables: [token] } }),
-    getPixi: () => ({ Text: FakeText, Graphics: FakeGraphics, BLEND_MODES: { ADD: 1 } }),
+    getCanvas: () => ({ app: { ticker: { add(callback) { tick = callback; }, remove() { tick = null; } } }, primary, tokens: { placeables: [token], get: () => null } }),
+    getGame: () => ({ user: { isGM: true }, combat: null }),
+    getPixi: () => FAKE_PIXI,
     isBreathingEnabled: () => false,
     isBloodEnabled: () => bloodOn,
     prefersReducedMotion: () => false
   });
   controller.onDrawToken(token);
+  assert.equal(token.children.length, 2, "A token with all its PV has no blood on it");
   const realNow = Date.now;
   let clock = 1_000_000;
   Date.now = () => clock;
   try {
+    controller.noteHitSource(token, { x: -100, y: 50 });
     actor.system.resources.pv.current = 6;
     controller.onUpdateActor(actor);
-    assert.equal(texts.at(-1).label, "−6");
-    const bigSize = texts.at(-1).style.fontSize;
-    assert.equal(graphics.length, 2, "A red flash and a spray of blood");
-    assert.equal(graphics[1].blendMode, undefined);
-    assert.equal(graphics[0].blendMode, 1, "The flash adds light");
+    const number = texts.at(-1);
+    assert.equal(number.label, "−6");
+    assert.equal(number.style.fill, resolveDamageNumberColor(1), "A terrible blow gives a dark red number");
+    const bigSize = number.style.fontSize;
+    const flash = graphics.find(g => g.blendMode === 1);
+    assert.ok(flash, "The flash adds light");
+    const blood = graphics.find(g => g !== flash && g.parent === token && token.children.indexOf(g) > 2);
+    assert.ok(blood, "A spray of blood");
+    const wound = token.children[2];
+    assert.ok(wound.calls > 0 && wound !== flash && wound !== blood, "The wounded token keeps blood on itself, above the picture and under its other drawings");
+
     clock += 30;
     tick();
     assert.equal(mesh.tint, 0xff4a4a, "During the freeze the token is fully red");
-    assert.notEqual(mesh.x, 50, "It jolts aside");
+    assert.ok(mesh.x > 50, "It jolts away from the attacker");
+    assert.equal(mesh.y, 80, "Straight along the blow");
     assert.ok(mesh.scale.x > 1, "It swells a little");
+    assert.equal(wound.position.x, mesh.x - 50, "The blood on it follows the token");
     const frozenX = mesh.x;
     clock += 40;
     tick();
     assert.equal(mesh.x, frozenX, "It holds still during the freeze");
+    clock += 100;
+    tick();
+    assert.ok(mesh.x > frozenX, "Then it is knocked back further");
+    assert.ok(number.position.x > 50, "The number leaps away from the attacker");
     clock += 300;
     tick();
-    assert.ok(graphics[1].calls >= 24, "The drops are drawn");
     clock += 5000;
     tick();
     assert.equal(mesh.x, 50);
     assert.equal(mesh.y, 80);
     assert.equal(mesh.scale.x, 1);
+    assert.equal(wound.position.x, 0);
     assert.ok(refreshes.length > 0, "Foundry gets the token back");
-    assert.ok(graphics.every(g => g.destroyed), "Flash and blood are cleaned up");
+    assert.ok(flash.destroyed && blood.destroyed, "Flash and spray are cleaned up");
+    assert.equal(wound.destroyed, false, "The blood on the token stays");
 
-    // A scratch: a smaller number, fewer drops; blood can be turned off.
+    const layer = primary.children[0];
+    assert.ok(layer, "The stains go to a layer on the ground");
+    assert.equal(layer.sortLayer, 650, "Under the tokens");
+    assert.equal(layer.children.length, 24, "Every drop leaves a stain");
+    const right = layer.children.filter(stain => stain.position.x > 50).length;
+    assert.ok(right >= 18, `Most of the blood lands on the far side (${right}/24)`);
+
+    // A scratch: a smaller and lighter number, a little more blood on the token.
     actor.system.resources.pv.current = 5;
     controller.onUpdateActor(actor);
     assert.ok(texts.at(-1).style.fontSize < bigSize, "A scratch gives a smaller number");
+    assert.notEqual(texts.at(-1).style.fill, resolveDamageNumberColor(1), "and a lighter red");
+    assert.ok(wound.destroyed && token.children[2] !== wound && !token.children[2].destroyed, "The blood on the token is drawn again");
+
+    // Blood turned off: only the flash, and no blood on the token.
     bloodOn = false;
     const before = graphics.length;
     actor.system.resources.pv.current = 4;
     controller.onUpdateActor(actor);
     assert.equal(graphics.length, before + 1, "Without blood only the flash is drawn");
+    assert.ok(token.children.filter(child => child.calls > 0 && !child.destroyed && child.blendMode !== 1).every(child => child === texts.at(-1)), "No blood left on the token");
+    clock += 5000;
+    tick();
+
+    // Fatal blow: longer freeze, a pool spreading under the token and much more blood.
+    bloodOn = true;
+    const stainsBefore = layer.children.length;
+    actor.system.resources.pv.current = 0;
+    controller.onUpdateActor(actor);
+    const pool = layer.children.at(-1);
+    assert.equal(layer.children.length, stainsBefore + 1, "The pool lies on the ground at once");
+    assert.equal(pool.scale.x, 0.25, "and starts small");
+    assert.deepEqual([pool.position.x, pool.position.y], [50, 50], "under the token");
+    clock += 150;
+    tick();
+    assert.equal(mesh.tint, 0xff4a4a, "The freeze of a fatal blow is longer");
+    clock += 5000;
+    tick();
+    assert.equal(pool.scale.x, 1, "The pool has spread");
+    assert.equal(layer.children.length, stainsBefore + 1 + 38, "A fatal blow throws much more blood");
+    assert.equal(token.children[2].calls > 0, true, "A token at 0 PV is covered with blood");
+
+    // The killing blow on a token already at 0 PV plays a fatal blow too.
+    const flashes = graphics.filter(g => g.blendMode === 1).length;
+    actor.statuses.add("dead");
+    controller.onUpdateActor(actor);
+    assert.equal(graphics.filter(g => g.blendMode === 1).length, flashes + 1, "The killing blow is shown");
   } finally {
     Date.now = realNow;
   }
+}
+
+// In a combat, without any announced attacker, the blow comes from the token whose turn it is; its
+// stains stay on the ground until the combat ends.
+{
+  let tick = null;
+  const primary = new FakeContainer();
+  const target = makeToken("target", 0, 10);
+  const attacker = makeToken("attacker", 300, 10);
+  const combat = { started: true, scene: null, round: 1, turn: 0, combatant: { tokenId: "attacker" } };
+  let game = { user: { isGM: true }, combat };
+  const controller = createTokenFeedbackController({
+    getCanvas: () => ({ app: { ticker: { add(callback) { tick = callback; }, remove() { tick = null; } } }, primary, tokens: { placeables: [target, attacker], get: id => (id === "attacker" ? attacker : null) } }),
+    getGame: () => game,
+    getPixi: () => FAKE_PIXI,
+    isBreathingEnabled: () => false,
+    prefersReducedMotion: () => false
+  });
+  controller.onDrawToken(target);
+  const realNow = Date.now;
+  let clock = 2_000_000;
+  Date.now = () => clock;
+  try {
+    target.actor.system.resources.pv.current = 6;
+    controller.onUpdateActor(target.actor);
+    clock += 30;
+    tick();
+    assert.ok(target.mesh.x < 50, "Pushed away from the token whose turn it is");
+    clock += 60_000;
+    tick();
+    const layer = primary.children[0];
+    const count = layer.children.length;
+    assert.ok(count > 0 && layer.children.every(stain => !stain.destroyed && stain.alpha === 1), "A minute later the stains are still there");
+    game = { user: { isGM: true }, combat: null };
+    controller.onCombatEnd();
+    clock += 1000;
+    tick();
+    assert.ok(layer.children.every(stain => stain.alpha < 1), "The end of the combat makes them fade");
+    clock += 1500;
+    tick();
+    assert.ok(layer.children.every(stain => stain.destroyed), "then they are gone");
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+// Out of combat the stains fade after about half a minute.
+{
+  let tick = null;
+  const primary = new FakeContainer();
+  const token = makeToken("alone", 0, 10);
+  const controller = createTokenFeedbackController({
+    getCanvas: () => ({ app: { ticker: { add(callback) { tick = callback; }, remove() { tick = null; } } }, primary, tokens: { placeables: [token], get: () => null } }),
+    getGame: () => ({ user: { isGM: true }, combat: null }),
+    getPixi: () => FAKE_PIXI,
+    isBreathingEnabled: () => false,
+    prefersReducedMotion: () => false
+  });
+  controller.onDrawToken(token);
+  const realNow = Date.now;
+  let clock = 3_000_000;
+  Date.now = () => clock;
+  try {
+    token.actor.system.resources.pv.current = 7;
+    controller.onUpdateActor(token.actor);
+    clock += 5000;
+    tick();
+    const stains = primary.children[0].children;
+    assert.ok(stains.length > 0 && stains.every(stain => !stain.destroyed));
+    clock += 40_000;
+    tick();
+    assert.ok(stains.every(stain => stain.destroyed), "Out of combat the stains are gone after a while");
+    assert.equal(tick === null, true, "Nothing left to animate: the ticker stops");
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+// The knock back goes out fast, springs back a little past its place, and stops.
+assert.equal(knockbackEnvelope(0), 0);
+assert.ok(Math.abs(knockbackEnvelope(0.12) - 1) < 1e-9, "Farthest right after the freeze");
+assert.ok(Math.min(...[0.3, 0.4, 0.5, 0.6].map(knockbackEnvelope)) < 0, "It springs back past its place");
+assert.ok(Math.abs(knockbackEnvelope(1)) < 0.02, "and ends at rest");
+
+// Slow motion of a fatal blow: half speed at first, then it catches up and ends on time.
+assert.equal(slowMotionTime(0.2), 0.1);
+assert.ok(Math.abs(slowMotionTime(1) - 1) < 1e-9);
+assert.ok(slowMotionTime(0.4) < slowMotionTime(0.7));
+
+// Damage number: lighter red for a scratch, dark red for a terrible blow; it leaps away from the
+// attacker, bounces, then rises while it fades.
+assert.equal(resolveDamageNumberColor(0.2), 0xff8a7a);
+assert.equal(resolveDamageNumberColor(1), 0xb0000e);
+{
+  const right = damageNumberPath(0.4, 0);
+  assert.ok(right.x > 0.2 && right.y < 0, "Away from the attacker and upwards");
+  assert.equal(damageNumberPath(0.4, null).x, 0, "Straight up without an attacker");
+  const top = damageNumberPath(0.22, null).y;
+  const fallen = damageNumberPath(0.42, null).y;
+  const bounced = damageNumberPath(0.49, null).y;
+  assert.ok(fallen > top && bounced < fallen, "It falls back and bounces");
+  assert.equal(damageNumberPath(0.5, null).alpha, 1);
+  assert.ok(damageNumberPath(1, null).alpha < 1e-9, "Gone at the end");
 }
 
 console.log("token-feedback.test.mjs: OK");

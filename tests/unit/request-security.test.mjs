@@ -41,6 +41,12 @@ async function run() {
     assert.ok(await authorizeSystemRequest({ type: "tokenDamageAbsorbed", actorUuid: "Actor.target" }, "gm"), "The GM announces a 0 on any token");
     assert.ok(await authorizeSystemRequest({ type: "tokenDamageAbsorbed", actorUuid: "Actor.target" }, "other"), "The owner of the target announces its 0");
     assert.equal(await authorizeSystemRequest({ type: "tokenDamageAbsorbed", actorUuid: "Actor.target" }, "player"), null, "Nobody else can announce a 0");
+    const hitSource = { type: "tokenHitSource", targetTokenUuid: "Scene.s.Token.t", sourceActorUuid: "Actor.own", x: 120, y: 80 };
+    assert.ok(await authorizeSystemRequest(hitSource, "player"), "The owner of the attacker says where the blow comes from");
+    assert.ok(await authorizeSystemRequest({ ...hitSource, sourceActorUuid: "Actor.target" }, "gm"), "The GM too, for any attacker");
+    assert.equal(await authorizeSystemRequest({ ...hitSource, sourceActorUuid: "Actor.target" }, "player"), null, "Not for somebody else's attacker");
+    assert.equal(await authorizeSystemRequest({ ...hitSource, x: "far" }, "gm"), null, "Only a real point of the scene");
+    assert.equal(await authorizeSystemRequest({ ...hitSource, targetTokenUuid: "" }, "gm"), null, "Only for a real token");
     assert.equal((await authorizeSystemRequest({ type: "powerUsePopup", actorId: "own", itemId: "power", requesterUserId: "gm" }, "player")).data.requesterUserId, "player");
     const ownPopup = await authorizeSystemRequest({ type: "damageConfigPopup", actorId: "own", requestId: "shared", eventId: "event" }, "player");
     const otherPopup = await authorizeSystemRequest({ type: "damageConfigPopup", actorId: "target", requestId: "shared", eventId: "event" }, "other");

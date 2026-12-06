@@ -39,6 +39,7 @@ async function run() {
     handleReorderActorItemsRequest: async () => calls.push("msg:reorder-item"),
     handleActorItemTransferRequest: async () => calls.push("msg:transfer-item"),
     handleConsumeCombatActionMarkerRequest: async () => calls.push("msg:consume-action-marker"),
+    handleTokenHitSourceMessage: data => calls.push(`msg:hit-source:${data.x}`),
     wasChaosRequestProcessed: id => remembered.has(id),
     rememberChaosRequest: id => {
       remembered.add(id);
@@ -73,6 +74,7 @@ async function run() {
   await deliver({ type: "reorderActorItems" });
   await deliver({ type: "transferActorItem" });
   await deliver({ type: "consumeCombatActionMarker" });
+  await deliver({ type: "tokenHitSource", targetTokenUuid: "Scene.s.Token.t", x: 10, y: 20 });
   await deliver({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
   await deliver({ type: "adjustChaosDice", delta: 3, requestId: "r1" });
   await deliver({ type: "applyDamage" });
@@ -81,6 +83,7 @@ async function run() {
   assert.equal(currentChaos, 13);
 
   privileged = false;
+  await deliver({ type: "tokenHitSource", targetTokenUuid: "Scene.s.Token.t", x: 30, y: 20 });
   await deliver({ type: "rerollDamage" });
   await deliver({ type: "updateVitalResources" });
   await deliver({ type: "consumeCombatActionMarker" });
@@ -102,9 +105,11 @@ async function run() {
     "msg:reorder-item",
     "msg:transfer-item",
     "msg:consume-action-marker",
+    "msg:hit-source:10",
     "chaos:remember:r1",
     "chaos:set:13",
-    "msg:apply-damage"
+    "msg:apply-damage",
+    "msg:hit-source:30"
   ]);
 }
 

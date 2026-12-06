@@ -12,6 +12,7 @@ export function buildSystemSocketHooks({
   handlePowerUsePopupMessage,
   handleDamageAppliedMessage,
   handleTokenDamageAbsorbedMessage,
+  handleTokenHitSourceMessage,
   handleDamageRerollRequest,
   handleVitalResourceUpdateRequest,
   handleActorSheetUpdateRequest,
@@ -42,6 +43,9 @@ export function buildSystemSocketHooks({
   const onTokenDamageAbsorbed = typeof handleTokenDamageAbsorbedMessage === "function"
     ? handleTokenDamageAbsorbedMessage
     : async () => {};
+  const onTokenHitSource = typeof handleTokenHitSourceMessage === "function"
+    ? handleTokenHitSourceMessage
+    : () => {};
   const onDamageReroll = typeof handleDamageRerollRequest === "function"
     ? handleDamageRerollRequest
     : async () => {};
@@ -96,6 +100,10 @@ export function buildSystemSocketHooks({
       }
       if (data.type === "tokenDamageAbsorbed") {
         await onTokenDamageAbsorbed(data);
+        return;
+      }
+      if (data.type === "tokenHitSource") {
+        onTokenHitSource(data);
         return;
       }
       if (data.type === "rerollDamage") {

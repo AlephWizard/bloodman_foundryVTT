@@ -1,5 +1,14 @@
 # Journal des versions
 
+## En préparation (branche developpement)
+
+- Sang sur la carte : les gouttes ont maintenant la forme de vraies taches de sang vues du dessus. Une goutte lente laisse une tache ronde, une goutte rapide une tache allongée avec une pointe et quelques gouttelettes au bout, tournée dans le sens où elle a volé. Le sang gicle à l'opposé de l'attaquant, en éventail, avec quelques gouttes qui partent vers lui. L'attaquant est le jeton qui lance les dégâts, ou à défaut celui dont c'est le tour dans le combat. Sinon le sang part tout autour du jeton, comme avant.
+- Sang sur la carte : les taches restent au sol, sous les jetons, et brunissent en séchant. Pendant un combat elles restent jusqu'à la fin du combat, puis s'effacent en deux secondes. Hors combat elles s'effacent au bout d'une demi-minute. Tous les joueurs voient les mêmes taches au même endroit. Elles disparaissent aussi quand on change de scène.
+- Sang sur les jetons : un personnage blessé garde du sang sur son jeton, de plus en plus quand ses PV baissent (rien au-dessus de 85 % de ses PV, le maximum à 0 PV). Le sang s'en va quand il est soigné.
+- Coups sur les jetons : le jeton recule à l'opposé de l'attaquant, s'écrase un peu du côté du coup, puis revient en place comme un ressort. Le chiffre des dégâts saute lui aussi à l'opposé de l'attaquant, retombe et rebondit. Il tremble pour un gros coup, et passe du rouge clair (égratignure) au rouge sombre (coup terrible).
+- Coup fatal (PV qui tombent à 0, ou coup de grâce) : l'arrêt sur le coup dure plus longtemps, puis le coup se joue au ralenti, avec un plus grand éclair, beaucoup plus de sang et une flaque qui s'étend sous le jeton.
+- Le réglage « Bloodman : sang » coupe tout le sang (gouttes, taches au sol et sang sur les jetons) pour le joueur qui le décoche.
+
 ## 0.20.0 (4 décembre 2026)
 
 - Mode vente pour tous les joueurs. Le MJ l'ouvre et le ferme avec le bouton MODE VENTE, en bas du panneau Bloodman (sous FULL PV, XP, FULL PP). Le bouton devient doré et affiche VENTE OUVERTE tant que la vente dure, et chaque joueur reçoit un message à l'ouverture et à la fermeture. Sur les fiches de personnage joueur, un bandeau doré l'annonce en haut de l'onglet Équipement. Chaque arme, protection, objet, soin ou ration affiche alors un bouton VENDRE avec son prix de vente. Un clic retire l'objet de la fiche, ajoute son prix de vente au portefeuille (Actuel) et l'annonce dans le chat. Les objets « équipé avec » l'objet vendu restent sur la fiche et reprennent leur place habituelle. Un objet sans prix de vente garde un bouton pâle qui explique pourquoi.
