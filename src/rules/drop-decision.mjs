@@ -1,4 +1,5 @@
 import { isSameActor } from "./actor-identity.mjs";
+import { createItemActionRules } from "./item-actions.mjs";
 function defaultToFiniteNumber(value, fallback = 0) {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : Number(fallback) || 0;
@@ -55,15 +56,16 @@ export function createDropDecisionRules({
   const toFinite = typeof toFiniteNumber === "function"
     ? toFiniteNumber
     : defaultToFiniteNumber;
-  const normalizeRollFormula = typeof normalizeRollDieFormula === "function"
-    ? normalizeRollDieFormula
-    : value => String(value || "").trim();
-  const weaponCategory = typeof getWeaponCategory === "function"
-    ? getWeaponCategory
-    : () => "";
   const normalizePositiveInteger = typeof normalizeNonNegativeInteger === "function"
     ? normalizeNonNegativeInteger
     : (value, fallback = 0) => Math.max(0, Math.floor(defaultToFiniteNumber(value, fallback)));
+  // The buy window lists what the item does with the same rule as the sheet, whatever its type.
+  const itemActions = createItemActionRules({
+    normalizeRollDieFormula: typeof normalizeRollDieFormula === "function" ? normalizeRollDieFormula : undefined,
+    normalizeWeaponType: typeof getWeaponCategory === "function"
+      ? value => (String(value ?? "").trim() ? getWeaponCategory(value) : "")
+      : undefined
+  });
   const weaponLoadedAmmo = typeof getWeaponLoadedAmmo === "function"
     ? getWeaponLoadedAmmo
     : () => 0;
@@ -139,26 +141,22 @@ export function createDropDecisionRules({
     if (priceState?.ok && priceState.value > 0) {
       details.push(`Prix unitaire : ${formatCurrency(priceState.value)}`);
     }
-    if (itemType === "arme") {
-      const damageDie = normalizeRollFormula(item.system?.damageDie, "d4");
-      if (damageDie) details.push(`Degats : ${damageDie}`);
-      const kind = weaponCategory(item.system?.weaponType);
-      if (kind === "distance") details.push("Categorie : Distance");
-      if (kind === "corps") details.push("Categorie : Corps a corps");
-      const magazineCapacity = normalizePositiveInteger(item.system?.magazineCapacity, 0);
-      if (magazineCapacity > 0) {
-        const loadedAmmo = weaponLoadedAmmo(item, { fallback: 0 });
-        details.push(`Chargeur : ${loadedAmmo} / ${magazineCapacity}`);
-      }
+    const damageDie = itemActions.resolveItemDamageFormula(item, itemType);
+    if (damageDie) details.push(`Degats : ${damageDie}`);
+    const kind = itemActions.resolveItemWeaponCategory(item, itemType);
+    if (kind === "distance") details.push("Categorie : Distance");
+    if (kind === "corps") details.push("Categorie : Corps a corps");
+    const magazineCapacity = normalizePositiveInteger(item.system?.magazineCapacity, 0);
+    if (kind === "distance" && magazineCapacity > 0) {
+      const loadedAmmo = weaponLoadedAmmo(item, { fallback: 0 });
+      details.push(`Chargeur : ${loadedAmmo} / ${magazineCapacity}`);
     }
-    if (itemType === "soin") {
-      const healDie = normalizeRollFormula(item.system?.healDie, "d4");
-      if (healDie) details.push(`Soin : ${healDie}`);
-    }
-    if (itemType === "protection") {
-      const paValue = Math.max(0, Math.floor(toFinite(item.system?.pa, 0)));
-      details.push(`PA : ${paValue}`);
-    }
+    const healDie = itemActions.resolveItemHealFormula(item, itemType);
+    if (healDie) details.push(`Soin : ${healDie}`);
+    const paValue = Math.max(0, Math.floor(toFinite(item.system?.pa, 0)));
+    const paDefault = itemType === "protection" || paValue !== 0;
+    const paEnabled = item.system?.protectionEnabled == null ? paDefault : Boolean(item.system.protectionEnabled);
+    if (itemType === "protection" || (paEnabled && paValue > 0)) details.push(`PA : ${paValue}`);
     const noteText = sanitizeDropDialogText(resolveItemNote(item), 130);
     if (noteText) details.push(`Note : ${noteText}`);
 

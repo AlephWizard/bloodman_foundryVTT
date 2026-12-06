@@ -8,6 +8,7 @@ import {
   ACTOR_EQUIPMENT_PARTIAL_PATH,
   ACTOR_IDENTITY_PARTIAL_PATH,
   ACTOR_ITEM_CHILDREN_PARTIAL_PATH,
+  ACTOR_ITEM_ACTIONS_PARTIAL_PATH,
   ACTOR_TABS_PARTIAL_PATH,
   ACTOR_TOP_PARTIAL_PATH,
   SYSTEM_ROOT_PATH,
@@ -41,7 +42,8 @@ async function run() {
       ACTOR_IDENTITY_PARTIAL_PATH,
       ACTOR_ABILITIES_PARTIAL_PATH,
       ACTOR_EQUIPMENT_PARTIAL_PATH,
-      ACTOR_ITEM_CHILDREN_PARTIAL_PATH
+      ACTOR_ITEM_CHILDREN_PARTIAL_PATH,
+      ACTOR_ITEM_ACTIONS_PARTIAL_PATH
     ],
     "Template partial registry should list actor partials in preload order"
   );
@@ -83,6 +85,14 @@ async function run() {
       readText(listPartial).includes(`{{> "${ACTOR_ITEM_CHILDREN_PARTIAL_PATH}" parent=this`),
       true,
       `${listPartial} should show "equipped with" children through the shared children partial`
+    );
+  }
+  // Every item row takes its buttons from the same partial, whatever the item type.
+  for (const listPartial of ["templates/partials/actor-equipment.html", "templates/partials/actor-abilities.html", "templates/partials/actor-item-children.html"]) {
+    assert.equal(
+      readText(listPartial).includes(`{{> "${ACTOR_ITEM_ACTIONS_PARTIAL_PATH}" act=this.act`),
+      true,
+      `${listPartial} should show item buttons through the shared actions partial`
     );
   }
   assert.equal(

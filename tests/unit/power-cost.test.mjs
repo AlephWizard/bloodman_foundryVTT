@@ -15,7 +15,8 @@ async function run() {
       { system: { resources: { pp: { current: 12 } } } },
       { type: "arme", system: { powerCostEnabled: true, powerCost: 5 } }
     ),
-    { kind: "skip" }
+    { kind: "apply", cost: 5, current: 12, nextValue: 7 },
+    "Every item type pays its PP cost"
   );
   assert.deepEqual(
     resolvePowerCostUpdatePlan(

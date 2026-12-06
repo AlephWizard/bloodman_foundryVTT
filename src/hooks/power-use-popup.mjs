@@ -74,8 +74,19 @@ export function buildPowerUsePopupHooks({
   const warn = typeof logWarn === "function" ? logWarn : () => {};
   const errorLog = typeof logError === "function" ? logError : () => {};
 
+  // USE tells the GM for every item, whatever its type.
+  const POPUP_ITEM_LABELS = Object.freeze({
+    arme: "Arme",
+    objet: "Objet",
+    ration: "Ration",
+    soin: "Soin",
+    protection: "Protection",
+    aptitude: "Aptitude",
+    pouvoir: "Pouvoir"
+  });
+
   function getPopupItemLabel(itemType) {
-    return String(itemType || "").trim().toLowerCase() === "aptitude" ? "Aptitude" : "Pouvoir";
+    return POPUP_ITEM_LABELS[String(itemType || "").trim().toLowerCase()] || "Pouvoir";
   }
 
   function getPowerUsePopupViewerIds(requesterUserId = "", options = {}) {
@@ -99,7 +110,7 @@ export function buildPowerUsePopupHooks({
   function emitPowerUsePopup(actor, item, options = {}) {
     if (!canUseSocket() || !actor || !item) return false;
     const popupItemType = String(item.type || "").trim().toLowerCase();
-    if (popupItemType !== "pouvoir" && popupItemType !== "aptitude") return false;
+    if (!Object.hasOwn(POPUP_ITEM_LABELS, popupItemType)) return false;
     const currentUser = resolveCurrentUser();
     const requesterUserId = String(currentUser?.id || "").trim();
     const includeRequesterUser = options?.includeRequesterUser === true;
@@ -109,9 +120,13 @@ export function buildPowerUsePopupHooks({
     });
     if (!viewerIds.length) return false;
     const randomId = () => (globalThis.foundry?.utils?.randomID ? globalThis.foundry.utils.randomID() : Math.random().toString(36).slice(2));
-    const powerDamageFormula = item.system?.damageEnabled ? normalizeFormula(item.system?.damageDie, "d4") : "";
+    // The sheet gives the dice it shows; otherwise they are read from the item.
+    const powerDamageFormula = typeof options.damageFormula === "string"
+      ? options.damageFormula
+      : (item.system?.damageEnabled ? normalizeFormula(item.system?.damageDie, "d4") : "");
+    const healFormula = typeof options.healFormula === "string" ? options.healFormula : "";
     const popupItemLabel = getPopupItemLabel(popupItemType);
-    const hasPowerCost = popupItemType === "pouvoir" && parseBooleanFlag(item.system?.powerCostEnabled);
+    const hasPowerCost = parseBooleanFlag(item.system?.powerCostEnabled);
     const payload = {
       type: "powerUsePopup",
       eventId: randomId(),
@@ -131,8 +146,9 @@ export function buildPowerUsePopupHooks({
       powerDescription: String(item.system?.note || item.system?.notes || "").trim(),
       powerCostEnabled: hasPowerCost,
       powerCost: hasPowerCost ? Math.max(0, Math.floor(parseFiniteNumber(item.system?.powerCost, 0))) : 0,
-      damageEnabled: parseBooleanFlag(item.system?.damageEnabled),
+      damageEnabled: Boolean(String(powerDamageFormula || "").trim()),
       damageFormula: String(powerDamageFormula || "").trim(),
+      healFormula: String(healFormula || "").trim(),
       context: {
         fromUseButton: options.fromUseButton === true
       }
@@ -188,13 +204,16 @@ export function buildPowerUsePopupHooks({
     const itemLabel = toSafeHtml(popupItemLabel);
     const damageLabel = toSafeHtml(damageText);
     const costLabel = toSafeHtml(costText);
+    const healFormula = String(data.healFormula || "").trim().toUpperCase();
+    const healLine = healFormula ? `
+    <p><strong>Soin :</strong> ${toSafeHtml(healFormula)}</p>` : "";
     const title = `${toSafeHtml(popupItemLabel)} utilise - ${toSafeHtml(actorName || requesterUserName || "Joueur")}`;
     const content = `<div class="bm-power-use-popup">
     <p><strong>Joueur :</strong> ${requesterLabel}</p>
     <p><strong>Personnage :</strong> ${actorLabel}</p>
     <p><strong>${itemLabel} :</strong> ${powerLabel}</p>
     <p><strong>Cout :</strong> ${costLabel}</p>
-    <p><strong>Degats :</strong> ${damageLabel}</p>
+    <p><strong>Degats :</strong> ${damageLabel}</p>${healLine}
     <p><strong>Description :</strong></p>
     <p>${descriptionHtml || noDescriptionText}</p>
   </div>`;

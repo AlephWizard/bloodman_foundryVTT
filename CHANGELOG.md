@@ -22,8 +22,19 @@
 - Relance de dégâts : la carte « Suivi MJ » de la relance porte « Relance » et « Remplace le coup précédent », pour ne pas additionner les deux cartes en lisant le chat.
 - Relance de dégâts sans MJ connecté : elle est refusée avant de payer les PP quand une cible appartient à quelqu'un d'autre. Avant, les 4 PP étaient perdus.
 - Caractéristiques : une case vidée pour être retapée garde sa valeur, au lieu de passer à 0 (et le personnage à 0 PV). Les nombres à virgule sont arrondis.
-- Armes marquées UTILISABLE (une grenade fumigène par exemple) : elles ont maintenant un bouton UTILISER, dans la liste des armes, dans les objets et sous un autre objet (« équipé avec »). Un clic joue le son de l'arme et retire un usage quand USAGE UNIQUE est activé. Au dernier usage, l'arme quitte la fiche. Avant, rien ne s'affichait. Une arme qui a un dé de dégâts garde son bouton de dégâts, qui retire aussi un usage.
-- Armes sans dé de dégâts écrit, ou avec DÉGÂTS sur NON : plus de faux bouton 1d4 dans la liste des armes (il lançait 1d4 ou affichait seulement « Cette arme n'a pas de dé de dégâts »).
+- Fiches d'objet : chaque réglage marche maintenant de la même façon pour tous les types (arme, objet, protection, soin, ration, aptitude, pouvoir). Le type ne change plus que la couleur et la liste où l'objet se range sur la fiche du personnage.
+- UTILISABLE sur OUI : l'objet a un bouton UTILISER (MANGER pour une ration). Il paie le coût en PP et prévient le MJ. Si l'objet a un dé de dégâts ou de soin, ce dé apparaît après UTILISER, comme pour les pouvoirs. Sans dé, UTILISER joue le son de l'objet et retire un usage. Une grenade fumigène a donc son bouton UTILISER, et disparaît de la fiche à son dernier usage.
+- UTILISABLE sur NON : les dés de dégâts et de soin sont là tout de suite, et le coût en PP est payé au moment du jet.
+- Dégâts et soin : tout objet avec DÉGÂTS sur OUI et un dé écrit a son bouton de dégâts, et tout objet avec SOIN sur OUI a son bouton de soin (1d4 si aucun dé n'est écrit). Un objet avec dégâts peut être relancé comme une arme. Une arme sans dé écrit, ou avec DÉGÂTS sur NON, n'affiche plus de faux bouton 1d4.
+- Bonus de PV et de PP : ils comptent pour tous les types, par exemple une amulette +5 PV. Avant, seuls les aptitudes et les pouvoirs les donnaient.
+- Coût en PP : tous les types le payent. Avant, seuls les pouvoirs.
+- Coût en XP voyage : il est retiré pour tous les types quand on achète ou ajoute l'objet sur un personnage joueur. Passer un objet d'un personnage à un autre ne coûte jamais d'XP voyage.
+- Munitions : un objet coché DISTANCE avec MUN sur OUI utilise les munitions du personnage, avec son chargeur et le bouton RECHARGER, comme une arme. Une arme sans choix reste une arme à distance.
+- Points d'armure et bonus de caractéristiques : ils comptent aussi sur un soin ou une ration. Les PA d'une aptitude ou d'un pouvoir s'affichent sur sa ligne.
+- Protections : UTILISABLE passe une fois sur NON pour toutes les protections du monde, au premier chargement par le MJ (c'était un ancien réglage d'office qui ne servait à rien). Les nouvelles protections commencent aussi sur NON.
+- Rations : UTILISABLE est toujours sur OUI (verrouillé sur la fiche), pour garder le bouton MANGER.
+- Aptitudes : MONTRER AU MJ reste sur une aptitude qui n'est pas utilisable. Une aptitude utilisable prévient le MJ avec UTILISER.
+- Fenêtre d'achat : elle montre les dégâts, le soin, les PA, la catégorie et le chargeur de tout objet, plus seulement des armes, soins et protections.
 
 ## 0.20.0 (4 décembre 2026)
 

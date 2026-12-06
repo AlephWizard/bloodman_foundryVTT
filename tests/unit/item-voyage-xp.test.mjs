@@ -115,12 +115,13 @@ async function run() {
   assert.equal(updateResult, 4);
   assert.equal(getProperty(updateData, VOYAGE_XP_COST_PATH), 4);
 
-  const ignoredUpdate = { system: { xpVoyageCost: "4.2" } };
+  // Every item type can cost voyage XP (the item sheet offers it on all of them).
+  const objectUpdate = { system: { xpVoyageCost: "4.2" } };
   assert.equal(
-    rules.normalizeVoyageXpCostOnUpdate({ type: "objet", system: { xpVoyageCost: 1 } }, ignoredUpdate),
-    undefined
+    rules.normalizeVoyageXpCostOnUpdate({ type: "objet", system: { xpVoyageCost: 1 } }, objectUpdate),
+    4
   );
-  assert.equal(getProperty(ignoredUpdate, VOYAGE_XP_COST_PATH), "4.2");
+  assert.equal(getProperty(objectUpdate, VOYAGE_XP_COST_PATH), 4);
 }
 
 run()

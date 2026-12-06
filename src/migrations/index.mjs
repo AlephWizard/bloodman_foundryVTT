@@ -556,6 +556,55 @@ async function migrationStepRemoveTokenResourceBars() {
   return { updatedTokens: updated, failedUpdates };
 }
 
+// Protections were usable from the start, a setting that did nothing. Every switch of an item now
+// works on every type, so they would all get a USE button: the GM chose to set them all to NO once.
+// World items, items of world actors and items of unlinked tokens.
+export function buildProtectionUsableResetUpdate(itemLike) {
+  const type = String(itemLike?.type || "").trim().toLowerCase();
+  if (type !== "protection") return null;
+  if (itemLike?.system?.useEnabled === false) return null;
+  return { "system.useEnabled": false };
+}
+
+async function migrationStepResetProtectionUsable() {
+  let updatedItems = 0;
+  let failedUpdates = 0;
+  const resetEmbedded = async (actor, origin) => {
+    const updates = [];
+    for (const item of Array.from(actor?.items || [])) {
+      const update = buildProtectionUsableResetUpdate(item);
+      if (update) updates.push({ _id: item.id, ...update });
+    }
+    if (!updates.length) return;
+    try {
+      await actor.updateEmbeddedDocuments("Item", updates, { render: false });
+      updatedItems += updates.length;
+    } catch (error) {
+      failedUpdates += updates.length;
+      bmLog.warn("migration:protection-usable actor failed", { origin, actorId: actor?.id || "", error });
+    }
+  };
+  for (const item of Array.from(game?.items || [])) {
+    const update = buildProtectionUsableResetUpdate(item);
+    if (!update) continue;
+    try {
+      await item.update(update, { render: false });
+      updatedItems += 1;
+    } catch (error) {
+      failedUpdates += 1;
+      bmLog.warn("migration:protection-usable item failed", { itemId: item?.id || "", error });
+    }
+  }
+  for (const actor of Array.from(game?.actors || [])) await resetEmbedded(actor, "world-actor");
+  for (const scene of Array.from(game?.scenes || [])) {
+    for (const token of Array.from(scene?.tokens || [])) {
+      if (token?.actorLink !== false || !token?.actor) continue;
+      await resetEmbedded(token.actor, "token");
+    }
+  }
+  return { updatedItems, failedUpdates };
+}
+
 const MIGRATION_STEPS = Object.freeze([
   {
     version: 1,
@@ -581,6 +630,11 @@ const MIGRATION_STEPS = Object.freeze([
     version: 5,
     id: "remove-token-resource-bars",
     run: migrationStepRemoveTokenResourceBars
+  },
+  {
+    version: 6,
+    id: "reset-protection-usable",
+    run: migrationStepResetProtectionUsable
   }
 ]);
 

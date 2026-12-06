@@ -1,4 +1,7 @@
-export const VOYAGE_XP_COST_ITEM_TYPES = new Set(["aptitude", "pouvoir"]);
+import { SYSTEM_ITEM_TYPES } from "../core/constants.mjs";
+
+// Every item type can cost voyage XP when it is bought or added (the item sheet offers it on all).
+export const VOYAGE_XP_COST_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
 export const VOYAGE_XP_SKIP_CREATE_OPTION = "bloodmanSkipVoyageXPCost";
 export const VOYAGE_XP_COST_PATH = "system.xpVoyageCost";
 

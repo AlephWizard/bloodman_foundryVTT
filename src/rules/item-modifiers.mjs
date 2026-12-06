@@ -103,7 +103,8 @@ export function createItemModifierRules({
     const supportsPaBonus = paBonusTypes.has(type);
     if (!supportsCharacteristicBonuses && !supportsPaBonus) return false;
     const supportsUseEnabled = type === "objet" || type === "protection";
-    const defaultUseEnabled = type === "protection";
+    // Usable starts off for every type (protections used to start on, for nothing).
+    const defaultUseEnabled = false;
     const updateSystemData = updateData
       ? (readProperty(
         expandObjectPath(cloneObject(updateData || {})),

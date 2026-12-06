@@ -261,7 +261,7 @@ import { createDropFlowRules } from "./src/rules/drop-flow.mjs";
 import { createCharacteristicRerollRules } from "./src/rules/characteristic-reroll.mjs";
 import { createItemRerollFlowRules } from "./src/rules/item-reroll-flow.mjs";
 import { createItemRerollExecutionRules } from "./src/rules/item-reroll-execution.mjs";
-import { createItemUseFlowRules } from "./src/rules/item-use-flow.mjs";
+import { createItemActionRules } from "./src/rules/item-actions.mjs";
 import {
   ITEM_SINGLE_USE_COUNT_PATH,
   createItemNormalizationRules
@@ -877,16 +877,19 @@ const CARRY_OBJECT_COLUMNS = [CARRY_COLUMN_OBJECTS_ONE];
 const CARRY_LEGACY_OBJECT_COLUMNS = new Set([CARRY_COLUMN_OBJECTS_TWO, CARRY_COLUMN_OBJECTS_THREE]);
 const CARRY_COLUMN_CAPACITY = Object.freeze({});
 const CARRY_COLUMN_FULL_REASON = "colonne pleine";
-const CHARACTERISTIC_BONUS_ITEM_TYPES = new Set(["arme", "objet", "protection", "aptitude", "pouvoir"]);
-const ITEM_RESOURCE_BONUS_ITEM_TYPES = new Set(["aptitude", "pouvoir"]);
-const PA_BONUS_ITEM_TYPES = new Set(["arme", "objet", "protection", "aptitude", "pouvoir"]);
+// Every switch of the item sheet works on every item type: bonuses to characteristics, PV and PP,
+// and armour points count whatever the type of the item.
+const CHARACTERISTIC_BONUS_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
+const ITEM_RESOURCE_BONUS_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
+const PA_BONUS_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
 const PRICE_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
 const ITEM_BUCKET_TYPES = [...SYSTEM_ITEM_TYPES];
 const CHARACTERISTIC_REROLL_PP_COST = 4;
 const CHAOS_PER_PLAYER_REROLL = 1;
 const CHAOS_COST_NPC_REROLL = 1;
 const REROLL_VISIBILITY_MS = 5 * 60 * 1000;
-const DAMAGE_REROLL_ALLOWED_ITEM_TYPES = new Set(["arme", "aptitude", "pouvoir"]);
+// Any item with a damage die can have its damage rerolled.
+const DAMAGE_REROLL_ALLOWED_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
 const AUDIO_ENABLED_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
 const AUDIO_FILE_EXTENSION_PATTERN = /\.(mp3|ogg|oga|wav|flac|m4a|aac|webm)$/i;
 const ITEM_AUDIO_POST_ROLL_DELAY_MS = 450;
@@ -1650,19 +1653,17 @@ const {
   resolveCharacteristicRerollPlan,
   resolveCharacteristicXpProgress
 } = characteristicRerollRules;
-const itemUseFlowRules = createItemUseFlowRules({
-  toFiniteNumber,
-  normalizeRollDieFormula
+// One rule for the buttons of every item, whatever its type (src/rules/item-actions.mjs).
+const itemActionRules = createItemActionRules({
+  toCheckboxBoolean,
+  normalizeRollDieFormula,
+  normalizeWeaponType
 });
 const {
-  resolveAbilityDamageRollPlan,
-  resolvePowerRollPlan,
-  resolveItemRerollRollPlan,
-  resolveItemUsePlan,
-  resolveWeaponActionPlan,
-  isObjectUseEnabled,
-  buildHealAudioReference
-} = itemUseFlowRules;
+  resolveItemActionState,
+  resolveItemWeaponCategory,
+  itemConsumesAmmo
+} = itemActionRules;
 function isCharacterLikeActorType(actorType) {
   const normalized = String(actorType || "").trim();
   return normalized === PLAYER_ACTOR_TYPE || normalized === NPC_ACTOR_TYPE;
@@ -2075,6 +2076,63 @@ function resolveItemProtectionLabel(itemLike, options = {}) {
   return `PA ${pa}`;
 }
 
+// Buttons and chips of an item row, the same in every list (weapons, protections, bag, abilities,
+// powers and "equipped with"): one rule for every type, see src/rules/item-actions.mjs.
+// options: runtimeType, powerUseState (items activated with USE), isPlayerActor,
+// shouldShowItemReroll(itemId), ammo (the actor's ammunition), hidePa (the protection list shows its own).
+function buildItemRowActionData(item, options = {}) {
+  const runtimeType = String(options.runtimeType || getItemRuntimeType(item) || item?.type || "").trim().toLowerCase();
+  const itemId = String(item?.id || item?._id || "").trim();
+  const useState = options.powerUseState instanceof Set ? options.powerUseState : null;
+  const shouldShowItemReroll = typeof options.shouldShowItemReroll === "function"
+    ? options.shouldShowItemReroll
+    : () => false;
+  const state = resolveItemActionState({
+    item,
+    runtimeType,
+    activated: Boolean(useState && itemId && useState.has(itemId)),
+    isPlayerActor: options.isPlayerActor === true
+  });
+  // An item that is no longer usable forgets its activation.
+  if (!state.usable && useState && itemId) useState.delete(itemId);
+
+  const singleUse = resolveItemSingleUseDisplayData(item?.system || {});
+  const action = {
+    paLabel: options.hidePa ? "" : resolveItemProtectionLabel(item, { type: runtimeType }),
+    showSingleUseCount: singleUse.show,
+    singleUseCountLabel: singleUse.label,
+    showAmmoState: false,
+    ammoChipLabel: "",
+    ammoChipTooltip: "",
+    showReloadButton: false,
+    reloadBlocked: false,
+    showGmButton: state.showGmButton,
+    showUse: state.showUse,
+    useLabel: t(state.useKind === "eat" ? "BLOODMAN.Common.Eat" : "BLOODMAN.Common.Use"),
+    useClass: state.useKind === "eat" ? "bm-btn-eat" : "bm-btn-use",
+    damageLabel: state.showDamage ? state.damageFormula : "",
+    healLabel: state.showHeal ? state.healFormula : "",
+    showReroll: state.showDamage && shouldShowItemReroll(itemId)
+  };
+
+  if (itemConsumesAmmo(item, runtimeType)) {
+    const ammo = options.ammo && typeof options.ammo === "object" ? options.ammo : null;
+    const magazineCapacity = normalizeNonNegativeInteger(item?.system?.magazineCapacity, 0);
+    const usesDirectStock = magazineCapacity <= 0;
+    const ammoStock = ammo ? Math.max(0, Number(ammo.stock || 0)) : 0;
+    const loadedAmmo = usesDirectStock
+      ? ammoStock
+      : getWeaponLoadedAmmo(item, { fallback: Number(ammo?.magazine || 0) });
+    const chip = buildAmmoChipDisplay({ usesDirectStock, loaded: loadedAmmo, capacity: magazineCapacity, stock: ammoStock });
+    action.showAmmoState = true;
+    action.ammoChipLabel = chip.label;
+    action.ammoChipTooltip = chip.tooltip;
+    action.showReloadButton = !usesDirectStock && ammoStock > 0 && loadedAmmo < magazineCapacity;
+    action.reloadBlocked = !usesDirectStock && ammoStock <= 0;
+  }
+  return action;
+}
+
 function buildLinkedChildDisplayData(childItem, options = {}) {
   const display = buildItemDisplayData(childItem);
   const rawType = String(childItem?.type || display?.type || "").trim().toLowerCase();
@@ -2087,127 +2145,7 @@ function buildLinkedChildDisplayData(childItem, options = {}) {
     || ""
   ).trim();
   display.shortNoteHtml = formatMultilineTextToHtml(display.shortNote);
-  display.childShowPowerUseButton = false;
-  display.childShowAptitudeUseButton = false;
-  display.childUseLabel = "";
-  display.childUseClass = "";
-  display.childRollLabel = "";
-  display.childRollClass = "";
-  display.childRollMode = "";
-  display.childRollAction = "";
-  display.childShowAmmoState = false;
-  display.childAmmoMagazine = 0;
-  display.childAmmoCapacityDisplay = 0;
-  display.childShowReloadButton = false;
-  display.childReloadBlocked = false;
-  display.childProtectionLabel = resolveItemProtectionLabel(childItem, { type: runtimeType });
-
-  const powerUseState = options.powerUseState instanceof Set
-    ? options.powerUseState
-    : null;
-  const isPlayerActor = options.isPlayerActor === true;
-  const shouldShowItemReroll = typeof options.shouldShowItemReroll === "function"
-    ? options.shouldShowItemReroll
-    : () => false;
-  const ammo = options.ammo && typeof options.ammo === "object"
-    ? options.ammo
-    : null;
-  const itemId = String(childItem?.id || display?._id || "").trim();
-
-  if (runtimeType === "pouvoir") {
-    const usableEnabled = isPowerUsableEnabled(childItem?.system?.usableEnabled);
-    const isActivated = usableEnabled && itemId && powerUseState ? powerUseState.has(itemId) : false;
-    if (!usableEnabled && itemId && powerUseState) powerUseState.delete(itemId);
-    const hasPowerHeal = Boolean(display.displayHealDie);
-    const hasPowerDamage = !hasPowerHeal && Boolean(display.displayDamageDie);
-    display.childShowPowerUseButton = usableEnabled;
-    display.childRollMode = hasPowerHeal ? "heal" : (hasPowerDamage ? "damage" : "none");
-    display.childRollAction = "ability";
-    display.childRollClass = hasPowerHeal ? "ability-roll bm-btn-heal" : "ability-roll bm-btn-damage";
-    const rawPowerLabel = hasPowerHeal
-      ? String(display.displayHealDie || "")
-      : (hasPowerDamage ? String(display.displayDamageDie || "") : "");
-    display.childRollLabel = (usableEnabled && !isActivated) ? "" : rawPowerLabel;
-    if (display.childRollLabel && display.childRollMode === "damage") {
-      display.showItemReroll = shouldShowItemReroll(itemId);
-    }
-    return display;
-  }
-
-  if (runtimeType === "aptitude") {
-    display.childShowAptitudeUseButton = isPlayerActor;
-    if (display.displayDamageDie) {
-      display.childRollLabel = String(display.displayDamageDie || "");
-      display.childRollClass = "ability-roll bm-btn-damage";
-      display.childRollMode = "damage";
-      display.childRollAction = "ability";
-      display.showItemReroll = shouldShowItemReroll(itemId);
-    }
-    return display;
-  }
-
-  if (runtimeType === "arme") {
-    const weaponAction = resolveWeaponActionPlan({ item: childItem });
-    if (weaponAction.kind === "damage") {
-      display.childRollLabel = weaponAction.formula;
-      display.childRollClass = "weapon-roll bm-btn-damage";
-      display.childRollMode = "damage";
-      display.childRollAction = "weapon";
-      display.showItemReroll = shouldShowItemReroll(itemId);
-    } else if (weaponAction.kind === "use") {
-      display.childUseLabel = t("BLOODMAN.Common.Use");
-      display.childUseClass = "item-use bm-btn-use";
-    }
-
-    const weaponCategory = getWeaponCategory(childItem?.system?.weaponType);
-    const consumesAmmo = weaponCategory === "distance" && !toCheckboxBoolean(childItem?.system?.infiniteAmmo, false);
-    const magazineCapacity = normalizeNonNegativeInteger(childItem?.system?.magazineCapacity, 0);
-    const usesDirectStock = consumesAmmo && magazineCapacity <= 0;
-    const ammoStock = consumesAmmo && ammo ? Math.max(0, Number(ammo.stock || 0)) : 0;
-    const loadedAmmo = usesDirectStock
-      ? ammoStock
-      : getWeaponLoadedAmmo(childItem, { fallback: Number(ammo?.magazine || 0) });
-    const magazineMissingAmmo = !usesDirectStock && loadedAmmo < magazineCapacity;
-    display.childShowAmmoState = consumesAmmo;
-    display.childAmmoMagazine = loadedAmmo;
-    display.childAmmoCapacityDisplay = usesDirectStock ? ammoStock : magazineCapacity;
-    const childAmmoChip = buildAmmoChipDisplay({ usesDirectStock, loaded: loadedAmmo, capacity: magazineCapacity, stock: ammoStock });
-    display.childAmmoChipLabel = childAmmoChip.label;
-    display.childAmmoChipTooltip = childAmmoChip.tooltip;
-    display.childShowReloadButton = consumesAmmo && !usesDirectStock && ammoStock > 0 && magazineMissingAmmo;
-    display.childReloadBlocked = consumesAmmo && !usesDirectStock && ammoStock <= 0;
-    return display;
-  }
-
-  if (runtimeType === "soin") {
-    const healDie = String(childItem?.system?.healDie || "").trim();
-    display.childUseLabel = normalizeRollDieFormula(healDie || "d4", "d4");
-    display.childUseClass = "item-use bm-btn-heal";
-    return display;
-  }
-
-  if (runtimeType === "ration") {
-    display.childUseLabel = t("BLOODMAN.Common.Eat");
-    display.childUseClass = "item-use bm-btn-eat";
-    return display;
-  }
-
-  if (runtimeType === "objet" && toCheckboxBoolean(childItem?.system?.useEnabled, false)) {
-    const objectDamageEnabled = toCheckboxBoolean(
-      childItem?.system?.damageEnabled,
-      childItem?.system?.damageDie != null
-    );
-    const objectDamageDie = String(childItem?.system?.damageDie || "").trim();
-    if (objectDamageEnabled && objectDamageDie) {
-      display.childUseLabel = normalizeRollDieFormula(objectDamageDie, "d4");
-      display.childUseClass = "item-use bm-btn-damage";
-    } else {
-      display.childUseLabel = t("BLOODMAN.Common.Use");
-      display.childUseClass = "item-use bm-btn-use";
-    }
-    return display;
-  }
-
+  display.act = buildItemRowActionData(childItem, { ...options, runtimeType, hidePa: false });
   return display;
 }
 
@@ -2809,6 +2747,7 @@ async function applyActorItemTransferFromSocket(payload = {}) {
   }
   return applyActorToActorItemTransferRule({
     ...payload,
+    createItemOptions: { ...(payload?.createItemOptions || {}), [VOYAGE_XP_SKIP_CREATE_OPTION]: true },
     renderTarget: () => renderOpenActorSheetsForActor(targetActor)
   });
 }
@@ -3420,14 +3359,15 @@ async function applyStartupActorNormalization(actor) {
 
 async function applyStartupActorItemNormalization(actor) {
   for (const item of actor.items) {
+    // Every item can cost voyage XP: a written cost that is not a whole number is fixed. A missing
+    // cost already counts as 0 and is left as is (no write on every item at each start).
     if (isVoyageXPCostItemType(item.type)) {
       const rawCost = item.system?.xpVoyageCost;
       const numericCost = Number(rawCost);
       const normalizedCost = normalizeNonNegativeInteger(rawCost, 0);
-      if (rawCost == null || !Number.isFinite(numericCost) || numericCost !== normalizedCost) {
+      if (rawCost != null && (!Number.isFinite(numericCost) || numericCost !== normalizedCost)) {
         await item.update({ "system.xpVoyageCost": normalizedCost });
       }
-      continue;
     }
     if (item.type !== "arme") continue;
     const weaponUpdates = {};
@@ -3793,6 +3733,7 @@ const itemDerivedSyncHooks = buildItemDerivedSyncHooks({
   applyItemResourceBonuses,
   syncActorDerivedCharacteristicsResources,
   characteristicBonusItemTypes: CHARACTERISTIC_BONUS_ITEM_TYPES,
+  resourceBonusItemTypes: ITEM_RESOURCE_BONUS_ITEM_TYPES,
   bmLog,
   shouldProcessItemMutation: (_item, context = {}) => {
     const sourceUserId = String(context?.userId || context?.options?.userId || "");
@@ -6378,42 +6319,24 @@ class BloodmanActorSheet {
       shouldShowItemReroll,
       ammo
     };
-    const aptitudes = itemBuckets.aptitude.map(item => {
+    // Every row gets its buttons from the same rule, whatever the type of the item.
+    const buildListRow = (item, rowOptions = {}) => {
       const dataItem = buildItemDisplayData(item);
-      dataItem.showAptitudeUseButton = isPlayerActor;
-      dataItem.showItemReroll = Boolean(dataItem.displayDamageDie) && shouldShowItemReroll(item.id);
+      dataItem.act = buildItemRowActionData(item, { ...childDisplayOptions, ...rowOptions });
       Object.assign(dataItem, buildEquiperAvecDisplayData(this.actor, item, childDisplayOptions));
       return dataItem;
-    });
-    const pouvoirs = itemBuckets.pouvoir.map(item => {
-      const dataItem = buildItemDisplayData(item);
-      const itemId = String(item.id || dataItem._id || "").trim();
-      const usableEnabled = isPowerUsableEnabled(item.system?.usableEnabled);
-      const isActivated = usableEnabled && itemId ? powerUseState.has(itemId) : false;
-      if (!usableEnabled && itemId) powerUseState.delete(itemId);
-      const hasPowerHeal = Boolean(dataItem.displayHealDie);
-      const hasPowerDamage = !hasPowerHeal && Boolean(dataItem.displayDamageDie);
-      dataItem.powerRollMode = hasPowerHeal ? "heal" : (hasPowerDamage ? "damage" : "none");
-      dataItem.displayPowerDie = hasPowerHeal ? dataItem.displayHealDie : (hasPowerDamage ? dataItem.displayDamageDie : "");
-      dataItem.powerRollClass = hasPowerHeal ? "ability-roll bm-btn-heal" : "ability-roll bm-btn-damage";
-      dataItem.showPowerUseButton = usableEnabled;
-      dataItem.showPowerRoll = Boolean(dataItem.displayPowerDie) && (!usableEnabled || isActivated);
-      dataItem.showItemReroll = dataItem.showPowerRoll
-        && dataItem.powerRollMode === "damage"
-        && shouldShowItemReroll(item.id);
-      Object.assign(dataItem, buildEquiperAvecDisplayData(this.actor, item, childDisplayOptions));
-      return dataItem;
-    });
-    // Every power of the actor keeps its activation, also one "equipped with" another item:
-    // these are not in the power list, and forgetting them left a damage chip that rolled nothing.
-    const activePowerIds = new Set(
+    };
+    const aptitudes = itemBuckets.aptitude.map(item => buildListRow(item));
+    const pouvoirs = itemBuckets.pouvoir.map(item => buildListRow(item));
+    // Every item of the actor keeps its activation (USE), also one "equipped with" another item.
+    // Only the activations of items that left the actor are forgotten.
+    const actorItemIds = new Set(
       [...(this.actor?.items || [])]
-        .filter(item => getItemRuntimeType(item) === "pouvoir")
         .map(item => String(item.id || item._id || "").trim())
         .filter(Boolean)
     );
     for (const key of [...powerUseState]) {
-      if (!activePowerIds.has(key)) powerUseState.delete(key);
+      if (!actorItemIds.has(key)) powerUseState.delete(key);
     }
 
     const npcRole = data.actor.system.npcRole || "";
@@ -6435,74 +6358,13 @@ class BloodmanActorSheet {
       displayItem.displayNoteHtml = formatMultilineTextToHtml(
         resolveVisibleItemNote(displayItem)
       );
-      displayItem.carryActionLabel = "";
-      displayItem.carryActionClass = "";
-      displayItem.carryProtectionLabel = resolveItemProtectionLabel(displayItem, { type: displayItem.type });
-      displayItem.carryProtectionClass = "item-chip item-meta bm-btn-armor";
       const markValue = String(displayItem.system?.mark || "").trim();
       const noteSmallValue = String(displayItem.system?.noteSmall || "").trim();
       const markIsPa = /^PA\b/i.test(markValue);
       const noteSmallIsPa = /^PA\b/i.test(noteSmallValue);
       displayItem.carryMarkClass = `item-chip item-mark${markIsPa ? " bm-btn-pa" : ""}`;
       displayItem.carryNoteSmallClass = `item-chip item-meta${noteSmallIsPa ? " bm-btn-pa" : ""}`;
-      displayItem.carryShowAmmoState = false;
-      displayItem.carryAmmoMagazine = 0;
-      displayItem.carryAmmoCapacityDisplay = 0;
-      displayItem.carryShowReloadButton = false;
-      displayItem.carryReloadBlocked = false;
-      displayItem.showItemReroll = shouldShowItemReroll(item.id);
-      const singleUseDisplay = resolveItemSingleUseDisplayData(displayItem.system || {});
-      displayItem.carryShowSingleUseCount = singleUseDisplay.show;
-      displayItem.carrySingleUseCountLabel = singleUseDisplay.label;
-      displayItem.carrySingleUseCountClass = "item-chip item-meta bm-btn-usage-count";
-
-      if (displayItem.type === "arme") {
-        const weaponAction = resolveWeaponActionPlan({ item: displayItem });
-        if (weaponAction.kind === "damage") {
-          displayItem.carryActionLabel = weaponAction.formula;
-          displayItem.carryActionClass = "weapon-roll bm-btn-damage";
-        } else if (weaponAction.kind === "use") {
-          displayItem.carryActionLabel = t("BLOODMAN.Common.Use");
-          displayItem.carryActionClass = "item-use bm-btn-use";
-        }
-        const weaponCategory = getWeaponCategory(displayItem.system?.weaponType);
-        const consumesAmmo = weaponCategory === "distance" && !toCheckboxBoolean(displayItem.system?.infiniteAmmo, false);
-        const magazineCapacity = normalizeNonNegativeInteger(displayItem.system?.magazineCapacity, 0);
-        const usesDirectStock = consumesAmmo && magazineCapacity <= 0;
-        const ammoStock = consumesAmmo ? Math.max(0, ammo.stock) : 0;
-        const loadedAmmo = usesDirectStock
-          ? ammoStock
-          : getWeaponLoadedAmmo(item, { fallback: ammo.magazine });
-        const magazineMissingAmmo = !usesDirectStock && loadedAmmo < magazineCapacity;
-        displayItem.carryShowAmmoState = consumesAmmo;
-        displayItem.carryAmmoMagazine = loadedAmmo;
-        displayItem.carryAmmoCapacityDisplay = usesDirectStock ? ammoStock : magazineCapacity;
-        const carryAmmoChip = buildAmmoChipDisplay({ usesDirectStock, loaded: loadedAmmo, capacity: magazineCapacity, stock: ammoStock });
-        displayItem.carryAmmoChipLabel = carryAmmoChip.label;
-        displayItem.carryAmmoChipTooltip = carryAmmoChip.tooltip;
-        displayItem.carryShowReloadButton = consumesAmmo && !usesDirectStock && ammoStock > 0 && magazineMissingAmmo;
-        displayItem.carryReloadBlocked = consumesAmmo && !usesDirectStock && ammoStock <= 0;
-      } else if (displayItem.type === "soin") {
-        const healDie = String(displayItem.system?.healDie || "").trim();
-        displayItem.carryActionLabel = normalizeRollDieFormula(healDie || "d4", "d4");
-        displayItem.carryActionClass = "item-use bm-btn-heal";
-      } else if (displayItem.type === "ration") {
-        displayItem.carryActionLabel = t("BLOODMAN.Common.Eat");
-        displayItem.carryActionClass = "item-use bm-btn-eat";
-      } else if (displayItem.type === "objet" && toCheckboxBoolean(displayItem.system?.useEnabled, false)) {
-        const objectDamageEnabled = toCheckboxBoolean(
-          displayItem.system?.damageEnabled,
-          displayItem.system?.damageDie != null
-        );
-        const objectDamageDie = String(displayItem.system?.damageDie || "").trim();
-        if (objectDamageEnabled && objectDamageDie) {
-          displayItem.carryActionLabel = normalizeRollDieFormula(objectDamageDie, "d4");
-          displayItem.carryActionClass = "item-use bm-btn-damage";
-        } else {
-          displayItem.carryActionLabel = t("BLOODMAN.Common.Use");
-          displayItem.carryActionClass = "item-use bm-btn-use";
-        }
-      }
+      displayItem.act = buildItemRowActionData(item, childDisplayOptions);
 
       Object.assign(displayItem, buildEquiperAvecDisplayData(this.actor, item, childDisplayOptions));
       return displayItem;
@@ -6515,49 +6377,10 @@ class BloodmanActorSheet {
       .map(item => {
         const weapon = item.toObject();
         weapon._id = weapon._id ?? item.id;
-        weapon.protectionLabel = resolveItemProtectionLabel(weapon, {
-          type: String(weapon.type || item.type || "").trim().toLowerCase()
-        });
         weapon.displayNoteHtml = formatMultilineTextToHtml(
           resolveVisibleItemNote(weapon)
         );
-        const weaponAction = resolveWeaponActionPlan({ item: weapon });
-        weapon.displayDamageFormula = weaponAction.kind === "damage" ? weaponAction.formula : "";
-        weapon.showUseButton = weaponAction.kind === "use";
-        const singleUseDisplay = resolveItemSingleUseDisplayData(weapon.system || {});
-        weapon.showSingleUseCount = singleUseDisplay.show;
-        weapon.singleUseCountLabel = singleUseDisplay.label;
-        weapon.singleUseCountClass = "item-chip item-meta bm-btn-usage-count";
-        const normalized = normalizeWeaponType(weapon.system?.weaponType);
-        const weaponCategory = getWeaponCategory(weapon.system?.weaponType);
-        if (normalized === "corps") weapon.displayWeaponType = weaponTypeMelee;
-        else if (normalized === "distance") weapon.displayWeaponType = weaponTypeDistance;
-        else if (weapon.system?.weaponType) weapon.displayWeaponType = weapon.system.weaponType;
-        else weapon.displayWeaponType = weaponTypeDistance;
-        const consumesAmmo = weaponCategory === "distance" && !toCheckboxBoolean(weapon.system?.infiniteAmmo, false);
-        const magazineCapacity = normalizeNonNegativeInteger(weapon.system?.magazineCapacity, 0);
-        const usesDirectStock = consumesAmmo && magazineCapacity <= 0;
-        const ammoStock = consumesAmmo
-          ? Math.max(0, ammo.stock)
-          : 0;
-        const ammoType = consumesAmmo ? normalizeAmmoType(ammo.type) : "";
-        const loadedAmmo = usesDirectStock
-          ? ammoStock
-          : getWeaponLoadedAmmo(item, { fallback: ammo.magazine });
-        const magazineMissingAmmo = !usesDirectStock && loadedAmmo < magazineCapacity;
-        weapon.magazineCapacity = magazineCapacity;
-        weapon.ammoType = ammoType;
-        weapon.ammoStock = ammoStock;
-        weapon.usesDirectStock = usesDirectStock;
-        weapon.ammoCapacityDisplay = usesDirectStock ? ammoStock : magazineCapacity;
-        weapon.showAmmoState = consumesAmmo;
-        weapon.ammoMagazine = loadedAmmo;
-        const weaponAmmoChip = buildAmmoChipDisplay({ usesDirectStock, loaded: loadedAmmo, capacity: magazineCapacity, stock: ammoStock });
-        weapon.ammoChipLabel = weaponAmmoChip.label;
-        weapon.ammoChipTooltip = weaponAmmoChip.tooltip;
-        weapon.showReloadButton = consumesAmmo && !usesDirectStock && ammoStock > 0 && magazineMissingAmmo;
-        weapon.reloadBlocked = consumesAmmo && !usesDirectStock && ammoStock <= 0;
-        weapon.showItemReroll = shouldShowItemReroll(item.id);
+        weapon.act = buildItemRowActionData(item, childDisplayOptions);
         Object.assign(weapon, buildEquiperAvecDisplayData(this.actor, item, childDisplayOptions));
         return weapon;
       });
@@ -6569,10 +6392,7 @@ class BloodmanActorSheet {
         protection.displayNoteHtml = formatMultilineTextToHtml(
           resolveVisibleItemNote(protection)
         );
-        const singleUseDisplay = resolveItemSingleUseDisplayData(protection.system || {});
-        protection.showSingleUseCount = singleUseDisplay.show;
-        protection.singleUseCountLabel = singleUseDisplay.label;
-        protection.singleUseCountClass = "item-chip item-meta bm-btn-usage-count";
+        protection.act = buildItemRowActionData(item, { ...childDisplayOptions, hidePa: true });
         Object.assign(protection, buildEquiperAvecDisplayData(this.actor, item, childDisplayOptions));
         return protection;
       });
@@ -6992,19 +6812,23 @@ class BloodmanActorSheet {
       await this.resetMovementGaugeToMax();
     });
 
-    // The chips of "equipped with" items share the look of the row chips (weapon-roll, ability-roll,
-    // item-use) but have their own listeners: the row listeners would roll the parent item as well.
-    const CHILD_CHIP_SELECTOR = ".equiper-avec-ability-roll, .equiper-avec-item-use";
-    html.find(".weapon-roll").not(CHILD_CHIP_SELECTOR).click(async ev => {
-      const li = ev.currentTarget.closest(".item");
-      const item = this.getItemFromListElement(li);
-      const itemType = String(item?.type || "").trim().toLowerCase();
-      if (itemType === "objet") {
-        await this.useItem(item);
-        return;
-      }
-      this.rollDamage(item);
+    // Item buttons (USE / EAT, damage die, heal die, show to the GM) are the same in every list.
+    // Under another item ("equipped with") the button acts on that child, not on the parent row.
+    const getActionItem = ev => {
+      const childRow = ev.currentTarget.closest("[data-linked-child-item-id]");
+      if (childRow) return this.actor?.items?.get(String(childRow.dataset.linkedChildItemId || "").trim()) || null;
+      return this.getItemFromListElement(ev.currentTarget.closest(".item"));
+    };
+    const bindItemAction = (selector, run) => html.find(selector).click(async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const item = getActionItem(ev);
+      if (item) await run(item);
     });
+    bindItemAction(".bm-act-use", item => this.useItem(item));
+    bindItemAction(".bm-act-damage", item => this.rollItemDamage(item));
+    bindItemAction(".bm-act-heal", item => this.rollItemHeal(item));
+    bindItemAction(".bm-act-show-gm", item => this.showItemToGm(item));
 
     html.find(".weapon-simple-attack").click(async ev => {
       ev.preventDefault();
@@ -7047,12 +6871,6 @@ class BloodmanActorSheet {
     });
 
     actorItemDndController.activateActorItemDndListeners(this, html);
-
-    html.find(".ability-roll").not(CHILD_CHIP_SELECTOR).click(ev => {
-      const li = ev.currentTarget.closest(".item");
-      const item = this.getItemFromListElement(li);
-      this.rollAbilityDamage(item);
-    });
 
     html.find(".item-delete").click(async ev => {
       ev.preventDefault();
@@ -7110,39 +6928,6 @@ class BloodmanActorSheet {
       this.queueSheetRender(false);
     });
 
-    html.find(".equiper-avec-item-use").click(async ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const item = this.getLinkedChildItemFromEvent(ev);
-      await this.useItem(item);
-    });
-
-    html.find(".equiper-avec-power-use").click(async ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const item = this.getLinkedChildItemFromEvent(ev);
-      await this.usePower(item);
-    });
-
-    html.find(".equiper-avec-aptitude-use").click(async ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const item = this.getLinkedChildItemFromEvent(ev);
-      await this.useAptitude(item);
-    });
-
-    html.find(".equiper-avec-ability-roll").click(async ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const item = this.getLinkedChildItemFromEvent(ev);
-      const rollAction = String(ev.currentTarget?.dataset?.rollAction || "").trim().toLowerCase();
-      if (rollAction === "weapon") {
-        this.rollDamage(item);
-        return;
-      }
-      this.rollAbilityDamage(item);
-    });
-
     html.find(".equiper-avec-item-reroll").click(ev => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -7164,28 +6949,6 @@ class BloodmanActorSheet {
       ev.stopPropagation();
       const item = this.getLinkedChildItemFromEvent(ev);
       await this.reloadWeapon(item);
-    });
-
-    html.find(".item-use").not(CHILD_CHIP_SELECTOR).click(async ev => {
-      const li = ev.currentTarget.closest(".item");
-      const item = this.getItemFromListElement(li);
-      await this.useItem(item);
-    });
-
-    html.find(".power-use").click(async ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const li = ev.currentTarget.closest(".item");
-      const item = this.getItemFromListElement(li);
-      await this.usePower(item);
-    });
-
-    html.find(".ability-show-gm").click(async ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const li = ev.currentTarget.closest(".item");
-      const item = this.getItemFromListElement(li);
-      await this.useAptitude(item);
     });
 
     html.find(".item-reroll").click(ev => {
@@ -8254,10 +8017,35 @@ class BloodmanActorSheet {
     if (progress.shouldPromptGrowth) this.promptGrowthRoll(key);
   }
 
-  async rollDamage(item) {
+  // State of the buttons of an item, as its row shows them (src/rules/item-actions.mjs).
+  getItemActionState(item) {
+    const runtimeType = getItemRuntimeType(item);
+    return {
+      runtimeType,
+      ...resolveItemActionState({
+        item,
+        runtimeType,
+        activated: this.isPowerActivated(item?.id),
+        isPlayerActor: this.actor?.type === "personnage"
+      })
+    };
+  }
+
+  // Damage die of any item: its ammunition when it fires at distance, its PP cost when it is not
+  // usable (a usable item paid on USE), one use spent, then the reroll offer.
+  async rollItemDamage(item) {
     if (!this.canActFromSheet()) return;
     if (!item) return;
-    const result = await doDamageRoll(this.actor, item);
+    const state = this.getItemActionState(item);
+    if (!state.showDamage) return;
+    const payOnRoll = !state.usable;
+    const result = await doDamageRoll(this.actor, item, {
+      formula: state.damageFormula,
+      weaponCategory: resolveItemWeaponCategory(item, state.runtimeType),
+      itemType: state.runtimeType,
+      canRoll: () => !payOnRoll || canApplyPowerCost(this.actor, item),
+      spendResources: () => !payOnRoll || applyPowerCost(this.actor, item)
+    });
     if (!result) return;
     await playItemAudio(item);
     const consumption = await this.consumeSingleUseItem(item);
@@ -8268,9 +8056,35 @@ class BloodmanActorSheet {
     }
     if (result?.context) {
       result.context.kind = "item-damage";
-      result.context.itemType = String(item.type || "arme");
+      result.context.itemType = String(state.runtimeType || item.type || "");
       this.markItemReroll(item.id, result.context);
     }
+    this.render(false);
+  }
+
+  // Heal die of any item, on the selected token (one at most) or on the character itself.
+  async rollItemHeal(item) {
+    if (!this.canActFromSheet()) return;
+    if (!item) return;
+    const state = this.getItemActionState(item);
+    if (!state.showHeal) return;
+    const targetActor = this.resolveHealTargetActor(this.actor);
+    if (!targetActor) return;
+    if (!state.usable) {
+      const paid = await applyPowerCost(this.actor, item);
+      if (!paid) return;
+    }
+    const result = await doHealRoll(this.actor, item, {
+      formula: state.healFormula,
+      targetActor,
+      consumeItem: false
+    });
+    if (!result) return;
+    await playItemAudio(item);
+    const consumption = await this.consumeSingleUseItem(item);
+    if (consumption.exhausted) this.clearItemReroll(item.id);
+    // A heal ends the use, as for the powers.
+    if (state.usable) this.markPowerActivated(item.id, false);
     this.render(false);
   }
 
@@ -8384,130 +8198,17 @@ class BloodmanActorSheet {
     this.render(false);
   }
 
-  async rollAbilityDamage(item) {
+  // SHOW TO THE GM of an ability that is not usable: the GM gets its window, nothing is spent.
+  async showItemToGm(item) {
     if (!this.canActFromSheet()) return;
     if (!item) return;
-    const runtimeType = getItemRuntimeType(item);
-    const runtimeItem = buildRuntimeTypedItem(item, runtimeType);
-    if (runtimeType === "pouvoir") {
-      const powerPlan = resolvePowerRollPlan({
-        item: runtimeItem,
-        powerUsableEnabled: isPowerUsableEnabled(item?.system?.usableEnabled),
-        powerActivated: this.isPowerActivated(item?.id)
-      });
-      if (!powerPlan.allowed) return;
-      if (powerPlan.mode === "heal") {
-        if (!powerPlan.isUsablePower) {
-          const used = await applyPowerCost(this.actor, runtimeItem);
-          if (!used) return;
-        }
-        const targetActor = this.resolveHealTargetActor(this.actor);
-        if (!targetActor) return;
-        const healResult = await doHealRoll(this.actor, item, {
-          formula: powerPlan.formula,
-          targetActor,
-          consumeItem: false
-        });
-        if (!healResult) return;
-        await playItemAudio(item);
-        const consumption = await this.consumeSingleUseItem(item);
-        if (consumption.exhausted) this.clearItemReroll(item.id);
-        if (powerPlan.isUsablePower) this.markPowerActivated(item.id, false);
-        this.render(false);
-        return;
-      }
-      const beforeRoll = async () => {
-        if (powerPlan.isUsablePower) return true;
-        return applyPowerCost(this.actor, runtimeItem);
-      };
-      // PP are checked before the roll and spent only once the attack is confirmed.
-      const result = await doDirectDamageRoll(this.actor, powerPlan.formula, item.name, {
-        canRoll: () => powerPlan.isUsablePower || canApplyPowerCost(this.actor, runtimeItem),
-        spendResources: beforeRoll,
-        itemId: item.id,
-        itemType: runtimeType
-      });
-      if (!result) return;
-      await playItemAudio(item);
-      const consumption = await this.consumeSingleUseItem(item);
-      if (consumption.exhausted) {
-        this.clearItemReroll(item.id);
-        this.render(false);
-        return;
-      }
-      if (result?.context) {
-        result.context.kind = "item-damage";
-        result.context.itemType = String(runtimeType || "");
-        this.markItemReroll(item.id, result.context);
-      }
-      this.render(false);
-      return;
-    }
-
-    const plan = resolveAbilityDamageRollPlan({
-      item: runtimeItem,
-      powerUsableEnabled: isPowerUsableEnabled(item?.system?.usableEnabled),
-      powerActivated: this.isPowerActivated(item?.id)
-    });
-    if (!plan.allowed) return;
-    const beforeRoll = async () => {
-      if (plan.isUsablePower) return true;
-      return applyPowerCost(this.actor, runtimeItem);
-    };
-    const result = await doDirectDamageRoll(this.actor, plan.formula, item.name, {
-      canRoll: () => plan.isUsablePower || canApplyPowerCost(this.actor, runtimeItem),
-      spendResources: beforeRoll,
-      itemId: item.id,
-      itemType: runtimeType || item.type
-    });
-    if (!result) return;
-    await playItemAudio(item);
-    const consumption = await this.consumeSingleUseItem(item);
-    if (consumption.exhausted) {
-      this.clearItemReroll(item.id);
-      this.render(false);
-      return;
-    }
-    if (result?.context) {
-      result.context.kind = "item-damage";
-      result.context.itemType = String(runtimeType || item.type || "");
-      this.markItemReroll(item.id, result.context);
-    }
-    this.render(false);
-  }
-
-  async usePower(item, options = {}) {
-    if (!this.canActFromSheet()) return;
-    const runtimeType = String(options?.runtimeType || getItemRuntimeType(item)).trim().toLowerCase();
-    if (!item || runtimeType !== "pouvoir") return;
-    const runtimeItem = buildRuntimeTypedItem(item, runtimeType);
-    if (!isPowerUsableEnabled(item.system?.usableEnabled)) return;
-    const used = await applyPowerCost(this.actor, runtimeItem);
-    if (!used) return;
-    this.markPowerActivated(item.id, true);
-    emitPowerUsePopup(this.actor, item, {
+    const state = this.getItemActionState(item);
+    emitPowerUsePopup(this.actor, buildRuntimeTypedItem(item, state.runtimeType), {
       fromUseButton: true,
-      includeRequesterUser: true
+      includeRequesterUser: true,
+      damageFormula: state.damageFormula,
+      healFormula: state.healFormula
     });
-    this.render(false);
-    return [
-      { popup: true, action: "utilisation_aptitude", cote: "joueur" },
-      { popup: true, action: "utilisation_aptitude", cote: "GM" }
-    ];
-  }
-
-  async useAptitude(item, options = {}) {
-    if (!this.canActFromSheet()) return;
-    const runtimeType = String(options?.runtimeType || getItemRuntimeType(item)).trim().toLowerCase();
-    if (!item || runtimeType !== "aptitude") return;
-    emitPowerUsePopup(this.actor, item, {
-      fromUseButton: true,
-      includeRequesterUser: true
-    });
-    return [
-      { popup: true, action: "montrer_GM", cote: "joueur" },
-      { popup: true, action: "montrer_GM", cote: "GM" }
-    ];
   }
 
   resolveHealTargetActor(defaultActor = this.actor) {
@@ -8527,64 +8228,29 @@ class BloodmanActorSheet {
     return targetActor;
   }
 
+  // USE (EAT for a ration) of any usable item: it pays the PP cost and tells the GM. An item with a
+  // die then shows its die; without a die, USE is the whole action (sound and one use spent).
   async useItem(item) {
     if (!this.canActFromSheet()) return;
     if (!item) return;
-    const runtimeType = getItemRuntimeType(item);
-    const runtimeItem = buildRuntimeTypedItem(item, runtimeType);
-    const usePlan = resolveItemUsePlan({
-      item: runtimeItem,
-      objectUseEnabled: isObjectUseEnabled(toBooleanFlag(item?.system?.useEnabled))
+    const state = this.getItemActionState(item);
+    if (!state.usable) return;
+    const paid = await applyPowerCost(this.actor, item);
+    if (!paid) return;
+    emitPowerUsePopup(this.actor, buildRuntimeTypedItem(item, state.runtimeType), {
+      fromUseButton: true,
+      includeRequesterUser: true,
+      damageFormula: state.damageFormula,
+      healFormula: state.healFormula
     });
-    if (usePlan.kind === "none") return;
-
-    if (usePlan.kind === "power") {
-      await this.usePower(item, { runtimeType });
-      return;
-    }
-    if (usePlan.kind === "weapon-damage") {
-      await this.rollDamage(item);
-      return;
-    }
-    if (usePlan.kind === "heal") {
-      const healAudioRef = buildHealAudioReference(item);
-      const targetActor = this.resolveHealTargetActor(this.actor);
-      if (!targetActor) return;
-      const result = await doHealRoll(this.actor, item, {
-        targetActor,
-        consumeItem: false
-      });
-      if (result) await playItemAudio(healAudioRef);
-      if (!result) return;
-      const consumption = await this.consumeSingleUseItem(item);
-      if (consumption.exhausted) this.clearItemReroll(item.id);
-      this.render(false);
-      return;
-    }
-    if (usePlan.kind === "ration") {
-      const consumption = await this.consumeSingleUseItem(item);
-      if (consumption.exhausted) this.clearItemReroll(item.id);
-      this.render(false);
-      return;
-    }
-    if (usePlan.kind === "object") {
-      const objectDamageEnabled = toBooleanFlag(item?.system?.damageEnabled, item?.system?.damageDie != null)
-        && Boolean(String(item?.system?.damageDie || "").trim());
-      if (objectDamageEnabled) {
-        const formula = normalizeRollDieFormula(item.system?.damageDie, "d4");
-        const damageResult = await doDirectDamageRoll(this.actor, formula, item.name, {
-          itemId: item.id,
-          itemType: runtimeType || item.type
-        });
-        if (!damageResult) return;
-      }
+    if (state.hasDice) {
+      this.markPowerActivated(item.id, true);
+    } else {
       await playItemAudio(item, { delayMs: 0 });
       const consumption = await this.consumeSingleUseItem(item);
-      if (consumption.exhausted) {
-        this.clearItemReroll(item.id);
-      }
-      this.render(false);
+      if (consumption.exhausted) this.clearItemReroll(item.id);
     }
+    this.render(false);
   }
 
   async rerollItemRoll(itemId) {
@@ -8858,27 +8524,6 @@ class BloodmanActorSheet {
     if (this.actor && damage) this.actor._lastDamageReroll = damage;
     this.setItemRerollState({ itemId: normalizedItemId, at: Date.now(), damage });
     this.scheduleRerollExpiry("item");
-  }
-
-  async performItemRerollRoll(item) {
-    if (!item) return false;
-    const plan = resolveItemRerollRollPlan({ item });
-    if (plan.mode === "damage") {
-      const result = await doDirectDamageRoll(this.actor, plan.formula, item.name, { itemId: item.id, itemType: item.type });
-      return Boolean(result);
-    }
-    if (plan.mode === "heal") {
-      const targetActor = this.resolveHealTargetActor(this.actor);
-      if (!targetActor) return false;
-      const result = await doHealRoll(this.actor, item, {
-        formula: plan.formula,
-        targetActor,
-        consumeItem: false,
-        reroll: true
-      });
-      return Boolean(result);
-    }
-    return false;
   }
 
   async rollGrowth(key) {
@@ -9574,8 +9219,9 @@ function prepareBloodmanItemSheetData(sheet, data) {
     const usableFieldPath = itemType === "pouvoir" ? "system.usableEnabled" : "system.useEnabled";
     let usableValue = false;
     if (itemType === "pouvoir") usableValue = isPowerUsableEnabled(sheet.item.system?.usableEnabled);
-    else if (itemType === "protection") usableValue = toCheckboxBoolean(sheet.item.system?.useEnabled, true);
+    else if (itemType === "ration") usableValue = true;
     else usableValue = toCheckboxBoolean(sheet.item.system?.useEnabled, false);
+    data.itemUsableLocked = itemType === "ration";
     if (itemType === "pouvoir") systemData.usableEnabled = usableValue;
     else systemData.useEnabled = usableValue;
 
@@ -9610,7 +9256,8 @@ function prepareBloodmanItemSheetData(sheet, data) {
     systemData.loadedAmmo = loadedAmmo;
     data.weaponUsesAmmo = consumesAmmo;
     data.weaponUsesMagazine = consumesAmmo && magazineCapacity > 0;
-    data.canEditMagazineCapacity = supportsWeapon && isAssistantOrHigherRole(game.user?.role);
+    // Any item can have a magazine (DISTANCE ticked and MUN on), not only a weapon.
+    data.canEditMagazineCapacity = isAssistantOrHigherRole(game.user?.role);
 
     systemData.xpVoyageCost = normalizeNonNegativeInteger(sheet.item.system?.xpVoyageCost, 0);
     systemData.powerCostEnabled = toCheckboxBoolean(sheet.item.system?.powerCostEnabled, false);

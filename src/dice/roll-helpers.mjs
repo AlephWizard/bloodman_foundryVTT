@@ -3,7 +3,7 @@ import { getEffectiveProtectionPA } from "../rules/damage-protection.mjs";
 
 import { bmLog } from "../core/logger.mjs";
 import { createBloodmanDialog as createDialog } from "../ui/dialog-rendering.mjs";
-import { SYSTEM_ID, SYSTEM_SOCKET } from "../core/constants.mjs";
+import { SYSTEM_ID, SYSTEM_ITEM_TYPES, SYSTEM_SOCKET } from "../core/constants.mjs";
 import { toCheckboxBoolean } from "../core/value-normalization.mjs";
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionStowedInBag } from "../rules/item-bonus-toggles.mjs";
 import { createActorModifierRules } from "../rules/actor-modifiers.mjs";
@@ -54,8 +54,9 @@ export { getWeaponCategory, normalizeWeaponType } from "./weapon-category.mjs";
 
 const BONUS_KEYS = new Set(["MEL", "VIS", "ESP", "PHY", "MOU", "ADR", "PER", "SOC", "SAV"]);
 const BONUS_ITEM_TYPES = new Set(["aptitude", "pouvoir"]);
-const CHARACTERISTIC_BONUS_ITEM_TYPES = new Set(["arme", "objet", "protection", "aptitude", "pouvoir"]);
-const PA_BONUS_ITEM_TYPES = new Set(["arme", "objet", "protection", "aptitude", "pouvoir"]);
+// Every item type gives its bonuses and armour points (the item sheet offers them on all).
+const CHARACTERISTIC_BONUS_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
+const PA_BONUS_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
 const ENABLE_CHAT_TRANSPORT_FALLBACK = false;
 const DAMAGE_REQUEST_CHAT_MARKUP = "<span style='display:none'>bloodman-damage-request</span>";
 const DAMAGE_CONFIG_POPUP_CHAT_MARKUP = "<span style='display:none'>bloodman-damage-config-popup</span>";
@@ -1638,16 +1639,24 @@ function ensureDamageTargetsSelectedBeforeRoll() {
   return false;
 }
 
-export async function doDamageRoll(actor, item) {
+// Damage of any item: its die, its ammunition when it fires at distance, its PP cost.
+// options.formula: the die the sheet shows. options.weaponCategory: "distance", "corps" or "" (an item
+// that is not a weapon and has no choice ticked). options.canRoll only checks (enough PP) once the
+// dialog is confirmed; options.spendResources pays once the attack is confirmed.
+export async function doDamageRoll(actor, item, options = {}) {
   const ignoreArmor = toCheckboxBoolean(item?.system?.ignoreArmor, false);
-  if (item?.system?.damageEnabled === false) {
+  const hasFormula = typeof options.formula === "string" && options.formula.trim();
+  if (!hasFormula && item?.system?.damageEnabled === false) {
     ui.notifications?.warn(tl("BLOODMAN.Notifications.WeaponDamageDisabled", "Cette arme n'a pas de dé de dégâts."));
     return null;
   }
-  const die = item.system.damageDie || "d4";
-  const weaponType = getWeaponCategory(item.system?.weaponType);
+  const die = hasFormula ? options.formula.trim() : (item.system.damageDie || "d4");
+  const weaponType = typeof options.weaponCategory === "string"
+    ? options.weaponCategory
+    : getWeaponCategory(item.system?.weaponType);
   const infiniteAmmo = Boolean(item.system.infiniteAmmo);
   const consumesAmmo = weaponType === "distance" && !infiniteAmmo;
+  const itemType = String(options.itemType || item?.type || "");
   const magazineCapacity = getWeaponMagazineCapacity(item);
   const usesDirectStock = consumesAmmo && magazineCapacity <= 0;
   const ammoStock = consumesAmmo ? toNonNegativeInt(actor?.system?.ammo?.stock, 0) : 0;
@@ -1679,6 +1688,17 @@ export async function doDamageRoll(actor, item) {
   });
   if (!config) return null;
 
+  if (typeof options.canRoll === "function") {
+    let allowed = false;
+    try {
+      allowed = Boolean(await options.canRoll(config));
+    } catch (error) {
+      bmLog.error("damage:canRoll failed", { error });
+      allowed = false;
+    }
+    if (!allowed) return null;
+  }
+
   const backendInput = buildDamageBackendInput(actor, config);
   bmLog.debug("damage:input", backendInput);
 
@@ -1700,6 +1720,20 @@ export async function doDamageRoll(actor, item) {
 
   const split = await confirmDamageSplitBeforeSpending(actor, totalDamage, sourceName);
   if (split.cancelled) return null;
+
+  if (typeof options.spendResources === "function") {
+    let spent = false;
+    try {
+      spent = Boolean(await options.spendResources(config));
+    } catch (error) {
+      bmLog.error("damage:spendResources failed", { error });
+      spent = false;
+    }
+    if (!spent) {
+      await postDamageAttackCancelledMessage(actor, sourceName);
+      return null;
+    }
+  }
 
   if (consumesAmmo) {
     if (usesDirectStock) {
@@ -1739,7 +1773,7 @@ export async function doDamageRoll(actor, item) {
         inputPayload: backendInput,
         rollId,
         itemId: item?.id || "",
-        itemType: item?.type || "",
+        itemType,
         itemName: sourceName,
         ignoreArmor,
         totalDamage
@@ -1752,7 +1786,7 @@ export async function doDamageRoll(actor, item) {
     context: buildDamageRollContextResult(actor, config, damageOutcome, {
       rollId,
       itemId: item?.id || "",
-      itemType: item?.type || "",
+      itemType,
       itemName: sourceName,
       ignoreArmor,
       sourceName,

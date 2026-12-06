@@ -38,10 +38,13 @@ export function createWeaponReloadRules({
     : (_item, { fallback = 0 } = {}) => normalizeInt(fallback, 0);
 
   function resolveWeaponReloadPlan({ item = null, actorAmmoData = null } = {}) {
-    if (!item || String(item.type || "").trim().toLowerCase() !== "arme") {
-      return { ok: false, reason: "not-weapon" };
-    }
-    if (weaponCategory(item.system?.weaponType) !== "distance") {
+    if (!item) return { ok: false, reason: "not-weapon" };
+    const isWeapon = String(item.type || "").trim().toLowerCase() === "arme";
+    const rawWeaponType = String(item.system?.weaponType ?? "").trim();
+    // Every item can use ammunition. A weapon without a choice fires at distance; another item only
+    // when DISTANCE is ticked on its sheet.
+    const category = isWeapon || rawWeaponType ? weaponCategory(rawWeaponType) : "";
+    if (category !== "distance") {
       return { ok: false, reason: "not-ranged" };
     }
     if (toBool(item.system?.infiniteAmmo, false)) {

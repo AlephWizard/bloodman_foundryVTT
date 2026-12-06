@@ -63,11 +63,8 @@ export function getRequestItemRuntimeType(item) {
 
 export function isHealingRequestItem(item) {
   const type = getRequestItemRuntimeType(item);
-  return type === "soin" || (
-    ["pouvoir", "aptitude", "objet"].includes(type)
-    && toCheckboxBoolean(item?.system?.healEnabled, false)
-    && Boolean(String(item?.system?.healDie || "").trim())
-  );
+  // Any item with HEAL on heals (no written die heals 1d4); a heal item always heals.
+  return type === "soin" || (Boolean(item) && toCheckboxBoolean(item?.system?.healEnabled, false));
 }
 
 export function getHealingRequestMaximum(formula) {

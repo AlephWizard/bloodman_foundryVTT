@@ -2,6 +2,8 @@ export function buildItemDerivedSyncHooks({
   applyItemResourceBonuses,
   syncActorDerivedCharacteristicsResources,
   characteristicBonusItemTypes,
+  // Types whose PV and PP bonuses count (every type since the item sheet offers them on all).
+  resourceBonusItemTypes = new Set(["aptitude", "pouvoir"]),
   bmLog,
   shouldProcessItemMutation
 } = {}) {
@@ -12,7 +14,7 @@ export function buildItemDerivedSyncHooks({
   async function syncActorDerivedFromItemMutation(item) {
     if (!item?.actor) return;
     const type = String(item.type || "").trim().toLowerCase();
-    if (type === "aptitude" || type === "pouvoir") {
+    if (resourceBonusItemTypes?.has(type)) {
       await applyItemResourceBonuses(item.actor);
       await syncActorDerivedCharacteristicsResources(item.actor);
       return;

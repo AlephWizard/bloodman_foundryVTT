@@ -1,0 +1,21 @@
+{{!-- Buttons and chips of an item row, the same in every list: one rule for every item type, the
+     type only changes the colour of the row and the list it sits in (src/rules/item-actions.mjs).
+     Parameters: act (built by buildItemRowActionData), child (true under another item, "equipped with").
+     The bm-act-* classes carry the sheet listeners; the bm-btn-* classes give the colours. --}}
+{{#if act.paLabel}}<span class="item-chip item-meta bm-btn-armor">{{act.paLabel}}</span>{{/if}}
+{{#if act.showSingleUseCount}}<span class="item-chip item-meta bm-btn-usage-count">{{act.singleUseCountLabel}}</span>{{/if}}
+{{#if act.showAmmoState}}<span class="weapon-ammo" data-tooltip="{{act.ammoChipTooltip}}">{{act.ammoChipLabel}}</span>{{/if}}
+{{#if act.showReloadButton}}<button type="button" class="{{#if child}}equiper-avec-weapon-reload{{else}}weapon-reload{{/if}} {{#if act.reloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
+{{#if act.showGmButton}}<button type="button" class="bm-act-show-gm bm-btn-magic">{{localize "BLOODMAN.Abilities.ShowGm"}}</button>{{/if}}
+{{#if act.showUse}}<button type="button" class="bm-act-use {{act.useClass}}">{{act.useLabel}}</button>{{/if}}
+{{#if act.showReroll}}
+  {{#if child}}
+    <button type="button" class="equiper-avec-item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
+    <button type="button" class="equiper-avec-item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
+  {{else}}
+    <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
+    <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
+  {{/if}}
+{{/if}}
+{{#if act.damageLabel}}<span class="bm-act-damage bm-btn-damage" role="button" tabindex="0">{{act.damageLabel}}</span>{{/if}}
+{{#if act.healLabel}}<span class="bm-act-heal bm-btn-heal" role="button" tabindex="0">{{act.healLabel}}</span>{{/if}}

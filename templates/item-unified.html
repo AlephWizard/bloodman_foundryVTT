@@ -149,7 +149,11 @@
     <section class="bm-item-panel bm-item-panel-usage">
       <div class="bm-item-usage-row">
         <span class="bm-item-usage-label">{{localize "BLOODMAN.ItemSheet.Usable"}}</span>
-        {{> bmItemSwitch name=itemUsableFieldPath on=itemUsableValue}}
+        {{#if itemUsableLocked}}
+          {{> bmItemSwitch name=itemUsableFieldPath on=true locked=true tooltip=(localize "BLOODMAN.ItemSheet.UsableAlwaysOn")}}
+        {{else}}
+          {{> bmItemSwitch name=itemUsableFieldPath on=itemUsableValue}}
+        {{/if}}
       </div>
       <div class="bm-item-usage-row">
         <span class="bm-item-usage-label">{{localize "BLOODMAN.ItemSheet.SingleUse"}}</span>

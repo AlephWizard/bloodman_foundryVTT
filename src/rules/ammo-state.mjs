@@ -154,8 +154,12 @@ export function createAmmoStateRules({
     if (!actor?.items) return 0;
     let maxCapacity = 0;
     for (const item of actor.items) {
-      if (String(item?.type || "").trim().toLowerCase() !== "arme") continue;
-      const weaponType = getWeaponKind(item.system?.weaponType);
+      // Every item can use ammunition: a weapon without a choice fires at distance, another item
+      // only when DISTANCE is ticked on its sheet.
+      const isWeapon = String(item?.type || "").trim().toLowerCase() === "arme";
+      const rawWeaponType = String(item.system?.weaponType ?? "").trim();
+      if (!isWeapon && !rawWeaponType) continue;
+      const weaponType = getWeaponKind(rawWeaponType);
       if (weaponType !== "distance") continue;
       if (toCheckbox(item.system?.infiniteAmmo, false)) continue;
       const capacity = normalizeInteger(item.system?.magazineCapacity, 0);

@@ -45,16 +45,7 @@
                 </div>
                 <div class="item-actions bm-item-actions">
                   {{#if this.saleOffer.show}}<button type="button" class="item-sell bm-btn-sell {{#unless this.saleOffer.available}}is-blocked{{/unless}}" data-tooltip="{{#if this.saleOffer.available}}{{localize 'BLOODMAN.Sale.SellTooltip'}}{{else}}{{localize 'BLOODMAN.Sale.NoPriceTooltip'}}{{/if}}"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Sale.Sell"}}{{#if this.saleOffer.available}} {{this.saleOffer.label}}{{/if}}</button>{{/if}}
-                  {{#if this.protectionLabel}}<span class="item-chip item-meta bm-btn-armor">{{this.protectionLabel}}</span>{{/if}}
-                  {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
-                  {{#if this.showAmmoState}}<span class="weapon-ammo" data-tooltip="{{this.ammoChipTooltip}}">{{this.ammoChipLabel}}</span>{{/if}}
-                  {{#if this.showReloadButton}}<button type="button" class="weapon-reload {{#if this.reloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
-                  {{#if this.showItemReroll}}
-                    <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
-                    <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
-                  {{/if}}
-                  {{#if this.displayDamageFormula}}<span class="weapon-roll bm-btn-damage">{{this.displayDamageFormula}}</span>{{/if}}
-                  {{#if this.showUseButton}}<span class="item-use bm-btn-use">{{localize "BLOODMAN.Common.Use"}}</span>{{/if}}
+                  {{> "systems/bloodman/templates/partials/actor-item-actions.html" act=this.act}}
                   {{#if ../canOpenItemSheets}}
                     <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-square-pen" aria-hidden="true"></i></button>
                   {{/if}}
@@ -149,7 +140,7 @@
                 <div class="item-actions bm-item-actions">
                   {{#if this.saleOffer.show}}<button type="button" class="item-sell bm-btn-sell {{#unless this.saleOffer.available}}is-blocked{{/unless}}" data-tooltip="{{#if this.saleOffer.available}}{{localize 'BLOODMAN.Sale.SellTooltip'}}{{else}}{{localize 'BLOODMAN.Sale.NoPriceTooltip'}}{{/if}}"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Sale.Sell"}}{{#if this.saleOffer.available}} {{this.saleOffer.label}}{{/if}}</button>{{/if}}
                   <span class="item-chip item-meta bm-btn-armor">{{#if this.system.pa}}PA {{this.system.pa}}{{else}}PA 0{{/if}}</span>
-                  {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
+                  {{> "systems/bloodman/templates/partials/actor-item-actions.html" act=this.act}}
                   {{#if ../canOpenItemSheets}}
                     <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-square-pen" aria-hidden="true"></i></button>
                   {{/if}}
@@ -246,15 +237,7 @@
                   {{#if this.saleOffer.show}}<button type="button" class="item-sell bm-btn-sell {{#unless this.saleOffer.available}}is-blocked{{/unless}}" data-tooltip="{{#if this.saleOffer.available}}{{localize 'BLOODMAN.Sale.SellTooltip'}}{{else}}{{localize 'BLOODMAN.Sale.NoPriceTooltip'}}{{/if}}"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Sale.Sell"}}{{#if this.saleOffer.available}} {{this.saleOffer.label}}{{/if}}</button>{{/if}}
                   {{#if this.system.mark}}<span class="{{this.carryMarkClass}}">{{this.system.mark}}</span>{{/if}}
                   {{#if this.system.noteSmall}}<span class="{{this.carryNoteSmallClass}}">{{this.system.noteSmall}}</span>{{/if}}
-                  {{#if this.carryProtectionLabel}}<span class="{{this.carryProtectionClass}}">{{this.carryProtectionLabel}}</span>{{/if}}
-                  {{#if this.carryShowSingleUseCount}}<span class="{{this.carrySingleUseCountClass}}">{{this.carrySingleUseCountLabel}}</span>{{/if}}
-                  {{#if this.carryShowAmmoState}}<span class="weapon-ammo" data-tooltip="{{this.carryAmmoChipTooltip}}">{{this.carryAmmoChipLabel}}</span>{{/if}}
-                  {{#if this.carryShowReloadButton}}<button type="button" class="weapon-reload {{#if this.carryReloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
-                  {{#if this.showItemReroll}}
-                    <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
-                    <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
-                  {{/if}}
-                  {{#if this.carryActionLabel}}<span class="{{this.carryActionClass}}">{{this.carryActionLabel}}</span>{{/if}}
+                  {{> "systems/bloodman/templates/partials/actor-item-actions.html" act=this.act}}
                   {{#if ../canOpenItemSheets}}
                     <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-square-pen" aria-hidden="true"></i></button>
                   {{/if}}

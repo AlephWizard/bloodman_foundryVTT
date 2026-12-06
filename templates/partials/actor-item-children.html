@@ -13,18 +13,7 @@
           </div>
           <div class="equiper-avec-meta bm-item-actions">
             {{#if this.saleOffer.show}}<button type="button" class="item-sell bm-btn-sell {{#unless this.saleOffer.available}}is-blocked{{/unless}}" data-tooltip="{{#if this.saleOffer.available}}{{localize 'BLOODMAN.Sale.SellTooltip'}}{{else}}{{localize 'BLOODMAN.Sale.NoPriceTooltip'}}{{/if}}"><i class="fa-solid fa-coins" aria-hidden="true"></i> {{localize "BLOODMAN.Sale.Sell"}}{{#if this.saleOffer.available}} {{this.saleOffer.label}}{{/if}}</button>{{/if}}
-            {{#if this.childProtectionLabel}}<span class="item-chip item-meta bm-btn-armor">{{this.childProtectionLabel}}</span>{{/if}}
-            {{#if this.childShowPowerUseButton}}<button type="button" class="equiper-avec-power-use bm-btn-use">{{localize "BLOODMAN.Common.Use"}}</button>{{/if}}
-            {{#if this.childShowAptitudeUseButton}}<button type="button" class="equiper-avec-aptitude-use bm-btn-magic">{{localize "BLOODMAN.Abilities.ShowGm"}}</button>{{/if}}
-            {{#if this.childUseLabel}}<span class="{{this.childUseClass}} equiper-avec-item-use">{{this.childUseLabel}}</span>{{/if}}
-            {{#if this.childRollLabel}}<span class="{{this.childRollClass}} equiper-avec-ability-roll" data-roll-mode="{{this.childRollMode}}" data-roll-action="{{this.childRollAction}}">{{this.childRollLabel}}</span>{{/if}}
-            {{#if this.showItemReroll}}
-              <button type="button" class="equiper-avec-item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
-              <button type="button" class="equiper-avec-item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
-            {{/if}}
-            {{#if this.childShowAmmoState}}<span class="weapon-ammo" data-tooltip="{{this.childAmmoChipTooltip}}">{{this.childAmmoChipLabel}}</span>{{/if}}
-            {{#if this.childShowReloadButton}}<button type="button" class="equiper-avec-weapon-reload {{#if this.childReloadBlocked}}is-blocked{{/if}}">{{localize "BLOODMAN.Common.Reload"}}</button>{{/if}}
-            {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
+            {{> "systems/bloodman/templates/partials/actor-item-actions.html" act=this.act child=true}}
             {{#if ../canOpenItemSheets}}
               <button type="button" class="equiper-avec-item-open bm-icon-btn" data-item-id="{{#if this._id}}{{this._id}}{{else}}{{this.id}}{{/if}}" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-square-pen" aria-hidden="true"></i></button>
             {{/if}}

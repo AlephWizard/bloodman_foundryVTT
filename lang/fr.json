@@ -388,6 +388,7 @@
       "Heal": "SOIN",
       "HealTooltip": "Dé de soin",
       "HealAlwaysOn": "Toujours actif sur un objet de soin",
+      "UsableAlwaysOn": "Toujours actif sur une ration (bouton MANGER)",
       "PowerBonus": "PP",
       "PowerBonusTooltip": "Bonus ou malus de points de puissance",
       "PowerCost": "PP",

@@ -1,6 +1,7 @@
 {{!-- Abilities and powers tab shared by player and NPC sheets.
-     Rows keep the classes used by the sheet listeners (item, item-edit, item-delete, ability-roll,
-     power-use, ability-show-gm, item-reroll, equiper-avec-*) and by drag and drop (item-list, data-*). --}}
+     Rows keep the classes used by the sheet listeners (item, item-edit, item-delete, equiper-avec-*)
+     and by drag and drop (item-list, data-*). Their buttons come from the shared actor-item-actions
+     partial, the same for every item type. --}}
 <section class="tab bm-tab-abilities" data-group="primary" data-tab="pouvoirs">
   <section class="bm-list-section aptitudes-card" data-item-list-drop-target="true" data-bm-block="aptitudes">
     <h2 class="bm-panel-title"><i class="fa-solid fa-child-reaching" aria-hidden="true"></i> {{localize "BLOODMAN.Abilities.Title"}}</h2>
@@ -24,13 +25,7 @@
               {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
             </div>
             <div class="item-actions bm-item-actions">
-              {{#if this.showAptitudeUseButton}}<button type="button" class="ability-show-gm bm-btn-magic">{{localize "BLOODMAN.Abilities.ShowGm"}}</button>{{/if}}
-              {{#if this.displayDamageDie}}<span class="ability-roll bm-btn-damage">{{this.displayDamageDie}}</span>{{/if}}
-              {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
-              {{#if this.showItemReroll}}
-                <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
-                <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
-              {{/if}}
+              {{> "systems/bloodman/templates/partials/actor-item-actions.html" act=this.act}}
               {{#if ../canOpenItemSheets}}
                 <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-square-pen" aria-hidden="true"></i></button>
               {{/if}}
@@ -69,13 +64,7 @@
               {{#if this.displayNoteHtml}}<div class="item-notes bm-item-description">{{{this.displayNoteHtml}}}</div>{{/if}}
             </div>
             <div class="item-actions bm-item-actions">
-              {{#if this.showPowerUseButton}}<button type="button" class="power-use bm-btn-use">{{localize "BLOODMAN.Common.Use"}}</button>{{/if}}
-              {{#if this.showPowerRoll}}<span class="{{this.powerRollClass}}" data-roll-mode="{{this.powerRollMode}}">{{this.displayPowerDie}}</span>{{/if}}
-              {{#if this.showSingleUseCount}}<span class="{{this.singleUseCountClass}}">{{this.singleUseCountLabel}}</span>{{/if}}
-              {{#if this.showItemReroll}}
-                <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
-                <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
-              {{/if}}
+              {{> "systems/bloodman/templates/partials/actor-item-actions.html" act=this.act}}
               {{#if ../canOpenItemSheets}}
                 <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-square-pen" aria-hidden="true"></i></button>
               {{/if}}

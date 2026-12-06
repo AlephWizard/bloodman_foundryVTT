@@ -47,6 +47,18 @@ async function run() {
     }),
     { ok: false, reason: "not-ranged" }
   );
+  // Any item reloads when DISTANCE is ticked; without a choice only a weapon fires at distance.
+  assert.deepEqual(
+    rules.resolveWeaponReloadPlan({ item: { type: "objet", system: {} } }),
+    { ok: false, reason: "not-ranged" }
+  );
+  assert.equal(
+    rules.resolveWeaponReloadPlan({
+      item: { type: "objet", system: { weaponType: "distance", magazineCapacity: 2, loadedAmmo: 0 } },
+      actorAmmoData: { stock: 5, magazine: 0 }
+    }).ok,
+    true
+  );
 
   assert.deepEqual(
     rules.resolveWeaponReloadPlan({

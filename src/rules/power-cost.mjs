@@ -1,4 +1,4 @@
-export const POWER_COST_INSUFFICIENT_MESSAGE = "Points de puissance insuffisants pour utiliser ce pouvoir.";
+export const POWER_COST_INSUFFICIENT_MESSAGE = "Points de puissance insuffisants pour utiliser cet élément.";
 export const POWER_PP_CURRENT_PATH = "system.resources.pp.current";
 export const POWER_COST_UPDATE_OPTIONS = Object.freeze({ bloodmanAllowVitalResourceUpdate: true });
 export const POWER_COST_REQUEST_OPTIONS = Object.freeze({ allowVitalResourceUpdate: true });
@@ -21,7 +21,7 @@ function defaultSetProperty(object, path, value) {
 
 export function resolvePowerCostUpdatePlan(actor, item) {
   if (!actor || !item) return { kind: "skip" };
-  if (item.type !== "pouvoir") return { kind: "skip" };
+  // Every item pays its PP cost, whatever its type (the item sheet offers it on all of them).
   if (!item.system?.powerCostEnabled) return { kind: "skip" };
 
   const cost = Number(item.system?.powerCost);
