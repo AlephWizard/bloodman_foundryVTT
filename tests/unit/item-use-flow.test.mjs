@@ -207,6 +207,29 @@ async function run() {
     }),
     { kind: "object" }
   );
+
+  // Weapons: damage die first, then USE when marked usable (smoke grenade), otherwise nothing.
+  const smokeGrenade = { type: "arme", system: { damageEnabled: true, damageDie: "", useEnabled: true, singleUseEnabled: true } };
+  assert.deepEqual(rules.resolveWeaponActionPlan({ item: smokeGrenade }), { kind: "use", formula: "" });
+  assert.deepEqual(rules.resolveItemUsePlan({ item: smokeGrenade }), { kind: "object" });
+  const fragGrenade = { type: "arme", system: { damageDie: "2d6", useEnabled: true } };
+  assert.deepEqual(rules.resolveWeaponActionPlan({ item: fragGrenade }), { kind: "damage", formula: "2d6" });
+  assert.deepEqual(rules.resolveItemUsePlan({ item: fragGrenade }), { kind: "weapon-damage" });
+  assert.deepEqual(
+    rules.resolveWeaponActionPlan({ item: { type: "arme", system: { damageDie: "" } } }),
+    { kind: "none", formula: "" },
+    "No written die and not usable: no button"
+  );
+  assert.deepEqual(
+    rules.resolveWeaponActionPlan({ item: { type: "arme", system: { damageEnabled: false, damageDie: "1d8" } } }),
+    { kind: "none", formula: "" },
+    "Damage off and not usable: no button"
+  );
+  assert.deepEqual(
+    rules.resolveWeaponActionPlan({ item: { type: "arme", system: { damageEnabled: false, damageDie: "1d8", useEnabled: true } } }),
+    { kind: "use", formula: "" }
+  );
+  assert.deepEqual(rules.resolveItemUsePlan({ item: { type: "arme", system: { damageEnabled: false } } }), { kind: "none" });
   assert.equal(
     rules.resolveHealUseMode({
       actorIsOwner: true,

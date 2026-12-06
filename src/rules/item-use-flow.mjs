@@ -150,7 +150,26 @@ export function createItemUseFlowRules({
     if (itemType === "soin") return { kind: "heal" };
     if (itemType === "ration") return { kind: "ration" };
     if (itemType === "objet") return { kind: objectUseEnabled ? "object" : "none" };
+    if (itemType === "arme") {
+      const weaponAction = resolveWeaponActionPlan({ item });
+      if (weaponAction.kind === "damage") return { kind: "weapon-damage" };
+      return { kind: weaponAction.kind === "use" ? "object" : "none" };
+    }
     return { kind: "none" };
+  }
+
+  // The button of a weapon row, the same in the weapon list, the bag and "equipped with": its damage
+  // die when damage is on and a die is written, otherwise USE when the weapon is marked usable (a
+  // smoke grenade). No written die no longer invents a 1d4 chip (the weapon list did, the bag did not),
+  // and damage off no longer shows a chip that only warned.
+  function resolveWeaponActionPlan({ item = null } = {}) {
+    if (!item) return { kind: "none", formula: "" };
+    const system = item.system || {};
+    const damageEnabled = system.damageEnabled !== false;
+    const die = String(system.damageDie ?? "").trim();
+    if (damageEnabled && die) return { kind: "damage", formula: normalizeFormula(die, "d4") };
+    if (parseBooleanFlag(system.useEnabled, false)) return { kind: "use", formula: "" };
+    return { kind: "none", formula: "" };
   }
 
   function resolveHealUseMode({
@@ -197,6 +216,7 @@ export function createItemUseFlowRules({
     resolvePowerRollPlan,
     resolveItemRerollRollPlan,
     resolveItemUsePlan,
+    resolveWeaponActionPlan,
     resolveHealUseMode,
     resolveManualHealNextValue,
     isObjectUseEnabled,

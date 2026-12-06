@@ -53,7 +53,8 @@
                     <button type="button" class="item-reroll">{{localize "BLOODMAN.Common.Reroll"}}</button>
                     <button type="button" class="item-reroll-clear" aria-label="{{localize 'BLOODMAN.Common.Cancel'}}" data-tooltip="{{localize 'BLOODMAN.Common.Cancel'}}">&times;</button>
                   {{/if}}
-                  <span class="weapon-roll bm-btn-damage">{{this.displayDamageFormula}}</span>
+                  {{#if this.displayDamageFormula}}<span class="weapon-roll bm-btn-damage">{{this.displayDamageFormula}}</span>{{/if}}
+                  {{#if this.showUseButton}}<span class="item-use bm-btn-use">{{localize "BLOODMAN.Common.Use"}}</span>{{/if}}
                   {{#if ../canOpenItemSheets}}
                     <button type="button" class="item-edit bm-icon-btn" aria-label="{{localize 'BLOODMAN.Common.Edit'}}" data-tooltip="{{localize 'BLOODMAN.Common.Edit'}}"><i class="fa-solid fa-square-pen" aria-hidden="true"></i></button>
                   {{/if}}

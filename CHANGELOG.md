@@ -22,6 +22,8 @@
 - Relance de dégâts : la carte « Suivi MJ » de la relance porte « Relance » et « Remplace le coup précédent », pour ne pas additionner les deux cartes en lisant le chat.
 - Relance de dégâts sans MJ connecté : elle est refusée avant de payer les PP quand une cible appartient à quelqu'un d'autre. Avant, les 4 PP étaient perdus.
 - Caractéristiques : une case vidée pour être retapée garde sa valeur, au lieu de passer à 0 (et le personnage à 0 PV). Les nombres à virgule sont arrondis.
+- Armes marquées UTILISABLE (une grenade fumigène par exemple) : elles ont maintenant un bouton UTILISER, dans la liste des armes, dans les objets et sous un autre objet (« équipé avec »). Un clic joue le son de l'arme et retire un usage quand USAGE UNIQUE est activé. Au dernier usage, l'arme quitte la fiche. Avant, rien ne s'affichait. Une arme qui a un dé de dégâts garde son bouton de dégâts, qui retire aussi un usage.
+- Armes sans dé de dégâts écrit, ou avec DÉGÂTS sur NON : plus de faux bouton 1d4 dans la liste des armes (il lançait 1d4 ou affichait seulement « Cette arme n'a pas de dé de dégâts »).
 
 ## 0.20.0 (4 décembre 2026)
 

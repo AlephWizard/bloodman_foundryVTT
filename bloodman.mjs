@@ -1659,6 +1659,7 @@ const {
   resolvePowerRollPlan,
   resolveItemRerollRollPlan,
   resolveItemUsePlan,
+  resolveWeaponActionPlan,
   isObjectUseEnabled,
   buildHealAudioReference
 } = itemUseFlowRules;
@@ -2146,13 +2147,16 @@ function buildLinkedChildDisplayData(childItem, options = {}) {
   }
 
   if (runtimeType === "arme") {
-    const damageDie = String(childItem?.system?.damageDie || "").trim();
-    if (damageDie) {
-      display.childRollLabel = normalizeRollDieFormula(damageDie, "d4");
+    const weaponAction = resolveWeaponActionPlan({ item: childItem });
+    if (weaponAction.kind === "damage") {
+      display.childRollLabel = weaponAction.formula;
       display.childRollClass = "weapon-roll bm-btn-damage";
       display.childRollMode = "damage";
       display.childRollAction = "weapon";
       display.showItemReroll = shouldShowItemReroll(itemId);
+    } else if (weaponAction.kind === "use") {
+      display.childUseLabel = t("BLOODMAN.Common.Use");
+      display.childUseClass = "item-use bm-btn-use";
     }
 
     const weaponCategory = getWeaponCategory(childItem?.system?.weaponType);
@@ -6453,10 +6457,13 @@ class BloodmanActorSheet {
       displayItem.carrySingleUseCountClass = "item-chip item-meta bm-btn-usage-count";
 
       if (displayItem.type === "arme") {
-        const damageDie = String(displayItem.system?.damageDie || "").trim();
-        if (damageDie) {
-          displayItem.carryActionLabel = normalizeRollDieFormula(damageDie, "d4");
+        const weaponAction = resolveWeaponActionPlan({ item: displayItem });
+        if (weaponAction.kind === "damage") {
+          displayItem.carryActionLabel = weaponAction.formula;
           displayItem.carryActionClass = "weapon-roll bm-btn-damage";
+        } else if (weaponAction.kind === "use") {
+          displayItem.carryActionLabel = t("BLOODMAN.Common.Use");
+          displayItem.carryActionClass = "item-use bm-btn-use";
         }
         const weaponCategory = getWeaponCategory(displayItem.system?.weaponType);
         const consumesAmmo = weaponCategory === "distance" && !toCheckboxBoolean(displayItem.system?.infiniteAmmo, false);
@@ -6514,7 +6521,9 @@ class BloodmanActorSheet {
         weapon.displayNoteHtml = formatMultilineTextToHtml(
           resolveVisibleItemNote(weapon)
         );
-        weapon.displayDamageFormula = normalizeRollDieFormula(weapon.system?.damageDie, "d4");
+        const weaponAction = resolveWeaponActionPlan({ item: weapon });
+        weapon.displayDamageFormula = weaponAction.kind === "damage" ? weaponAction.formula : "";
+        weapon.showUseButton = weaponAction.kind === "use";
         const singleUseDisplay = resolveItemSingleUseDisplayData(weapon.system || {});
         weapon.showSingleUseCount = singleUseDisplay.show;
         weapon.singleUseCountLabel = singleUseDisplay.label;
@@ -8531,6 +8540,10 @@ class BloodmanActorSheet {
 
     if (usePlan.kind === "power") {
       await this.usePower(item, { runtimeType });
+      return;
+    }
+    if (usePlan.kind === "weapon-damage") {
+      await this.rollDamage(item);
       return;
     }
     if (usePlan.kind === "heal") {
