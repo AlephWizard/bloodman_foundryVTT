@@ -510,4 +510,66 @@ assert.equal(resolveDamageNumberColor(1), 0xb0000e);
   assert.ok(damageNumberPath(1, null).alpha < 1e-9, "Gone at the end");
 }
 
+
+// A shot on its way: the blow on the target waits for the impact, then plays as usual. A blow
+// without a shot plays at once.
+{
+  created.texts.length = 0;
+  const token = makeToken("shot", 0, 12);
+  token.document = { uuid: "Scene.s.Token.shot" };
+  const controller = createTokenFeedbackController({
+    getCanvas: () => ({ app: { ticker: { add() {}, remove() {} } }, primary: new FakeContainer(), tokens: { placeables: [token], get: () => null } }),
+    getGame: () => ({ user: { isGM: true }, combat: null }),
+    getPixi: () => FAKE_PIXI,
+    isBreathingEnabled: () => false,
+    prefersReducedMotion: () => false
+  });
+  controller.onDrawToken(token);
+  controller.noteShotLanding("Scene.s.Token.shot", Date.now() + 120);
+  token.actor.system.resources.pv.current = 6;
+  controller.onUpdateActor(token.actor);
+  assert.equal(created.texts.length, 0, "Nothing on the target before the impact");
+  await new Promise(resolve => setTimeout(resolve, 220));
+  assert.equal(created.texts.at(-1)?.label, "−6", "The blow lands with the shot");
+  token.actor.system.resources.pv.current = 5;
+  controller.onUpdateActor(token.actor);
+  assert.equal(created.texts.at(-1)?.label, "−1", "The next blow without a shot plays at once");
+}
+
+// Animated states: what they do to the token itself is applied with the breathing, and Foundry gets
+// the token back when they end.
+{
+  let tick = null;
+  const token = makeToken("fx", 0, 12);
+  token.center = { x: 50, y: 80 };
+  token.document = { uuid: "Scene.s.Token.fx", rotation: 10 };
+  let motion = { tint: 0xa8d8ff, dx: 3, dy: -2, angle: 4, scale: 1.05, still: true };
+  const synced = [];
+  const statusFx = { sync: target => synced.push(target), tick: () => Boolean(motion), motionOf: () => motion };
+  const controller = createTokenFeedbackController({
+    getCanvas: () => ({ app: { ticker: { add(callback) { tick = callback; }, remove() { tick = null; } } }, primary: new FakeContainer(), tokens: { placeables: [token], get: () => null } }),
+    getGame: () => ({ user: { isGM: true }, combat: null }),
+    getPixi: () => FAKE_PIXI,
+    isBreathingEnabled: () => true,
+    prefersReducedMotion: () => false,
+    statusFx
+  });
+  controller.onRefreshToken(token, { refreshMesh: true });
+  controller.onDrawToken(token);
+  assert.ok(synced.includes(token), "The states of a drawn token are drawn too");
+  tick();
+  assert.equal(token.mesh.tint, 0xa8d8ff, "The colour of the state");
+  assert.equal(token.mesh.x, 53, "The tremble moves the token from its place");
+  assert.equal(token.mesh.y, 78);
+  assert.equal(token.mesh.angle, 14, "The sway adds to the rotation of the token");
+  assert.equal(token.mesh.scale.x, 1.05, "A frozen token does not breathe, it only keeps the swelling");
+  motion = { ...motion, still: false, scale: 1 };
+  tick();
+  assert.notEqual(token.mesh.scale.x, 1.05, "It breathes again without the frost");
+  motion = null;
+  token.refreshes.length = 0;
+  tick();
+  assert.ok(token.refreshes.some(flags => flags.refreshRotation && flags.refreshMesh), "The state is over: Foundry gets the token back");
+}
+
 console.log("token-feedback.test.mjs: OK");

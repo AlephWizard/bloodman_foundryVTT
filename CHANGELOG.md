@@ -1,5 +1,19 @@
 # Journal des versions
 
+## En préparation
+
+- Tirs et coups visibles : juste avant que les dégâts touchent une cible, on voit le coup partir de l'attaquant vers elle. Le recul, le chiffre des dégâts et le sang arrivent au moment de l'impact.
+- Arme cochée DISTANCE (ou arme sans choix) : un éclair à la bouche de l'arme, une balle traçante qui file jusqu'à la cible, puis des étincelles à l'impact. Plus la cible est loin, plus la balle met de temps, sans jamais dépasser un tiers de seconde.
+- Arme ou objet coché CORPS À CORPS : une entaille blanche barre la cible, devient rouge puis s'efface.
+- Objet coché DISTANCE qui n'est pas une arme (une grenade par exemple) : il vole en arc de cercle avec son ombre au sol, puis explose sur la cible avec un éclair, une onde et de la fumée.
+- Pouvoir : un arc d'énergie violet crépite entre le lanceur et la cible.
+- Dégâts lancés sans objet : une entaille si les deux jetons se touchent, une balle traçante sinon.
+- Plusieurs cibles : chaque cible reçoit son propre tir.
+- Tous les joueurs voient le même tir, à condition de voir l'attaquant ou la cible. Rien ne part si l'attaquant n'a pas de jeton sur la scène.
+- États animés sur les jetons. Brûlant (flammes et halo orange), Empoisonné (bulles vertes, jeton verdâtre), Gelé (givre et cristaux, jeton bleuté qui ne respire plus), Choqué (arcs électriques et secousses), Corrodé (gouttes d'acide jaunes et fumée), Saignement (gouttes de sang), Endormi (des « z » qui montent, jeton assombri), Etourdi (étoiles qui tournent au-dessus de la tête, jeton qui tangue), Apeuré (halo sombre, jeton qui tremble), Rage (anneaux rouges qui battent, jeton qui gonfle), Régénère (croix vertes qui montent), et les quatre protections contre le feu, contre le froid, magique et sacrée (bulle colorée autour du jeton). Les autres états gardent seulement leur icône. Les dessins passent sous les barres, les icônes et le nom du jeton. Un jeton mort n'est pas animé.
+- Deux réglages du monde, que seul le MJ peut changer, coupent ces nouveautés pour tout le monde : « Bloodman : tirs et coups visibles » et « Bloodman : états animés sur les jetons ». Coupés, les coups et les états redeviennent exactement comme en 0.21.0.
+- Rien de tout cela ne se joue si l'ordinateur demande de réduire les animations.
+
 ## 0.21.0 (7 décembre 2026)
 
 - Sang sur la carte : les gouttes ont maintenant la forme de vraies taches de sang vues du dessus. Une goutte lente laisse une tache ronde, une goutte rapide une tache allongée avec une pointe et quelques gouttelettes au bout, tournée dans le sens où elle a volé. Le sang gicle à l'opposé de l'attaquant, en éventail, avec quelques gouttes qui partent vers lui. L'attaquant est le jeton qui lance les dégâts, ou à défaut celui dont c'est le tour dans le combat. Sinon le sang part tout autour du jeton, comme avant.

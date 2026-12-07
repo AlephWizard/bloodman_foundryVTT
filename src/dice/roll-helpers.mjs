@@ -1512,6 +1512,17 @@ async function confirmDamageSplitBeforeSpending(actor, totalDamage, sourceName =
   return { cancelled: true, allocations: null };
 }
 
+// What gives a blow, for the shot drawn on the map: the type of the item and distance or melee as
+// ticked on it (a weapon without a choice is a distance weapon). Nothing without an item.
+function describeShotSource(sourceActor, itemId, itemType = "") {
+  const item = itemId ? sourceActor?.items?.get?.(itemId) || null : null;
+  const type = String(item?.type || itemType || "").trim();
+  const ticked = normalizeWeaponType(item?.system?.weaponType);
+  let weaponCategory = ticked === "corps" || ticked === "distance" ? ticked : "";
+  if (!weaponCategory && type === "arme") weaponCategory = "distance";
+  return { itemType: type, weaponCategory };
+}
+
 async function applyDamageToTargets(sourceActor, total, options = {}) {
   const targets = Array.from(game.user.targets || []);
   if (!targets.length) {
@@ -1527,6 +1538,7 @@ async function applyDamageToTargets(sourceActor, total, options = {}) {
   const itemId = String(options.itemId || "");
   const itemName = String(options.itemName || "");
   const totalDamage = Number.isFinite(Number(options.totalDamage)) ? Number(options.totalDamage) : total;
+  const shotSource = describeShotSource(sourceActor, itemId, options.itemType);
 
   // The split is normally confirmed by the caller before any resource is spent.
   let allocations = options.allocations && typeof options.allocations === "object" ? options.allocations : null;
@@ -1538,8 +1550,9 @@ async function applyDamageToTargets(sourceActor, total, options = {}) {
   for (const token of targets) {
     const share = allocations ? Number(allocations[token.id] || 0) : totalDamage;
     if (!Number.isFinite(share) || share <= 0) continue;
-    // Tells every client where the blow comes from, before the damage lands (token animation).
-    globalThis.Hooks?.callAll?.("bloodmanHitIncoming", { target: token, sourceActor });
+    // Tells every client where the blow comes from and what gives it, before the damage lands
+    // (shot on the map, then the token animation).
+    globalThis.Hooks?.callAll?.("bloodmanHitIncoming", { target: token, sourceActor, ...shotSource });
     if (!canUserProcessPrivilegedRequests(game.user) && hasActivePrivilegedOperator) {
       const ok = await requestDamageFromGM(token, share, {
         ...options,

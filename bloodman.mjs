@@ -59,6 +59,8 @@ import {
 } from "./src/sheets/sheet-dom.mjs";
 import { isItemCharacteristicBonusEnabled, isItemRawBonusEnabled, isProtectionStowedInBag } from "./src/rules/item-bonus-toggles.mjs";
 import { createTokenFeedbackController } from "./src/ui/token-feedback.mjs";
+import { createTokenShotController, isShotKind, resolveShotKind } from "./src/ui/token-shots.mjs";
+import { createTokenStatusFxController } from "./src/ui/token-status-fx.mjs";
 import { ROLLING_FIELDS, createSheetMotion } from "./src/ui/sheet-motion.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
 import { attachScrambleHover } from "./src/ui/scramble-hover.mjs";
@@ -2809,6 +2811,8 @@ const systemSocketHooks = buildSystemSocketHooks({
   handleDamageAppliedMessage,
   handleTokenHitSourceMessage: data => {
     tokenFeedback.noteHitSource(String(data?.targetTokenUuid || ""), { x: Number(data?.x), y: Number(data?.y) });
+    const shot = String(data?.shot || "");
+    if (isShotKind(shot)) playTokenShot(getShownSceneToken(data?.sourceTokenUuid), getShownSceneToken(data?.targetTokenUuid), shot);
   },
   handleTokenDamageAbsorbedMessage: async data => {
     const actorUuid = String(data?.actorUuid || "");
@@ -3054,11 +3058,54 @@ const readClientToggle = key => {
     return true;
   }
 };
+const isTokenDead = token => {
+  const statuses = token?.actor?.statuses;
+  if (!statuses || typeof statuses.has !== "function") return false;
+  const ids = getNpcDeadStatusFamilyIds().map(id => String(id || "").toLowerCase());
+  return Array.from(statuses).some(status => ids.includes(String(status || "").toLowerCase()));
+};
+// Animated states on the tokens and shots on the map: each has a switch for the whole world.
+const tokenStatusFx = createTokenStatusFxController({
+  isEnabled: () => readClientToggle("statusAnimations"),
+  isDead: isTokenDead
+});
+const tokenShots = createTokenShotController({ isEnabled: () => readClientToggle("combatShots") });
 const tokenFeedback = createTokenFeedbackController({
   isBreathingEnabled: () => readClientToggle("tokenBreathing"),
   isBloodEnabled: () => readClientToggle("tokenBlood"),
-  getDeadStatusIds: () => getNpcDeadStatusFamilyIds()
+  getDeadStatusIds: () => getNpcDeadStatusFamilyIds(),
+  statusFx: tokenStatusFx
 });
+// The token of a scene uuid, on the scene shown here.
+const getShownSceneToken = uuid => {
+  const id = String(uuid || "");
+  if (!id || typeof globalThis.fromUuidSync !== "function") return null;
+  let document = null;
+  try {
+    document = globalThis.fromUuidSync(id);
+  } catch (_error) {
+    return null;
+  }
+  const token = document?.object || null;
+  return token && !token.destroyed && document.parent?.id === canvas?.scene?.id ? token : null;
+};
+// A shot from the attacker's token to its target; the blow on the target waits for the impact.
+// Nothing is drawn between two tokens this player cannot see.
+function playTokenShot(sourceToken, targetToken, kind) {
+  if (!sourceToken || !targetToken || sourceToken.destroyed || targetToken.destroyed) return;
+  if (!sourceToken.visible && !targetToken.visible) return;
+  const delay = tokenShots.play({
+    from: sourceToken.center,
+    to: targetToken.center,
+    kind,
+    sourceRadius: Math.min(sourceToken.w || 100, sourceToken.h || 100) / 2,
+    targetRadius: Math.min(targetToken.w || 100, targetToken.h || 100) / 2,
+    elevation: Math.max(Number(sourceToken.document?.elevation) || 0, Number(targetToken.document?.elevation) || 0),
+    grid: Number(canvas?.grid?.size) || 100,
+    seed: Date.now() % 100000
+  });
+  if (delay > 0) tokenFeedback.noteShotLanding(String(targetToken.document?.uuid || ""), Date.now() + delay);
+}
 const woundVignette = createWoundVignette({ isEnabled: () => readClientToggle("woundVignette") });
 Hooks.once("init", () => {
   game.settings.register(SYSTEM_ID, "tokenBreathing", {
@@ -3087,8 +3134,28 @@ Hooks.once("init", () => {
     default: true,
     onChange: () => woundVignette.refresh({ animate: false })
   });
+  game.settings.register(SYSTEM_ID, "combatShots", {
+    name: "Bloodman : tirs et coups visibles",
+    hint: "Juste avant un coup, une balle traçante, une entaille, un objet lancé ou un arc d'énergie part de l'attaquant vers sa cible. Décocher pour tout couper chez tous les joueurs.",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true
+  });
+  game.settings.register(SYSTEM_ID, "statusAnimations", {
+    name: "Bloodman : états animés sur les jetons",
+    hint: "En plus de leur icône, les états (feu, poison, gel, foudre, acide, saignement, sommeil, étourdi, terreur, rage, régénération, boucliers) s'animent sur les jetons. Décocher pour tout couper chez tous les joueurs.",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => tokenFeedback.refreshStatusAnimations()
+  });
 });
-Hooks.on("canvasReady", () => tokenFeedback.onCanvasReady());
+Hooks.on("canvasReady", () => {
+  tokenShots.clearAll();
+  tokenFeedback.onCanvasReady();
+});
 // The "dead" status of a killing blow and the end of a combat (its blood fades from the ground).
 Hooks.on("createActiveEffect", effect => {
   if (effect?.parent?.documentName === "Actor") tokenFeedback.onUpdateActor(effect.parent);
@@ -3099,7 +3166,7 @@ Hooks.on("deleteActiveEffect", effect => {
 Hooks.on("deleteCombat", () => tokenFeedback.onCombatEnd());
 // Where a blow comes from: the attacker's token nearest to the target, told to every client just
 // before the damage so the target is knocked back the same way everywhere.
-Hooks.on("bloodmanHitIncoming", ({ target, sourceActor } = {}) => {
+Hooks.on("bloodmanHitIncoming", ({ target, sourceActor, itemType = "", weaponCategory = "" } = {}) => {
   const targetToken = target?.object || target;
   const targetUuid = String(targetToken?.document?.uuid || "");
   if (!targetUuid || !sourceActor) return;
@@ -3112,8 +3179,22 @@ Hooks.on("bloodmanHitIncoming", ({ target, sourceActor } = {}) => {
   ));
   const point = { x: source.center.x, y: source.center.y };
   tokenFeedback.noteHitSource(targetUuid, point);
+  // Melee when the two tokens touch, for a blow given without an item.
+  const grid = Number(canvas?.grid?.size) || 100;
+  const sizeOf = token => Math.max(Number(token.document?.width) || 1, Number(token.document?.height) || 1);
+  const gap = (Math.hypot(point.x - center.x, point.y - center.y) / grid) - ((sizeOf(source) + sizeOf(targetToken)) / 2);
+  const shot = resolveShotKind({ itemType, weaponCategory, gap });
+  playTokenShot(source, targetToken, shot);
   if (hasSocket()) {
-    socketEmit(SYSTEM_SOCKET, { type: "tokenHitSource", targetTokenUuid: targetUuid, sourceActorUuid: String(sourceActor.uuid || ""), x: point.x, y: point.y });
+    socketEmit(SYSTEM_SOCKET, {
+      type: "tokenHitSource",
+      targetTokenUuid: targetUuid,
+      sourceActorUuid: String(sourceActor.uuid || ""),
+      sourceTokenUuid: String(source.document?.uuid || ""),
+      shot,
+      x: point.x,
+      y: point.y
+    });
   }
 });
 Hooks.on("drawToken", token => tokenFeedback.onDrawToken(token));
