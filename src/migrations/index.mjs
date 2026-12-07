@@ -1,6 +1,8 @@
 import { bmLog } from "../core/logger.mjs";
 import { BLOODMAN_TOKEN_ACTOR_TYPES, computeTokenBarsRevertData } from "../rules/token-resource-bars.mjs";
 import { SYSTEM_ID } from "../core/constants.mjs";
+import { isActorItemLinkedChild } from "../rules/item-links.mjs";
+import { computeCarriedOrderSortUpdates } from "./carried-order.mjs";
 import {
   INCLUDE_COMPENDIUMS_SETTING_KEY,
   LAST_REPORT_SETTING_KEY,
@@ -605,6 +607,35 @@ async function migrationStepResetProtectionUsable() {
   return { updatedItems, failedUpdates };
 }
 
+// The sheet now shows the carried items by sort value alone (see carried-order.mjs): their sort
+// values are set once to keep the order the players saw. World actors and unlinked tokens.
+async function migrationStepKeepCarriedItemsOrder() {
+  let updatedItems = 0;
+  let failedUpdates = 0;
+  const keepOrder = async (actor, origin) => {
+    if (!BLOODMAN_TOKEN_ACTOR_TYPES.includes(String(actor?.type || ""))) return;
+    const updates = computeCarriedOrderSortUpdates(Array.from(actor?.items || []), {
+      isLinkedChild: item => isActorItemLinkedChild(item, actor)
+    });
+    if (!updates.length) return;
+    try {
+      await actor.updateEmbeddedDocuments("Item", updates, { render: false });
+      updatedItems += updates.length;
+    } catch (error) {
+      failedUpdates += updates.length;
+      bmLog.warn("migration:carried-order actor failed", { origin, actorId: actor?.id || "", error });
+    }
+  };
+  for (const actor of Array.from(game?.actors || [])) await keepOrder(actor, "world-actor");
+  for (const scene of Array.from(game?.scenes || [])) {
+    for (const token of Array.from(scene?.tokens || [])) {
+      if (token?.actorLink !== false || !token?.actor) continue;
+      await keepOrder(token.actor, "token");
+    }
+  }
+  return { updatedItems, failedUpdates };
+}
+
 const MIGRATION_STEPS = Object.freeze([
   {
     version: 1,
@@ -635,6 +666,11 @@ const MIGRATION_STEPS = Object.freeze([
     version: 6,
     id: "reset-protection-usable",
     run: migrationStepResetProtectionUsable
+  },
+  {
+    version: 7,
+    id: "keep-carried-items-order",
+    run: migrationStepKeepCarriedItemsOrder
   }
 ]);
 

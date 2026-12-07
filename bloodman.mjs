@@ -46,6 +46,7 @@ import { registerSystemDocumentSheets } from "./src/sheets/register-sheets.mjs";
 import { registerBloodmanHandlebarsHelpers } from "./src/sheets/register-handlebars-helpers.mjs";
 import { registerBloodmanTemplatePartials } from "./src/sheets/register-template-partials.mjs";
 import { createActorItemDndController } from "./src/sheets/actor-item-dnd.mjs";
+import { createDragAutoscroll } from "./src/sheets/drag-autoscroll.mjs";
 import { createDropDocumentResolutionController } from "./src/sheets/drop-document-resolution.mjs";
 import { createOpenActorSheetController } from "./src/sheets/open-actor-sheets.mjs";
 import {
@@ -2739,7 +2740,8 @@ actorItemDndController = createActorItemDndController({
   carryColumnObjectsOne: CARRY_COLUMN_OBJECTS_ONE,
   carryColumnObjectsTwo: CARRY_COLUMN_OBJECTS_TWO,
   carryColumnObjectsThree: CARRY_COLUMN_OBJECTS_THREE,
-  carryColumnFullReason: CARRY_COLUMN_FULL_REASON
+  carryColumnFullReason: CARRY_COLUMN_FULL_REASON,
+  dragAutoscroll: createDragAutoscroll()
 });
 
 async function applyActorItemTransferFromSocket(payload = {}) {
@@ -5217,17 +5219,18 @@ class BloodmanActorSheet {
       ? options.items
       : (this.actor?.items || []).filter(item => CARRIED_ITEM_TYPES.has(String(item?.type || "").trim().toLowerCase()));
 
+    const compareCarriedItemsForDisplay = (left, right) => {
+      const leftSort = toFiniteNumber(left?.sort, 0);
+      const rightSort = toFiniteNumber(right?.sort, 0);
+      if (leftSort !== rightSort) return leftSort - rightSort;
+      return String(left?.id || "").localeCompare(String(right?.id || ""));
+    };
     const carriedItems = sourceItems
       .filter(item => {
         if (!item || !CARRIED_ITEM_TYPES.has(String(item.type || "").trim().toLowerCase())) return false;
         return !isActorItemLinkedChild(item, this.actor);
       })
-      .sort((left, right) => {
-        const leftSort = toFiniteNumber(left?.sort, 0);
-        const rightSort = toFiniteNumber(right?.sort, 0);
-        if (leftSort !== rightSort) return leftSort - rightSort;
-        return String(left?.id || "").localeCompare(String(right?.id || ""));
-      });
+      .sort(compareCarriedItemsForDisplay);
 
     const columns = {
       [CARRY_COLUMN_EQUIPMENT]: [],
@@ -5290,6 +5293,11 @@ class BloodmanActorSheet {
       if (placed) continue;
       placeInColumn(item, CARRY_COLUMN_EQUIPMENT);
     }
+
+    // The items with a column of their own are placed first, the others after: inside a column the
+    // rows must still follow the order chosen by the player. Without this, a row already moved from
+    // another column always stayed above the others, whatever the drag and drop.
+    for (const column of Object.values(columns)) column.sort(compareCarriedItemsForDisplay);
 
     return {
       columns,
@@ -5586,7 +5594,6 @@ class BloodmanActorSheet {
     try {
       const sourceItem = this.actor?.items?.get(payload.itemId) || null;
       if (!sourceItem) return this.onExternalItemListDrop(eventLike);
-      const sourceType = String(sourceItem.type || "").trim().toLowerCase();
 
       const list = this.getItemListDropTargetFromEvent(eventLike);
       if (!(list instanceof HTMLElement)) return this.buildCarryDropErrorResult("operation invalide");
@@ -5600,84 +5607,12 @@ class BloodmanActorSheet {
           targetColumn: carryColumn
         });
       }
-      const acceptedTypes = this.getItemListAcceptedTypesFromElement(list);
-      const reorderScope = this.getItemListReorderScopeFromElement(list);
-      const isCarryMixedScope = reorderScope === "carry-mixed";
-      const useMixedTypeOrdering = false;
-      if (acceptedTypes && !acceptedTypes.has(sourceType)) {
-        this.clearItemReorderVisualState();
-        return this.buildCarryDropErrorResult("type non autorise");
-      }
-      if (typeof eventLike?.preventDefault === "function") eventLike.preventDefault();
-      else nativeEvent?.preventDefault?.();
-      if (typeof eventLike?.stopPropagation === "function") eventLike.stopPropagation();
-      else nativeEvent?.stopPropagation?.();
-
-      const latestSourceItem = this.actor?.items?.get(String(sourceItem.id || "")) || sourceItem;
-
-      let targetLi = nativeEvent?.target?.closest?.("li.item[data-item-id]");
-      if (!targetLi || !list.contains(targetLi)) targetLi = null;
-      let targetItem = targetLi ? this.getItemFromListElement(targetLi) : null;
-      let sortBefore = false;
-
-      const targetType = String(targetItem?.type || "").trim().toLowerCase();
-      const targetIsCompatible = Boolean(targetItem) && (
-        useMixedTypeOrdering
-          ? this.isCarryColumnSupportedItemType(targetType)
-          : targetType === sourceType
-      );
-      const targetAccepted = !acceptedTypes || acceptedTypes.has(targetType);
-
-      if (!targetIsCompatible || !targetAccepted) {
-        const fallbackTarget = this.actor.items
-          .filter(entry => {
-            const entryType = String(entry?.type || "").trim().toLowerCase();
-            if (String(entry?.id || "") === String(latestSourceItem.id || "")) return false;
-            if (acceptedTypes && !acceptedTypes.has(entryType)) return false;
-            if (useMixedTypeOrdering) {
-              return this.isCarryColumnSupportedItemType(entryType);
-            }
-            if (entryType !== sourceType) return false;
-            return true;
-          })
-          .sort((left, right) => {
-            const leftSort = toFiniteNumber(left?.sort, 0);
-            const rightSort = toFiniteNumber(right?.sort, 0);
-            if (leftSort !== rightSort) return leftSort - rightSort;
-            return String(left?.id || "").localeCompare(String(right?.id || ""));
-          })
-          .slice(-1)[0];
-        targetItem = fallbackTarget || null;
-        sortBefore = false;
-      } else {
-        const columns = this.getItemListColumnCountFromElement(list);
-        sortBefore = this.getItemReorderSortBefore(nativeEvent, targetLi, columns);
-      }
-      if (!targetItem || String(targetItem.id || "") === String(latestSourceItem.id || "")) {
-        this.clearItemReorderVisualState();
-        return this.buildCarryDropSuccessResult();
-      }
-
-      const scopeFilter = useMixedTypeOrdering
-        ? entry => {
-          const entryType = String(entry?.type || "").trim().toLowerCase();
-          if (acceptedTypes && !acceptedTypes.has(entryType)) return false;
-          return this.isCarryColumnSupportedItemType(entryType);
-        }
-        : null;
-      const updates = this.buildItemReorderUpdates(latestSourceItem, targetItem, {
-        sortBefore,
-        restrictToItemType: !useMixedTypeOrdering,
-        scopeFilter
+      return actorItemDndController.handleTypedListDrop(this, {
+        eventLike,
+        nativeEvent,
+        sourceItem,
+        list
       });
-      if (!updates.length) {
-        this.clearItemReorderVisualState();
-        return this.buildCarryDropSuccessResult();
-      }
-      const applied = await this.applyActorItemOrderUpdates(updates);
-      this.clearItemReorderVisualState();
-      if (applied && this.shouldManuallyRenderAfterUpdate()) this.render(false);
-      return this.buildCarryDropSuccessResult();
     } finally {
       logSheetPerformance("actor-sheet.drop.reorder", {
         actorId: this.actor?.id || "",

@@ -12,6 +12,14 @@ function toItemArray(items) {
   return Array.from(items);
 }
 
+// Order of the rows on the sheet: by sort value, then by id when two values are equal.
+function compareItemsForDisplay(left, right, toNumber) {
+  const leftSort = toNumber(left?.sort, 0);
+  const rightSort = toNumber(right?.sort, 0);
+  if (leftSort !== rightSort) return leftSort - rightSort;
+  return String(left?.id || "").localeCompare(String(right?.id || ""));
+}
+
 export function createActorItemDndController({
   getHTMLElementClass = () => globalThis.HTMLElement,
   getSheetElementWrapper = () => null,
@@ -38,7 +46,9 @@ export function createActorItemDndController({
   carryColumnObjectsOne = "objects-1",
   carryColumnObjectsTwo = "objects-2",
   carryColumnObjectsThree = "objects-3",
-  carryColumnFullReason = "colonne pleine"
+  carryColumnFullReason = "colonne pleine",
+  // Scrolls the sheet while a row is dragged near its top or bottom edge (drag-autoscroll.mjs).
+  dragAutoscroll = null
 } = {}) {
   function getListElement(element) {
     return element?.matches?.(".item-list")
@@ -92,21 +102,147 @@ export function createActorItemDndController({
     return closest;
   }
 
-  function getItemListDropTargetFromEvent(_sheet, eventLike) {
+  function getItemListDropTargetFromEvent(sheet, eventLike) {
     const HTMLElementClass = getHTMLElementClass();
     const nativeEvent = eventLike?.originalEvent || eventLike;
     const currentTarget = isHTMLElementLike(eventLike?.currentTarget, HTMLElementClass)
       ? eventLike.currentTarget
       : null;
     if (currentTarget?.matches?.("ol.item-list")) return currentTarget;
-    const currentList = getClosestItemListInContainer(currentTarget, eventLike);
-    if (isHTMLElementLike(currentList, HTMLElementClass)) return currentList;
+    // Only a block made to receive drops stands for its list: the whole window or the body of the
+    // sheet would otherwise stand for whichever list is the closest.
+    if (currentTarget?.matches?.("[data-item-list-drop-target='true']")) {
+      const currentList = getClosestItemListInContainer(currentTarget, eventLike);
+      if (isHTMLElementLike(currentList, HTMLElementClass)) return currentList;
+    }
     const target = isHTMLElementLike(nativeEvent?.target, HTMLElementClass) ? nativeEvent.target : null;
     const targetList = target?.closest?.("ol.item-list");
     if (isHTMLElementLike(targetList, HTMLElementClass)) return targetList;
     const dropContainer = target?.closest?.("[data-item-list-drop-target='true']");
     const containerList = getClosestItemListInContainer(dropContainer, eventLike);
-    return isHTMLElementLike(containerList, HTMLElementClass) ? containerList : null;
+    if (isHTMLElementLike(containerList, HTMLElementClass)) return containerList;
+    return getItemListBelowDropTarget(sheet, eventLike);
+  }
+
+  // Under the last block of a column (empty end of the column, bottom margin of the sheet): the end
+  // of the list of that block. Only the blocks marked data-item-list-drop-below count. Without it,
+  // an item brought down to the very bottom of a long list fell into that margin and stayed put.
+  function getItemListBelowDropTarget(_sheet, eventLike) {
+    const HTMLElementClass = getHTMLElementClass();
+    const nativeEvent = eventLike?.originalEvent || eventLike;
+    const pointerX = Number(nativeEvent?.clientX);
+    const pointerY = Number(nativeEvent?.clientY);
+    if (!Number.isFinite(pointerX) || !Number.isFinite(pointerY)) return null;
+    const target = isHTMLElementLike(nativeEvent?.target, HTMLElementClass) ? nativeEvent.target : null;
+    const body = target?.closest?.(".sheet-body");
+    if (!body?.querySelectorAll) return null;
+    let best = null;
+    let bestGap = Number.POSITIVE_INFINITY;
+    for (const zone of body.querySelectorAll("[data-item-list-drop-below='true']")) {
+      const rect = zone.getBoundingClientRect?.();
+      // A block of a closed tab has no size.
+      if (!rect || !(rect.width > 0) || !(rect.height > 0)) continue;
+      if (pointerX < rect.left || pointerX > rect.right || pointerY < rect.bottom) continue;
+      const gap = pointerY - rect.bottom;
+      if (gap < bestGap) {
+        best = zone;
+        bestGap = gap;
+      }
+    }
+    if (!best) return null;
+    const list = getClosestItemListInContainer(best, eventLike);
+    return isHTMLElementLike(list, HTMLElementClass) ? list : null;
+  }
+
+  // A drag of a row of this sheet over the empty part of the sheet body, below a block that takes
+  // such drops (see getItemListBelowDropTarget).
+  function isBelowItemListDragEvent(sheet, eventLike) {
+    const HTMLElementClass = getHTMLElementClass();
+    const nativeEvent = eventLike?.originalEvent || eventLike;
+    const target = isHTMLElementLike(nativeEvent?.target, HTMLElementClass) ? nativeEvent.target : null;
+    if (!target) return false;
+    if (target.closest?.("ol.item-list, [data-item-list-drop-target='true'], [data-equiper-avec-drop='true']")) return false;
+    const payload = getItemReorderPayloadFromEvent(sheet, eventLike);
+    if (!payload || !isItemReorderPayloadForCurrentActor(sheet, payload)) return false;
+    return Boolean(getItemListBelowDropTarget(sheet, eventLike));
+  }
+
+  // The rows of a list (not the "equipped with" rows inside them), in their order on the sheet.
+  function getListRows(list) {
+    return Array.from(list?.children || [])
+      .filter(node => node?.matches?.("li.item[data-item-id]"));
+  }
+
+  /**
+   * Where a dragged row lands in a list:
+   * - over a row: before or after it, by the half of the row under the pointer;
+   * - over its own row: nowhere (self), it stays where it is;
+   * - elsewhere (title, notes, space around the list): above the first row -> first place,
+   *   otherwise -> last place.
+   * `accepts(item)` tells which rows can serve as a landmark.
+   */
+  function resolveDropPlacement(sheet, eventLike, list, { sourceId = "", accepts = () => true } = {}) {
+    const HTMLElementClass = getHTMLElementClass();
+    const nativeEvent = eventLike?.originalEvent || eventLike;
+    const source = String(sourceId || "");
+    let targetLi = nativeEvent?.target?.closest?.("li.item[data-item-id]") || null;
+    if (targetLi && !list?.contains?.(targetLi)) targetLi = null;
+    if (targetLi) {
+      const targetItem = sheet.getItemFromListElement(targetLi);
+      if (targetItem && String(targetItem.id || "") === source) {
+        return { targetLi, targetItem, sortBefore: false, edge: "", self: true };
+      }
+      if (targetItem && accepts(targetItem)) {
+        const sortBefore = getItemReorderSortBefore(sheet, nativeEvent, targetLi, getItemListColumnCountFromElement(sheet, list));
+        return { targetLi, targetItem, sortBefore, edge: "", self: false };
+      }
+    }
+    const rows = getListRows(list)
+      .map(li => ({ li, item: sheet.getItemFromListElement(li) }))
+      .filter(entry => entry.item && String(entry.item.id || "") !== source && accepts(entry.item));
+    if (!rows.length) return { targetLi: null, targetItem: null, sortBefore: false, edge: "end", self: false };
+    const pointerY = Number(nativeEvent?.clientY);
+    const firstRect = isHTMLElementLike(rows[0].li, HTMLElementClass) ? rows[0].li.getBoundingClientRect?.() : null;
+    if (Number.isFinite(pointerY) && firstRect && (firstRect.height > 0) && pointerY < firstRect.top) {
+      return { targetLi: rows[0].li, targetItem: rows[0].item, sortBefore: true, edge: "start", self: false };
+    }
+    const last = rows[rows.length - 1];
+    return { targetLi: last.li, targetItem: last.item, sortBefore: false, edge: "end", self: false };
+  }
+
+  // The row goes to its new place at once, before the server answers: a player far from the server
+  // saw it come back to its old place for a moment. The next drawing of the sheet confirms it.
+  // Only within one list; a row that changes list waits for the drawing.
+  function moveListRowInPlace(sheet, list, sourceId, placement) {
+    const targetLi = placement?.targetLi;
+    if (!targetLi || placement.self || typeof list?.insertBefore !== "function") return false;
+    const rows = getListRows(list);
+    const sourceLi = rows.find(li => String(li.dataset?.itemId || "") === String(sourceId || ""));
+    if (!sourceLi || sourceLi === targetLi) return false;
+    const wrapper = getSheetElementWrapper(sheet);
+    const root = wrapper?.[0] || null;
+    const motion = root ? sheet.getSheetMotion?.() : null;
+    try {
+      motion?.captureBeforeRender?.(root);
+      list.insertBefore(sourceLi, placement.sortBefore ? targetLi : targetLi.nextSibling);
+      motion?.afterRender?.(root);
+    } catch (_error) {
+      return false;
+    }
+    return true;
+  }
+
+  // One drop after the other: a drop computed while the previous one is still on its way to the
+  // server would start from the old order.
+  function queueItemDropWork(sheet, work) {
+    const previous = sheet._itemDropQueue || null;
+    const task = (previous ? previous.catch(() => null) : Promise.resolve()).then(work);
+    sheet._itemDropQueue = task;
+    const release = () => {
+      if (sheet._itemDropQueue === task) sheet._itemDropQueue = null;
+    };
+    task.then(release, release);
+    return task;
   }
 
   function shouldSkipItemListContainerDelegate(_sheet, eventLike) {
@@ -403,10 +539,18 @@ export function createActorItemDndController({
   function clearItemReorderVisualState(sheet, rootLike = null) {
     const root = rootLike?.find ? rootLike : getSheetElementWrapper(sheet);
     if (!root?.length) return;
+    clearItemReorderDropMarks(sheet, root);
+    root.find(".item.is-reorder-dragging").removeClass("is-reorder-dragging");
+  }
+
+  // The marks of the place where the row would land. The dragged row stays dimmed until the end
+  // of the drag (it used to light up again at the first movement).
+  function clearItemReorderDropMarks(sheet, rootLike = null) {
+    const root = rootLike?.find ? rootLike : getSheetElementWrapper(sheet);
+    if (!root?.length) return;
     root.find(".item-list.is-reorder-target").removeClass("is-reorder-target");
     root.find(".item.is-reorder-drop-before").removeClass("is-reorder-drop-before");
     root.find(".item.is-reorder-drop-after").removeClass("is-reorder-drop-after");
-    root.find(".item.is-reorder-dragging").removeClass("is-reorder-dragging");
   }
 
   function getItemReorderSortBefore(_sheet, eventLike, targetLi, columns = 1) {
@@ -441,13 +585,15 @@ export function createActorItemDndController({
     if (restrictToItemType && sourceType !== targetType) return [];
     if (scopeFilter && (!scopeFilter(sourceItem) || !scopeFilter(targetItem))) return [];
 
+    // In the order of the sheet: Foundry sorts again by sort value only, keeping this order for
+    // equal values. A full renumbering then keeps the rows as the player sees them.
     const scopedSiblings = toItemArray(sheet.actor.items).filter(entry => {
       if (!entry) return false;
       if (String(entry.id || "") === sourceId) return false;
       if (restrictToItemType && String(entry.type || "").trim().toLowerCase() !== sourceType) return false;
       if (scopeFilter && !scopeFilter(entry)) return false;
       return true;
-    });
+    }).sort((left, right) => compareItemsForDisplay(left, right, toFiniteNumber));
 
     const performIntegerSort = globalThis.foundry?.utils?.performIntegerSort
       || globalThis.foundry?.utils?.SortingHelpers?.performIntegerSort
@@ -471,7 +617,10 @@ export function createActorItemDndController({
             return itemId && Number.isFinite(nextSort) ? { _id: itemId, sort: nextSort } : null;
           })
           .filter(Boolean);
-        if (updates.length) return updates;
+        // Put first, Foundry goes below the first value, under 0 when the first row is at 0 (an item
+        // made on the sheet). Values under 0 are brought back to 0 when saved, a tie with the first
+        // row: the whole list is numbered again instead.
+        if (updates.length && updates.every(update => update.sort >= 0)) return updates;
       } catch (_error) {
         // Fallback below if Foundry helper fails in synthetic contexts.
       }
@@ -584,73 +733,131 @@ export function createActorItemDndController({
       }
     }
 
-    let movedAcrossColumns = false;
-    if (destinationColumn !== sourceColumn) {
-      const moved = await sheet.setItemCarryColumn(sourceItem, destinationColumn);
-      if (!moved) {
-        clearItemReorderVisualState(sheet);
-        return sheet.buildCarryDropErrorResult("deplacement impossible");
-      }
-      movedAcrossColumns = true;
-    }
-
-    const latestSourceItem = sheet.actor?.items?.get?.(sourceId) || sourceItem;
-    const stateAfterMove = sheet.getCarriedColumnState();
-    let targetLi = nativeEvent?.target?.closest?.("li.item[data-item-id]");
-    if (!targetLi || !list.contains?.(targetLi)) targetLi = null;
-    let targetItem = targetLi ? sheet.getItemFromListElement(targetLi) : null;
-    const targetType = String(targetItem?.type || "").trim().toLowerCase();
-    if (targetItem && !carriedItemTypes.has(targetType)) targetItem = null;
-
-    let sortBefore = false;
-    if (!targetItem || String(targetItem.id || "") === sourceId) {
-      const destinationItems = toItemArray(sheet.actor?.items)
-        .filter(entry => (
-          entry
-          && carriedItemTypes.has(String(entry.type || "").trim().toLowerCase())
-          && String(entry.id || "") !== sourceId
-          && (!acceptedTypes || acceptedTypes.has(String(entry.type || "").trim().toLowerCase()))
-          && sheet.getItemCarryColumn(entry, { fallbackById: stateAfterMove.byId }) === destinationColumn
-        ));
-      const maxDestinationSort = destinationItems.reduce(
-        (maxSort, entry) => Math.max(maxSort, Math.floor(toFiniteNumber(entry?.sort, 0))),
-        0
-      );
-      const sourceSort = Math.floor(toFiniteNumber(latestSourceItem?.sort, 0));
-      const appendUpdates = destinationItems.length && sourceSort <= maxDestinationSort
-        ? [{ _id: sourceId, sort: maxDestinationSort + 1000 }]
-        : [];
-      const applied = appendUpdates.length ? await applyActorItemOrderUpdates(sheet, appendUpdates) : false;
+    const changesColumn = destinationColumn !== sourceColumn;
+    const isListedType = entry => {
+      const entryType = String(entry?.type || "").trim().toLowerCase();
+      return carriedItemTypes.has(entryType) && (!acceptedTypes || acceptedTypes.has(entryType));
+    };
+    // Where the row lands is read now, from the rows the player sees: the sheet may be drawn again
+    // while a previous drop finishes.
+    const placement = resolveDropPlacement(sheet, nativeEvent, list, { sourceId, accepts: isListedType });
+    if (placement.self && !changesColumn) {
+      // Dropped on itself: it stays where it is (it used to go to the end of the list).
       clearItemReorderVisualState(sheet);
-      if ((applied || movedAcrossColumns) && shouldManuallyRenderAfterUpdate(sheet)) sheet.render(false);
       return sheet.buildCarryDropSuccessResult();
     }
+    const targetId = placement.self ? "" : String(placement.targetItem?.id || "");
+    const sortBefore = placement.sortBefore;
+    const movedInPlace = !changesColumn
+      && canUpdateActorItemsDirectly(sheet)
+      && moveListRowInPlace(sheet, list, sourceId, placement);
+    clearItemReorderVisualState(sheet);
 
-    {
-      sortBefore = getItemReorderSortBefore(sheet, nativeEvent, targetLi, getItemListColumnCountFromElement(sheet, list));
-    }
+    return queueItemDropWork(sheet, async () => {
+      let applied = false;
+      let movedAcrossColumns = false;
+      try {
+        const currentSource = sheet.actor?.items?.get?.(sourceId) || null;
+        if (!currentSource) return sheet.buildCarryDropErrorResult("operation invalide");
+        if (changesColumn) {
+          const moved = await sheet.setItemCarryColumn(currentSource, destinationColumn);
+          if (!moved) return sheet.buildCarryDropErrorResult("deplacement impossible");
+          movedAcrossColumns = true;
+        }
 
-    const updates = buildItemReorderUpdates(sheet, latestSourceItem, targetItem, {
-      sortBefore,
-      restrictToItemType: false,
-      scopeFilter: entry => {
-        if (!entry) return false;
-        const entryType = String(entry.type || "").trim().toLowerCase();
-        if (!carriedItemTypes.has(entryType)) return false;
-        if (acceptedTypes && !acceptedTypes.has(entryType)) return false;
-        return sheet.getItemCarryColumn(entry, { fallbackById: stateAfterMove.byId }) === destinationColumn;
+        const latestSourceItem = sheet.actor?.items?.get?.(sourceId) || currentSource;
+        const stateAfterMove = sheet.getCarriedColumnState();
+        const isInDestination = entry => Boolean(entry)
+          && isListedType(entry)
+          && sheet.getItemCarryColumn(entry, { fallbackById: stateAfterMove.byId }) === destinationColumn;
+        const targetItem = targetId ? (sheet.actor?.items?.get?.(targetId) || null) : null;
+
+        if (!targetItem || !isInDestination(targetItem)) {
+          // No row to land next to (empty list): last place.
+          const destinationItems = toItemArray(sheet.actor?.items)
+            .filter(entry => isInDestination(entry) && String(entry.id || "") !== sourceId);
+          const maxDestinationSort = destinationItems.reduce(
+            (maxSort, entry) => Math.max(maxSort, Math.floor(toFiniteNumber(entry?.sort, 0))),
+            0
+          );
+          const sourceSort = Math.floor(toFiniteNumber(latestSourceItem?.sort, 0));
+          const appendUpdates = destinationItems.length && sourceSort <= maxDestinationSort
+            ? [{ _id: sourceId, sort: maxDestinationSort + 1000 }]
+            : [];
+          if (appendUpdates.length) applied = await applyActorItemOrderUpdates(sheet, appendUpdates);
+          return sheet.buildCarryDropSuccessResult();
+        }
+
+        const updates = buildItemReorderUpdates(sheet, latestSourceItem, targetItem, {
+          sortBefore,
+          restrictToItemType: false,
+          scopeFilter: isInDestination
+        });
+        if (updates.length) applied = await applyActorItemOrderUpdates(sheet, updates);
+        return sheet.buildCarryDropSuccessResult();
+      } finally {
+        // A row moved ahead of the server that nothing confirmed goes back to the stored order.
+        if (movedInPlace && !applied) sheet.render?.(false);
+        else if ((applied || movedAcrossColumns) && shouldManuallyRenderAfterUpdate(sheet)) sheet.render(false);
       }
     });
-    if (!updates.length) {
+  }
+
+  // A list of one type (abilities, powers): the row moves among the rows of its type.
+  async function handleTypedListDrop(sheet, {
+    eventLike,
+    nativeEvent,
+    sourceItem,
+    list
+  } = {}) {
+    const HTMLElementClass = getHTMLElementClass();
+    if (!sourceItem || !isHTMLElementLike(list, HTMLElementClass)) return sheet.buildCarryDropErrorResult("operation invalide");
+    const sourceId = String(sourceItem.id || "").trim();
+    const sourceType = String(sourceItem.type || "").trim().toLowerCase();
+    const acceptedTypes = getItemListAcceptedTypesFromElement(sheet, list);
+    if (acceptedTypes && !acceptedTypes.has(sourceType)) {
       clearItemReorderVisualState(sheet);
-      if (movedAcrossColumns && shouldManuallyRenderAfterUpdate(sheet)) sheet.render(false);
+      return sheet.buildCarryDropErrorResult("type non autorise");
+    }
+    if (typeof eventLike?.preventDefault === "function") eventLike.preventDefault();
+    else nativeEvent?.preventDefault?.();
+    if (typeof eventLike?.stopPropagation === "function") eventLike.stopPropagation();
+    else nativeEvent?.stopPropagation?.();
+
+    const placement = resolveDropPlacement(sheet, nativeEvent, list, {
+      sourceId,
+      accepts: entry => String(entry?.type || "").trim().toLowerCase() === sourceType
+    });
+    if (placement.self || !placement.targetItem) {
+      clearItemReorderVisualState(sheet);
       return sheet.buildCarryDropSuccessResult();
     }
-
-    const applied = await applyActorItemOrderUpdates(sheet, updates);
+    const targetId = String(placement.targetItem.id || "");
+    const sortBefore = placement.sortBefore;
+    const movedInPlace = canUpdateActorItemsDirectly(sheet) && moveListRowInPlace(sheet, list, sourceId, placement);
     clearItemReorderVisualState(sheet);
-    if ((applied || movedAcrossColumns) && shouldManuallyRenderAfterUpdate(sheet)) sheet.render(false);
-    return sheet.buildCarryDropSuccessResult();
+
+    return queueItemDropWork(sheet, async () => {
+      let applied = false;
+      try {
+        const latestSourceItem = sheet.actor?.items?.get?.(sourceId) || null;
+        const targetItem = sheet.actor?.items?.get?.(targetId) || null;
+        if (!latestSourceItem || !targetItem) return sheet.buildCarryDropSuccessResult();
+        const updates = buildItemReorderUpdates(sheet, latestSourceItem, targetItem, {
+          sortBefore,
+          restrictToItemType: true
+        });
+        if (updates.length) applied = await applyActorItemOrderUpdates(sheet, updates);
+        return sheet.buildCarryDropSuccessResult();
+      } finally {
+        if (movedInPlace && !applied) sheet.render?.(false);
+        else if (applied && shouldManuallyRenderAfterUpdate(sheet)) sheet.render(false);
+      }
+    });
+  }
+
+  function canUpdateActorItemsDirectly(sheet) {
+    return Boolean(sheet.actor?.isOwner || getGame()?.user?.isGM);
   }
 
   function onItemReorderDragStart(sheet, eventLike) {
@@ -684,6 +891,11 @@ export function createActorItemDndController({
       // Browser may reject drag metadata changes.
     }
     li.classList?.add?.("is-reorder-dragging");
+    dragAutoscroll?.start?.(() => {
+      const wrapper = getSheetElementWrapper(sheet);
+      const root = wrapper?.[0] || wrapper;
+      return root?.querySelector?.(".sheet-body") || null;
+    });
     logSheetPerformance("actor-sheet.drag.start", {
       actorId: sheet.actor?.id || "",
       itemId: String(item.id || ""),
@@ -696,7 +908,7 @@ export function createActorItemDndController({
     const nativeEvent = eventLike?.originalEvent || eventLike;
     const HTMLElementClass = getHTMLElementClass();
     if (sheet.getEquiperAvecDropContainerFromEvent(eventLike)) {
-      clearItemReorderVisualState(sheet);
+      clearItemReorderDropMarks(sheet);
       return sheet.onEquiperAvecDragOver(eventLike);
     }
     const payload = getItemReorderPayloadFromEvent(sheet, eventLike);
@@ -710,7 +922,7 @@ export function createActorItemDndController({
       eventLike?.preventDefault?.();
       nativeEvent?.preventDefault?.();
       if (nativeEvent?.dataTransfer) nativeEvent.dataTransfer.dropEffect = "move";
-      clearItemReorderVisualState(sheet);
+      clearItemReorderDropMarks(sheet);
       sheet.highlightEquiperAvecDropTarget(equiperAvecParent);
       return;
     }
@@ -720,7 +932,7 @@ export function createActorItemDndController({
     const isCarryMixedScope = getItemListReorderScopeFromElement(sheet, list) === "carry-mixed";
     if (carryColumn) {
       if (!carriedItemTypes.has(payload.itemType)) {
-        clearItemReorderVisualState(sheet);
+        clearItemReorderDropMarks(sheet);
         return;
       }
       const sourceItem = sheet.actor?.items?.get?.(String(payload.itemId || "").trim()) || null;
@@ -734,36 +946,33 @@ export function createActorItemDndController({
         );
         const sourceSlots = sourceItem ? getCarriedItemInventorySlots(sourceItem) : 1;
         if ((currentCount + sourceSlots) > capacity) {
-          clearItemReorderVisualState(sheet);
+          clearItemReorderDropMarks(sheet);
           return;
         }
       }
     }
     if (acceptedTypes && !acceptedTypes.has(payload.itemType)) {
-      clearItemReorderVisualState(sheet);
+      clearItemReorderDropMarks(sheet);
       return;
     }
     eventLike?.preventDefault?.();
     nativeEvent?.preventDefault?.();
     if (nativeEvent?.dataTransfer) nativeEvent.dataTransfer.dropEffect = "move";
 
-    clearItemReorderVisualState(sheet);
+    clearItemReorderDropMarks(sheet);
     list.classList?.add?.("is-reorder-target");
-    const targetLi = nativeEvent?.target?.closest?.("li.item[data-item-id]");
-    if (!targetLi || !list.contains?.(targetLi)) return;
-    const targetItem = sheet.getItemFromListElement(targetLi);
-    const targetType = String(targetItem?.type || "").trim().toLowerCase();
-    if (!targetItem) return;
-    if (acceptedTypes && !acceptedTypes.has(targetType)) return;
-    if (carryColumn) {
-      if (!carriedItemTypes.has(targetType)) return;
-    } else if (isCarryMixedScope) {
-      if (!carriedItemTypes.has(targetType)) return;
-    } else if (targetType !== payload.itemType) {
-      return;
-    }
-    const sortBefore = getItemReorderSortBefore(sheet, nativeEvent, targetLi, getItemListColumnCountFromElement(sheet, list));
-    targetLi.classList?.add?.(sortBefore ? "is-reorder-drop-before" : "is-reorder-drop-after");
+    // The line shows where the row will land, also when the pointer is above or below the rows.
+    const placement = resolveDropPlacement(sheet, nativeEvent, list, {
+      sourceId: payload.itemId,
+      accepts: entry => {
+        const entryType = String(entry?.type || "").trim().toLowerCase();
+        if (acceptedTypes && !acceptedTypes.has(entryType)) return false;
+        if (carryColumn || isCarryMixedScope) return carriedItemTypes.has(entryType);
+        return entryType === payload.itemType;
+      }
+    });
+    if (!placement.targetLi || placement.self) return;
+    placement.targetLi.classList?.add?.(placement.sortBefore ? "is-reorder-drop-before" : "is-reorder-drop-after");
   }
 
   function onExternalItemListDragOver(sheet, eventLike, payloadOverride = null) {
@@ -787,17 +996,17 @@ export function createActorItemDndController({
       if (nativeEvent?.dataTransfer) {
         nativeEvent.dataTransfer.dropEffect = getExternalItemDropEffect(data, override);
       }
-      clearItemReorderVisualState(sheet);
+      clearItemReorderDropMarks(sheet);
       sheet.highlightEquiperAvecDropTarget(equiperAvecParent);
       return;
     }
     if (acceptedTypes && itemType && !acceptedTypes.has(itemType)) {
-      clearItemReorderVisualState(sheet);
+      clearItemReorderDropMarks(sheet);
       return;
     }
     if (carryColumn) {
       if (itemType && !carriedItemTypes.has(itemType)) {
-        clearItemReorderVisualState(sheet);
+        clearItemReorderDropMarks(sheet);
         return;
       }
     }
@@ -807,7 +1016,7 @@ export function createActorItemDndController({
     if (nativeEvent?.dataTransfer) {
       nativeEvent.dataTransfer.dropEffect = getExternalItemDropEffect(data, override);
     }
-    clearItemReorderVisualState(sheet);
+    clearItemReorderDropMarks(sheet);
     list.classList?.add?.("is-reorder-target");
   }
 
@@ -828,6 +1037,7 @@ export function createActorItemDndController({
         globalThis.__bloodmanActiveItemDragPayload = null;
       }
     }, 250);
+    dragAutoscroll?.stop?.();
     sheet.clearRememberedEquiperAvecDropTarget();
     clearItemReorderVisualState(sheet);
   }
@@ -855,8 +1065,17 @@ export function createActorItemDndController({
     html.off("dragover.bloodmanDnd", "[data-equiper-avec-drop='true']");
     html.off("dragleave.bloodmanDnd", "[data-equiper-avec-drop='true']");
     html.off("drop.bloodmanDnd", "[data-equiper-avec-drop='true']");
+    html.off("dragover.bloodmanDnd", ".sheet-body");
+    html.off("drop.bloodmanDnd", ".sheet-body");
 
     html.on("dragstart.bloodmanDnd", "li.item[data-item-id]", ev => sheet.onItemReorderDragStart(ev));
+    // Under the last block of a column: the end of its list (see getItemListBelowDropTarget).
+    html.on("dragover.bloodmanDnd", ".sheet-body", ev => {
+      if (isBelowItemListDragEvent(sheet, ev)) sheet.onItemReorderDragOver(ev);
+    });
+    html.on("drop.bloodmanDnd", ".sheet-body", async ev => {
+      if (isBelowItemListDragEvent(sheet, ev)) await sheet.onItemReorderDrop(ev);
+    });
     html.on("dragover.bloodmanDnd", "ol.item-list, [data-item-list-drop-target='true']", ev => {
       if (sheet.shouldSkipItemListContainerDelegate(ev)) return;
       sheet.onItemReorderDragOver(ev);
@@ -881,6 +1100,9 @@ export function createActorItemDndController({
     getItemListColumnCountFromElement,
     getClosestItemListInContainer,
     getItemListDropTargetFromEvent,
+    getItemListBelowDropTarget,
+    isBelowItemListDragEvent,
+    resolveDropPlacement,
     shouldSkipItemListContainerDelegate,
     getItemListReorderScopeFromElement,
     getItemListAcceptedTypesFromElement,
@@ -903,11 +1125,13 @@ export function createActorItemDndController({
     getItemDropInFlightKeys,
     buildExternalItemDropKey,
     clearItemReorderVisualState,
+    clearItemReorderDropMarks,
     getItemReorderSortBefore,
     buildItemReorderUpdates,
     applyActorItemOrderUpdates,
     shouldManuallyRenderAfterUpdate,
     handleCarryColumnDrop,
+    handleTypedListDrop,
     onItemReorderDragStart,
     onItemReorderDragOver,
     onExternalItemListDragOver,

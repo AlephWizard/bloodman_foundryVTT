@@ -1,5 +1,20 @@
 # Journal des versions
 
+## En préparation
+
+- Glisser un objet pour le monter ou le descendre dans une liste longue (une dizaine d'objets et plus) marche maintenant d'un seul geste.
+  - La fiche défile toute seule quand on approche l'objet du bas ou du haut de la partie basse de la fiche, de plus en plus vite près du bord, et continue un peu au-delà du bord. Avant, il fallait viser une bande très fine au ras du bord, et le défilement était lent.
+  - Lâcher l'objet sous le dernier de la liste, jusqu'en bas de la fiche, le met en dernier. Avant, il ne se passait rien et l'objet restait en haut.
+  - Lâcher l'objet au-dessus du premier (sur le titre ou la zone de notes de la liste) le met en premier. Avant, il partait tout en bas.
+  - Le trait violet montre où l'objet va tomber, aussi quand on est au-dessus ou en dessous de la liste.
+- Les objets d'une même colonne suivent toujours l'ordre choisi. Avant, un objet déjà passé par une autre colonne (ou déposé depuis l'extérieur) restait toujours au-dessus des autres, quoi qu'on fasse.
+- Mettre un objet tout en haut d'une liste marche aussi quand le premier objet a été créé directement sur la fiche. Avant, il pouvait se placer en deuxième.
+- Un objet qu'on attrape puis qu'on relâche sur lui-même ne bouge plus. Avant, il partait en bas de la liste.
+- L'objet qu'on déplace se met à sa nouvelle place tout de suite, sans attendre la réponse du serveur. Un joueur loin du serveur ne le voit plus revenir un instant à son ancienne place. Deux déplacements rapides l'un après l'autre donnent le bon ordre.
+- L'objet qu'on tient reste grisé pendant tout le glisser.
+- Même chose pour les aptitudes et les pouvoirs.
+- Migration (une fois, au lancement par le MJ) : l'ordre des objets portés de chaque personnage est enregistré tel qu'il s'affichait, pour qu'aucun sac ne change d'ordre avec la mise à jour.
+
 ## 0.22.0 (7 décembre 2026)
 
 - États animés sur les jetons : en plus de son icône, chaque état s'anime sur le jeton, dans la couleur de son icône.

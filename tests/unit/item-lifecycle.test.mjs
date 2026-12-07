@@ -112,6 +112,13 @@ async function run() {
   assert.deepEqual(calls, [["derived", "item-1", "updateItem", "u1"]]);
   calls.length = 0;
 
+  // Only its place in the list changed (drag and drop): no new computation of the bonuses.
+  await hooks.onUpdateItem(item, { _id: "item-1", sort: 300000, _stats: { modifiedTime: 1 } }, { userId: "u1" }, "u1");
+  assert.deepEqual(calls, []);
+  await hooks.onUpdateItem(item, { _id: "item-1", sort: 300000, system: { pa: 2 } }, { userId: "u1" }, "u1");
+  assert.deepEqual(calls, [["derived", "item-1", "updateItem", "u1"]]);
+  calls.length = 0;
+
   hooks.onDeleteItem(item, { userId: "u2" }, "u2");
   assert.deepEqual(calls, [["render", "actor-1"]]);
   calls.length = 0;

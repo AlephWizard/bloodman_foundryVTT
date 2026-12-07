@@ -209,7 +209,9 @@
     </div>
 
     <div class="bm-equipment-column bm-equipment-bag">
-      <section class="equip-block equip-block-objects bm-list-section" data-item-list-drop-target="true" data-bm-block="objects">
+      {{!-- data-item-list-drop-below: a row dropped anywhere under this block, down to the bottom of the
+           sheet, goes to the end of the bag. --}}
+      <section class="equip-block equip-block-objects bm-list-section" data-item-list-drop-target="true" data-item-list-drop-below="true" data-bm-block="objects">
         <h2 class="bm-panel-title equip-title equip-title-row">
           <span class="bm-panel-title-label"><i class="fa-solid fa-box-open" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Objects"}}</span>
           <span class="carry-slots-indicator" data-tooltip="{{localize 'BLOODMAN.Equipment.BagCapacity'}}"><i class="fa-solid fa-backpack carry-slots-icon" aria-hidden="true"></i><span class="carry-slots-count">{{carriedItemsCount}}</span><span class="carry-slots-sep">/</span>{{#if canEditCarriedItemsLimit}}<input type="number" name="system.equipment.carriedItemsMax" class="carried-items-limit-input" value="{{carriedItemsLimit}}" min="0" step="1" aria-label="{{localize 'BLOODMAN.Equipment.BagCapacity'}}" />{{else}}<span class="carry-slots-max">{{carriedItemsLimit}}</span>{{/if}}</span>

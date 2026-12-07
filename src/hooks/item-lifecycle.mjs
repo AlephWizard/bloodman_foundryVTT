@@ -97,7 +97,15 @@ export function createItemLifecycleHooks({
     return undefined;
   }
 
-  function onUpdateItem(item, _changes = {}, options = {}, userId = "") {
+  // Only the place of the item in its list changed (drag and drop): nothing to compute again. A
+  // reorder can move every row of a list, so this saved one computation of the bonuses per row.
+  function isOrderOnlyChange(changes) {
+    const keys = Object.keys(changes && typeof changes === "object" ? changes : {});
+    return keys.includes("sort") && keys.every(key => key === "sort" || key === "_id" || key === "_stats");
+  }
+
+  function onUpdateItem(item, changes = {}, options = {}, userId = "") {
+    if (isOrderOnlyChange(changes)) return Promise.resolve();
     return Promise.resolve(handleItemDerivedSyncHook(item, "updateItem", { options, userId }))
       .catch(error => {
         logWarn("item:update derived sync failed", { itemId: item?.id || "", error });

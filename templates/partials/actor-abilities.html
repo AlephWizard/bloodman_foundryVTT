@@ -42,7 +42,8 @@
     </ol>
   </section>
 
-  <section class="bm-list-section powers-card" data-item-list-drop-target="true" data-bm-block="powers">
+  {{!-- data-item-list-drop-below: a power dropped under this block goes to the end of the list. --}}
+  <section class="bm-list-section powers-card" data-item-list-drop-target="true" data-item-list-drop-below="true" data-bm-block="powers">
     <h2 class="bm-panel-title"><i class="fa-solid fa-bolt" aria-hidden="true"></i> {{localize "BLOODMAN.Powers.Title"}}</h2>
     <textarea
       class="bm-autogrow-field bm-list-note abilities-powers-note"
