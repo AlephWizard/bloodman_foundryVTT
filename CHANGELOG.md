@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation
+## 0.22.1 (8 décembre 2026)
 
 - Glisser un objet pour le monter ou le descendre dans une liste longue (une dizaine d'objets et plus) marche maintenant d'un seul geste.
   - La fiche défile toute seule quand on approche l'objet du bas ou du haut de la partie basse de la fiche, de plus en plus vite près du bord, et continue un peu au-delà du bord. Avant, il fallait viser une bande très fine au ras du bord, et le défilement était lent.
