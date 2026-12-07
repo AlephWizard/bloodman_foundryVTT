@@ -511,31 +511,6 @@ assert.equal(resolveDamageNumberColor(1), 0xb0000e);
 }
 
 
-// A shot on its way: the blow on the target waits for the impact, then plays as usual. A blow
-// without a shot plays at once.
-{
-  created.texts.length = 0;
-  const token = makeToken("shot", 0, 12);
-  token.document = { uuid: "Scene.s.Token.shot" };
-  const controller = createTokenFeedbackController({
-    getCanvas: () => ({ app: { ticker: { add() {}, remove() {} } }, primary: new FakeContainer(), tokens: { placeables: [token], get: () => null } }),
-    getGame: () => ({ user: { isGM: true }, combat: null }),
-    getPixi: () => FAKE_PIXI,
-    isBreathingEnabled: () => false,
-    prefersReducedMotion: () => false
-  });
-  controller.onDrawToken(token);
-  controller.noteShotLanding("Scene.s.Token.shot", Date.now() + 120);
-  token.actor.system.resources.pv.current = 6;
-  controller.onUpdateActor(token.actor);
-  assert.equal(created.texts.length, 0, "Nothing on the target before the impact");
-  await new Promise(resolve => setTimeout(resolve, 220));
-  assert.equal(created.texts.at(-1)?.label, "−6", "The blow lands with the shot");
-  token.actor.system.resources.pv.current = 5;
-  controller.onUpdateActor(token.actor);
-  assert.equal(created.texts.at(-1)?.label, "−1", "The next blow without a shot plays at once");
-}
-
 // Animated states: what they do to the token itself is applied with the breathing, and Foundry gets
 // the token back when they end.
 {

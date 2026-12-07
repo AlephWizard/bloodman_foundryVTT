@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
+  STATUS_ANIMATIONS,
   createTokenStatusFxController,
+  flyLift,
   resolveStatusAnimations,
   statusMotion
 } from "../../src/ui/token-status-fx.mjs";
@@ -11,7 +13,19 @@ assert.deepEqual(resolveStatusAnimations(new Set(["Burning", "FROZEN"])), ["fros
 assert.deepEqual(resolveStatusAnimations(["fireShield", "coldShield", "holyShield"]), ["shield-fire", "shield-cold", "shield-holy"]);
 assert.deepEqual(resolveStatusAnimations(["shock", "corrode", "bleeding", "sleep", "stun", "fear", "rage", "regen"]),
   ["fear", "rage", "regen", "acid", "bleed", "shock", "sleep", "stun"]);
-assert.deepEqual(resolveStatusAnimations(["prone", "blind"]), [], "States without an animation keep their icon only");
+assert.deepEqual(resolveStatusAnimations(["dead", "someModuleState"]), [], "States without an animation keep their icon only");
+// Every state of Foundry and of Bloodman has its animation, except dead (already grey and faded).
+{
+  const all = ["unconscious", "sleep", "stun", "prone", "restrain", "paralysis", "fly", "blind", "deaf", "silence",
+    "fear", "burning", "frozen", "shock", "corrode", "bleeding", "disease", "poison", "curse", "regen", "degen", "hover",
+    "burrow", "upgrade", "downgrade", "invisible", "target", "eye", "bless", "fireShield", "coldShield", "magicShield",
+    "holyShield", "rage", "support", "hide"];
+  for (const id of all) assert.ok(STATUS_ANIMATIONS[id], `${id} is animated`);
+  assert.equal(resolveStatusAnimations(all).length, all.length, "Each state has its own animation");
+  assert.equal(STATUS_ANIMATIONS.dead, undefined);
+  assert.deepEqual(resolveStatusAnimations(["stun", "fly", "target", "hide", "blind"]), ["fly", "blind", "hide", "target", "stun"],
+    "Shadows first, then what covers the token, what floats over the head last");
+}
 assert.deepEqual(resolveStatusAnimations(null), []);
 
 // What the states do to the token itself.
@@ -39,6 +53,28 @@ assert.equal(statusMotion(["fire", "bleed"], 0), null, "Fire and bleeding only d
   assert.ok(Math.abs(statusMotion(["stun"], 500).angle - 5) < 1e-9, "A stunned token sways 5 degrees");
   const fear = statusMotion(["fear"], 0);
   assert.ok(Math.abs(fear.dx - 0.012) < 1e-9, "A frightened token trembles");
+
+  const flying = statusMotion(["fly"], 1200);
+  assert.ok(Math.abs(flying.dy + flyLift(1200)) < 1e-9, "A flying token rises");
+  assert.ok(flying.dy < -0.08 && flying.scale > 1.08, "Higher and bigger at the top of its flight");
+  assert.ok(Math.abs(statusMotion(["fly", "hover"], 1200).dy - flying.dy) < 1e-9, "Flying wins over floating");
+  assert.ok(statusMotion(["hover"], 0).dy < 0 && statusMotion(["hover"], 0).dy > flying.dy, "A floating token rises less");
+  const prone = statusMotion(["prone"], 0);
+  assert.equal(prone.angle, 20, "A token on the ground lies tilted");
+  assert.ok(Math.abs(prone.scale - 0.9) < 1e-9);
+  assert.ok(Math.abs(statusMotion(["prone", "stun"], 500).angle - 25) < 1e-9, "Tilted and swaying");
+  assert.ok(Math.abs(statusMotion(["burrow"], 0).scale - 0.86) < 1e-9, "A buried token sinks");
+  assert.equal(statusMotion(["burrow"], 0).tint, 0xb09a80);
+  assert.equal(statusMotion(["paralysis"], 0).still, true, "A paralysed token no longer breathes");
+  assert.equal(statusMotion(["unconscious"], 0).still, true);
+  assert.equal(statusMotion(["unconscious"], 0).tint, 0x9aa0b0, "An unconscious token goes dark");
+  assert.equal(statusMotion(["hide"], 0).tint, 0x9a9a9a, "A hiding token is in the shadow");
+  assert.equal(statusMotion(["hide"], 2700).dy < 0, true, "It peeks out over its wall");
+  assert.equal(statusMotion(["hide"], 0).dy, 0);
+  assert.equal(statusMotion(["restrain"], 50).dx !== 0, true, "A chained token struggles");
+  assert.equal(statusMotion(["restrain"], 1000).dx, 0, "and rests between two struggles");
+  assert.equal(statusMotion(["frost", "hide", "sleep"], 0).tint, 0xa8d8ff, "One colour at a time, frost first");
+  assert.equal(statusMotion(["target", "eye", "bless", "support", "curse", "deaf"], 0), null, "Marks around the token do not move it");
 }
 
 // The drawings are children of the token, under its bars, icons and name.
@@ -152,7 +188,7 @@ assert.equal(statusMotion(["fire", "bleed"], 0), null, "Fire and bleeding only d
   controller.tick(1350);
   assert.ok(sleeping.children.slice(1).some(letter => letter.alpha > 0), "The z appear one after the other");
 
-  token.actor.statuses = new Set(["prone"]);
+  token.actor.statuses = new Set(["dead-of-a-module"]);
   assert.equal(controller.sync(token), false);
   assert.equal(sleeping.destroyed, true, "A state without animation: nothing is drawn");
   assert.equal(controller.tick(0), false);
@@ -186,6 +222,18 @@ assert.equal(statusMotion(["fire", "bleed"], 0), null, "Fire and bleeding only d
   bare.actor = { statuses: new Set(["regen", "stun", "acid", "corrode", "bleeding", "fear", "rage", "frozen", "coldShield"]) };
   assert.equal(controller.sync(bare), true);
   controller.tick(700);
+  // Every animation draws during its cycle (the "z" of the sleep are letters, not drawings).
+  for (const id of Object.keys(STATUS_ANIMATIONS).filter(key => key !== "sleep")) {
+    bare.actor.statuses = new Set([id]);
+    controller.sync(bare);
+    const fx = bare.children.find(child => child.name === "bloodman-status-fx");
+    let drawn = false;
+    for (let time = 0; time < 3000; time += 50) {
+      controller.tick(time);
+      if (fx.children[0].calls > 0) drawn = true;
+    }
+    assert.ok(drawn, `${id} is drawn`);
+  }
   controller.clearAll();
   assert.equal(bare.children.length, 0);
   assert.equal(controller.tick(0), false);

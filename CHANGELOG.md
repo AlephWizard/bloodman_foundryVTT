@@ -2,17 +2,18 @@
 
 ## En préparation
 
-- Tirs et coups visibles : juste avant que les dégâts touchent une cible, on voit le coup partir de l'attaquant vers elle. Le recul, le chiffre des dégâts et le sang arrivent au moment de l'impact.
-- Arme cochée DISTANCE (ou arme sans choix) : un éclair à la bouche de l'arme, une balle traçante qui file jusqu'à la cible, puis des étincelles à l'impact. Plus la cible est loin, plus la balle met de temps, sans jamais dépasser un tiers de seconde.
-- Arme ou objet coché CORPS À CORPS : une entaille blanche barre la cible, devient rouge puis s'efface.
-- Objet coché DISTANCE qui n'est pas une arme (une grenade par exemple) : il vole en arc de cercle avec son ombre au sol, puis explose sur la cible avec un éclair, une onde et de la fumée.
-- Pouvoir : un arc d'énergie violet crépite entre le lanceur et la cible.
-- Dégâts lancés sans objet : une entaille si les deux jetons se touchent, une balle traçante sinon.
-- Plusieurs cibles : chaque cible reçoit son propre tir.
-- Tous les joueurs voient le même tir, à condition de voir l'attaquant ou la cible. Rien ne part si l'attaquant n'a pas de jeton sur la scène.
-- États animés sur les jetons. Brûlant (flammes et halo orange), Empoisonné (bulles vertes, jeton verdâtre), Gelé (givre et cristaux, jeton bleuté qui ne respire plus), Choqué (arcs électriques et secousses), Corrodé (gouttes d'acide jaunes et fumée), Saignement (gouttes de sang), Endormi (des « z » qui montent, jeton assombri), Etourdi (étoiles qui tournent au-dessus de la tête, jeton qui tangue), Apeuré (halo sombre, jeton qui tremble), Rage (anneaux rouges qui battent, jeton qui gonfle), Régénère (croix vertes qui montent), et les quatre protections contre le feu, contre le froid, magique et sacrée (bulle colorée autour du jeton). Les autres états gardent seulement leur icône. Les dessins passent sous les barres, les icônes et le nom du jeton. Un jeton mort n'est pas animé.
-- Deux réglages du monde, que seul le MJ peut changer, coupent ces nouveautés pour tout le monde : « Bloodman : tirs et coups visibles » et « Bloodman : états animés sur les jetons ». Coupés, les coups et les états redeviennent exactement comme en 0.21.0.
-- Rien de tout cela ne se joue si l'ordinateur demande de réduire les animations.
+- États animés sur les jetons : en plus de son icône, chaque état s'anime sur le jeton, dans la couleur de son icône.
+  - Brûlant : flammes qui montent et halo orange. Empoisonné : bulles vertes, jeton qui verdit par moments. Gelé : givre, cristaux qui scintillent, jeton bleuté qui ne respire plus. Choqué : arcs électriques et secousses. Corrodé : gouttes d'acide et fumée. Saignement : gouttes de sang qui tombent à côté.
+  - Endormi : des « z » qui montent, jeton assombri. Inconscient : jeton sombre et immobile, une onde bleue pâle s'en échappe lentement. Etourdi : étoiles qui tournent au-dessus de la tête, jeton qui tangue. Apeuré : halo sombre, jeton qui tremble. Rage : anneaux rouges qui battent, jeton qui gonfle.
+  - À terre : jeton penché et plus petit, petits nuages de poussière à ses pieds. Entravé : deux chaînes en croix, le jeton s'y débat de temps en temps. Paralysé : anneaux bleus qui se resserrent, le jeton ne respire plus.
+  - En vol : le jeton monte et descend, deux ailes blanches battent, son ombre reste au sol. En lévitation : il flotte doucement au-dessus d'une lueur bleu pâle, de petits traits de lumière tombent dessous. Enterré : il s'enfonce dans un anneau de terre, des mottes sautent autour.
+  - Aveugle : un bandeau noir flotte sur les yeux. Sourd : des ondes sonores arrivent des deux côtés et s'arrêtent sur une barrière bleue. Réduit au silence : une bulle de parole barrée d'une croix apparaît près de la tête.
+  - Malade : une ligne de battements de cœur rouge passe sur le jeton, teinté jaune pâle. Maudit : un pentagramme violet tourne lentement autour. Régénère : croix vertes qui montent. Dégénère : croix rouges qui descendent. Amélioré : chevrons verts qui montent. Affaibli : chevrons rouges qui descendent.
+  - Invisible : un contour en pointillés tourne autour (Foundry rend déjà le jeton transparent). Ciblé : un viseur rouge se resserre et se verrouille. Marqué : un sceau vert ondulé tourne autour. Béni : une auréole dorée flotte au-dessus de la tête, des étincelles dorées tombent. Support : une étoile jaune brille au-dessus de l'épaule dans une lueur jaune. Hide : un petit mur de briques cache le bas du jeton, qui est dans l'ombre et passe la tête par-dessus de temps en temps.
+  - Protections contre le feu, contre le froid, magique et sacrée : une bulle claire avec un anneau qui tourne, dans leur couleur.
+- Mort : rien de plus, le jeton est déjà gris et transparent depuis la 0.21.0.
+- Les dessins passent sous les barres, les icônes et le nom du jeton. Plusieurs états se cumulent. Une seule teinte à la fois sur le jeton (Gelé passe en premier).
+- Le réglage du monde « Bloodman : états animés sur les jetons », que seul le MJ peut changer, coupe tout pour tout le monde. Rien ne bouge non plus si l'ordinateur demande de réduire les animations.
 
 ## 0.21.0 (7 décembre 2026)
 

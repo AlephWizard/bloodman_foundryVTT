@@ -20,7 +20,6 @@
 // - Hovering a chat card highlights the token that sent it.
 // - Animated states (src/ui/token-status-fx.mjs): their drawings are ticked here, and what they do to
 //   the token itself (colour, tremble, sway, swelling, no breathing) is applied with the breathing.
-// - A shot on its way (src/ui/token-shots.mjs): the blow on the target waits for its impact.
 // Everything is played locally by each client from the data changes, and the token is handed back
 // to Foundry at the end (it restores tint, alpha, scale and position itself). The only message sent
 // is where a blow comes from, just before the damage, so every client pushes the token the same way.
@@ -50,8 +49,6 @@ const NUMBER_MS = 1300;
 const DAMAGE_NUMBER_MS = 1500;
 const HIT_HINT_MS = 4000;
 const DEAD_AFTER_BLOW_MS = 1500;
-// A blow never waits longer than this for a shot to land.
-const SHOT_WAIT_MAX_MS = 2000;
 // Trail of a badly wounded token: one drop per square, a new move after a short pause, and a jump
 // of several squares in one frame is a teleport (no drops).
 const TRAIL_PV_RATIO = 0.25;
@@ -203,7 +200,6 @@ export function createTokenFeedbackController({
   const highlights = new Map();
   const floor = createBloodFloor({ getCanvas, getPixi });
   const trails = new Map();
-  const shotLandings = new Map();
   let floorBusy = false;
   let pulsing = new Set();
   let breathing = new Set();
@@ -519,20 +515,6 @@ export function createTokenFeedbackController({
     posed = new Set();
   }
 
-  // A shot is flying to this token: its blow waits for the impact. The killing blow that may follow
-  // counts from that moment, so it is not played twice.
-  function whenShotLands(key, play) {
-    const at = shotLandings.get(key) || 0;
-    shotLandings.delete(key);
-    const wait = at - Date.now();
-    if (!(wait > 0) || wait > SHOT_WAIT_MAX_MS) {
-      play();
-      return;
-    }
-    lastBlowAt.set(key, at);
-    setTimeout(play, wait);
-  }
-
   function playTransient(token, kind, intensity = 0.35, { angle = null, fatal = false } = {}) {
     if (!token?.mesh || !token.visible || prefersReducedMotion()) return;
     const previous = transient.get(token);
@@ -768,11 +750,8 @@ export function createTokenFeedbackController({
       const feedback = pvCache.has(key) ? resolvePvFeedback(previous, current) : null;
       pvCache.set(key, current);
       if (feedback === "hit" || feedback === "down") {
-        whenShotLands(key, () => {
-          if (token.destroyed) return;
-          const blow = playBlow(token, feedback, previous - current, { seedParts: [previous, current] });
-          playNumber(token, current - previous, blow.intensity, blow.direction);
-        });
+        const blow = playBlow(token, feedback, previous - current, { seedParts: [previous, current] });
+        playNumber(token, current - previous, blow.intensity, blow.direction);
       } else if (feedback) {
         playTransient(token, feedback);
         playNumber(token, current - previous);
@@ -784,9 +763,7 @@ export function createTokenFeedbackController({
       const wasDead = deadCache.get(key);
       deadCache.set(key, dead);
       if (wasDead === false && dead && Date.now() - (lastBlowAt.get(key) || 0) > DEAD_AFTER_BLOW_MS) {
-        whenShotLands(key, () => {
-          if (!token.destroyed) playBlow(token, "down", 0, { fatal: true, seedParts: ["dead", current] });
-        });
+        playBlow(token, "down", 0, { fatal: true, seedParts: ["dead", current] });
       }
     }
     applyZeroPvState(token);
@@ -835,7 +812,6 @@ export function createTokenFeedbackController({
       pvCache.clear();
       deadCache.clear();
       hitHints.clear();
-      shotLandings.clear();
       trails.clear();
       floor.reset();
       for (const token of placeables()) checkToken(token);
@@ -875,17 +851,7 @@ export function createTokenFeedbackController({
     },
     // Hit with no damage: the PV do not change, so the "0" is played on request.
     onDamageAbsorbed(actor) {
-      for (const token of tokensOfActor(actor)) {
-        whenShotLands(tokenKey(token), () => {
-          if (!token.destroyed) playNumber(token, 0);
-        });
-      }
-    },
-    // A shot flies to this token (its uuid) and lands at "at" (Date.now() time).
-    noteShotLanding(targetToken, at) {
-      const key = typeof targetToken === "string" ? targetToken : tokenKey(targetToken);
-      const time = Number(at);
-      if (key && Number.isFinite(time)) shotLandings.set(key, time);
+      for (const token of tokensOfActor(actor)) playNumber(token, 0);
     },
     // The animated states were turned on or off: every token of the scene is drawn again.
     refreshStatusAnimations() {
