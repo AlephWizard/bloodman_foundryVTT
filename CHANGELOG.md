@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation
+## 0.22.0 (7 décembre 2026)
 
 - États animés sur les jetons : en plus de son icône, chaque état s'anime sur le jeton, dans la couleur de son icône.
   - Brûlant : flammes qui montent et halo orange. Empoisonné : bulles vertes, jeton qui verdit par moments. Gelé : givre, cristaux qui scintillent, jeton bleuté qui ne respire plus. Choqué : arcs électriques et secousses. Corrodé : gouttes d'acide et fumée. Saignement : gouttes de sang qui tombent à côté.
