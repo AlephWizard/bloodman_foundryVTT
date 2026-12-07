@@ -13,6 +13,9 @@
 - L'objet qu'on déplace se met à sa nouvelle place tout de suite, sans attendre la réponse du serveur. Un joueur loin du serveur ne le voit plus revenir un instant à son ancienne place. Deux déplacements rapides l'un après l'autre donnent le bon ordre.
 - L'objet qu'on tient reste grisé pendant tout le glisser.
 - Même chose pour les aptitudes et les pouvoirs.
+- Un objet rangé dans un autre (« Équipé avec ») peut maintenant être sorti en le glissant. On l'attrape sous son objet et on le lâche à la place voulue dans une liste, ou dans la zone « Équipé avec » d'un autre objet. Avant, l'attraper faisait glisser l'objet qui le contient. Le bouton de la chaîne barrée marche toujours.
+- Un objet rangé dans un autre qu'on relâche dans ce même objet ne bouge plus.
+- Un joueur qui lâche un objet sur la barre de macros n'y crée plus rien. Cette macro ouvrait la fiche de l'objet, que les joueurs n'ont pas le droit d'ouvrir. Le MJ et les assistants gardent ce raccourci.
 - Migration (une fois, au lancement par le MJ) : l'ordre des objets portés de chaque personnage est enregistré tel qu'il s'affichait, pour qu'aucun sac ne change d'ordre avec la mise à jour.
 
 ## 0.22.0 (7 décembre 2026)

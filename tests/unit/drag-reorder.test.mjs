@@ -49,6 +49,9 @@ class Node {
   matchesOne(selector) {
     const trimmed = selector.trim();
     if (trimmed === "li.item[data-item-id]") return this.tag === "li" && this.classes.has("item") && Boolean(this.dataset.itemId);
+    if (trimmed === "li.equiper-avec-item[data-linked-child-item-id]") {
+      return this.tag === "li" && this.classes.has("equiper-avec-item") && Boolean(this.dataset.linkedChildItemId);
+    }
     if (trimmed === "ol.item-list" || trimmed === ".item-list") return this.classes.has("item-list");
     if (trimmed === ".sheet-body") return this.classes.has("sheet-body");
     if (trimmed === "[data-item-list-drop-target='true']") return this.dataset.itemListDropTarget === "true";
@@ -336,6 +339,124 @@ async function run() {
       assert.equal(order(sheet), "zmn");
     } finally {
       globalThis.foundry = previousFoundry;
+    }
+  }
+
+  // An item "equipped with" c (k, shown inside the row of c) dragged out to the list.
+  const withChild = () => {
+    const made = makeSheet([...ids.map((id, index) => makeItem(id, (index + 1) * 1000)), makeItem("k", 3500)]);
+    let linked = true;
+    made.linkCalls = [];
+    made.setColumnCalls = 0;
+    Object.assign(made.sheet, {
+      isLinkedChildItem: item => linked && item?.id === "k",
+      getLinkedChildDetachUpdates: (item, { carryColumn = "" } = {}) => (linked && item?.id === "k"
+        ? [{ _id: "c", "system.link.equiperAvec": [] },
+          { _id: "k", "system.link.parentItemId": "", ...(carryColumn ? { carryColumn } : {}) }]
+        : []),
+      async applyItemLinkUpdates(changes) {
+        made.linkCalls.push(changes);
+        for (const change of changes) {
+          const item = made.sheet.actor.items.get(change._id);
+          if (item && Number.isFinite(change.sort)) item.sort = change.sort;
+        }
+        linked = false;
+        return true;
+      },
+      setItemCarryColumn: async () => {
+        made.setColumnCalls += 1;
+        return true;
+      }
+    });
+    return made;
+  };
+
+  // Out on the title of the bag: first row, in one update (out of c and in its place together).
+  {
+    const made = withChild();
+    const { title, list } = buildBag(ids);
+    const result = await controller.handleCarryColumnDrop(made.sheet, {
+      eventLike: { preventDefault() {}, stopPropagation() {} },
+      nativeEvent: { target: title, clientX: 500, clientY: 70 },
+      sourceItem: made.sheet.actor.items.get("k"),
+      list,
+      targetColumn: "objects-1"
+    });
+    assert.equal(result.status, "success");
+    assert.equal(made.linkCalls.length, 1, "one update");
+    assert.equal(made.updates.length, 0, "no separate order update");
+    const childChange = made.linkCalls[0].find(change => change._id === "k");
+    assert.equal(childChange["system.link.parentItemId"], "");
+    assert.ok(Number.isFinite(childChange.sort), "its place is in the same update");
+    assert.equal(made.linkCalls[0].filter(change => change._id === "k").length, 1, "one change per item");
+    assert.equal(order(made.sheet), "kabcde");
+  }
+
+  // Out under the bag: last row.
+  {
+    const made = withChild();
+    const { body, list } = buildBag(ids);
+    await controller.handleCarryColumnDrop(made.sheet, {
+      eventLike: { preventDefault() {}, stopPropagation() {} },
+      nativeEvent: { target: body, clientX: 500, clientY: 590 },
+      sourceItem: made.sheet.actor.items.get("k"),
+      list,
+      targetColumn: "objects-1"
+    });
+    assert.equal(made.linkCalls.length, 1);
+    assert.equal(order(made.sheet), "abcdek");
+  }
+
+  // Out of a weapon into the bag: the column changes in the same update.
+  {
+    const made = withChild();
+    made.sheet.getItemCarryColumn = item => (item?.id === "k" ? "equipment" : "objects-1");
+    const { rows, list } = buildBag(ids);
+    await controller.handleCarryColumnDrop(made.sheet, {
+      eventLike: { preventDefault() {}, stopPropagation() {} },
+      nativeEvent: { target: rows[1], clientX: 500, clientY: 175 },
+      sourceItem: made.sheet.actor.items.get("k"),
+      list,
+      targetColumn: "objects-1"
+    });
+    assert.equal(made.setColumnCalls, 0, "no separate column update");
+    assert.equal(made.linkCalls[0].find(change => change._id === "k").carryColumn, "objects-1");
+    assert.equal(order(made.sheet), "abkcde");
+  }
+
+  // A power inside another item, dragged to an empty list of powers: it comes out all the same.
+  {
+    const made = withChild();
+    made.sheet.actor.items.get("k").type = "pouvoir";
+    const powers = new Node({ tag: "ol", classes: ["item-list"], dataset: { acceptedTypes: "pouvoir" }, rect: { left: 0, top: 0, width: 300, height: 40 } });
+    const result = await controller.handleTypedListDrop(made.sheet, {
+      eventLike: { preventDefault() {}, stopPropagation() {} },
+      nativeEvent: { target: powers, clientX: 100, clientY: 20 },
+      sourceItem: made.sheet.actor.items.get("k"),
+      list: powers
+    });
+    assert.equal(result.status, "success");
+    assert.equal(made.linkCalls.length, 1);
+    assert.equal(made.linkCalls[0].find(change => change._id === "k")["system.link.parentItemId"], "");
+  }
+
+  // Grabbed inside the row of c: the drag is the one of k, not of c.
+  {
+    const made = withChild();
+    const parentRow = new Node({ tag: "li", classes: ["item"], dataset: { itemId: "c" } });
+    const childRow = new Node({ tag: "li", classes: ["equiper-avec-item"], dataset: { linkedChildItemId: "k" } });
+    parentRow.append(childRow);
+    const transfer = new Map();
+    const dataTransfer = { setData: (type, value) => transfer.set(type, value), getData: type => transfer.get(type) || "" };
+    const previousPayload = globalThis.__bloodmanActiveItemDragPayload;
+    try {
+      controller.onItemReorderDragStart(made.sheet, { currentTarget: parentRow, target: childRow, dataTransfer });
+      assert.equal(transfer.size, 0, "the row of c lets the row of k start the drag");
+      controller.onItemReorderDragStart(made.sheet, { currentTarget: childRow, target: childRow, dataTransfer });
+      assert.equal(JSON.parse(transfer.get("application/x-bloodman-item-reorder")).itemId, "k");
+      assert.ok(childRow.classes.has("is-reorder-dragging"));
+    } finally {
+      globalThis.__bloodmanActiveItemDragPayload = previousPayload;
     }
   }
 

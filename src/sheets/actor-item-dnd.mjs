@@ -12,6 +12,23 @@ function toItemArray(items) {
   return Array.from(items);
 }
 
+// The rows a player can drag: a row of a list, and an item "equipped with" another one, shown
+// inside the row of that other item.
+const LIST_ROW_SELECTOR = "li.item[data-item-id]";
+const CHILD_ROW_SELECTOR = "li.equiper-avec-item[data-linked-child-item-id]";
+const DRAGGABLE_ROW_SELECTOR = `${LIST_ROW_SELECTOR}, ${CHILD_ROW_SELECTOR}`;
+
+// Several lists of updates sent as one: the updates of one item are joined together.
+function mergeItemUpdates(...lists) {
+  const byId = new Map();
+  for (const update of lists.flat()) {
+    const itemId = String(update?._id || "").trim();
+    if (!itemId) continue;
+    byId.set(itemId, { ...(byId.get(itemId) || {}), ...update, _id: itemId });
+  }
+  return [...byId.values()];
+}
+
 // Order of the rows on the sheet: by sort value, then by id when two values are equal.
 function compareItemsForDisplay(left, right, toNumber) {
   const leftSort = toNumber(left?.sort, 0);
@@ -392,13 +409,20 @@ export function createActorItemDndController({
     return false;
   }
 
+  function getItemFromDraggableRow(sheet, row) {
+    if (!row) return null;
+    const childId = String(row.dataset?.linkedChildItemId || "").trim();
+    if (childId) return sheet.actor?.items?.get?.(childId) || null;
+    return sheet.getItemFromListElement(row);
+  }
+
   function getActiveItemReorderPayloadFromDom(sheet) {
     const root = getSheetElementWrapper(sheet);
     if (!root?.length) return null;
-    const draggingNode = root.find("li.item[data-item-id].is-reorder-dragging").first();
+    const draggingNode = root.find(`${LIST_ROW_SELECTOR}.is-reorder-dragging, ${CHILD_ROW_SELECTOR}.is-reorder-dragging`).first();
     if (!draggingNode.length) return null;
     const li = draggingNode.get(0);
-    const item = sheet.getItemFromListElement(li);
+    const item = getItemFromDraggableRow(sheet, li);
     if (!item) return null;
     return normalizeItemReorderPayload(sheet, {
       actorId: String(sheet.actor?.id || "").trim(),
@@ -540,7 +564,7 @@ export function createActorItemDndController({
     const root = rootLike?.find ? rootLike : getSheetElementWrapper(sheet);
     if (!root?.length) return;
     clearItemReorderDropMarks(sheet, root);
-    root.find(".item.is-reorder-dragging").removeClass("is-reorder-dragging");
+    root.find(".is-reorder-dragging").removeClass("is-reorder-dragging");
   }
 
   // The marks of the place where the row would land. The dragged row stays dimmed until the end
@@ -650,6 +674,18 @@ export function createActorItemDndController({
       .filter(Boolean);
   }
 
+  // The item goes after the last row of its list (nothing to send when it is already there).
+  function buildMoveToEndUpdates(sheet, sourceItem, inScope = () => true) {
+    const sourceId = String(sourceItem?.id || "");
+    if (!sourceId) return [];
+    const others = toItemArray(sheet.actor?.items)
+      .filter(entry => entry && String(entry.id || "") !== sourceId && inScope(entry));
+    if (!others.length) return [];
+    const maxSort = others.reduce((max, entry) => Math.max(max, Math.floor(toFiniteNumber(entry?.sort, 0))), 0);
+    const sourceSort = Math.floor(toFiniteNumber(sourceItem?.sort, 0));
+    return sourceSort <= maxSort ? [{ _id: sourceId, sort: maxSort + 1000 }] : [];
+  }
+
   async function applyActorItemOrderUpdates(sheet, updates = []) {
     const startedAt = startPerfTimer();
     if (!sheet.actor || !Array.isArray(updates) || !updates.length) return false;
@@ -720,8 +756,10 @@ export function createActorItemDndController({
     const stateBefore = sheet.getCarriedColumnState();
     const sourceId = String(sourceItem.id || "").trim();
     const sourceColumn = sheet.getItemCarryColumn(sourceItem, { fallbackById: stateBefore.byId });
+    // An item inside another one is in no list yet: it takes its room in the list it goes to.
+    const sourceIsChild = Boolean(sheet.isLinkedChildItem?.(sourceItem));
     const destinationCapacity = getItemListColumnCapacityFromElement(sheet, list);
-    if (destinationColumn !== sourceColumn && Number.isFinite(destinationCapacity) && destinationCapacity > 0) {
+    if ((destinationColumn !== sourceColumn || sourceIsChild) && Number.isFinite(destinationCapacity) && destinationCapacity > 0) {
       const destinationCount = sumCarriedItemInventorySlots(
         (stateBefore.columns[destinationColumn] || [])
           .filter(entry => String(entry?.id || "").trim() !== sourceId)
@@ -759,7 +797,12 @@ export function createActorItemDndController({
       try {
         const currentSource = sheet.actor?.items?.get?.(sourceId) || null;
         if (!currentSource) return sheet.buildCarryDropErrorResult("operation invalide");
-        if (changesColumn) {
+        // Taken out of the item it was inside: it leaves it, goes to its column and to its place in
+        // one update (the sheet is drawn once, with the row at its place).
+        const detachUpdates = sheet.getLinkedChildDetachUpdates?.(currentSource, {
+          carryColumn: changesColumn ? destinationColumn : ""
+        }) || [];
+        if (changesColumn && !detachUpdates.length) {
           const moved = await sheet.setItemCarryColumn(currentSource, destinationColumn);
           if (!moved) return sheet.buildCarryDropErrorResult("deplacement impossible");
           movedAcrossColumns = true;
@@ -767,33 +810,28 @@ export function createActorItemDndController({
 
         const latestSourceItem = sheet.actor?.items?.get?.(sourceId) || currentSource;
         const stateAfterMove = sheet.getCarriedColumnState();
-        const isInDestination = entry => Boolean(entry)
-          && isListedType(entry)
-          && sheet.getItemCarryColumn(entry, { fallbackById: stateAfterMove.byId }) === destinationColumn;
+        // The rows of the list it goes to (an item inside another one is no row), and the item itself.
+        const isInDestination = entry => Boolean(entry) && (
+          String(entry.id || "") === sourceId
+          || (isListedType(entry)
+            && !sheet.isLinkedChildItem?.(entry)
+            && sheet.getItemCarryColumn(entry, { fallbackById: stateAfterMove.byId }) === destinationColumn)
+        );
         const targetItem = targetId ? (sheet.actor?.items?.get?.(targetId) || null) : null;
-
-        if (!targetItem || !isInDestination(targetItem)) {
+        const orderUpdates = targetItem && isInDestination(targetItem)
+          ? buildItemReorderUpdates(sheet, latestSourceItem, targetItem, {
+            sortBefore,
+            restrictToItemType: false,
+            scopeFilter: isInDestination
+          })
           // No row to land next to (empty list): last place.
-          const destinationItems = toItemArray(sheet.actor?.items)
-            .filter(entry => isInDestination(entry) && String(entry.id || "") !== sourceId);
-          const maxDestinationSort = destinationItems.reduce(
-            (maxSort, entry) => Math.max(maxSort, Math.floor(toFiniteNumber(entry?.sort, 0))),
-            0
-          );
-          const sourceSort = Math.floor(toFiniteNumber(latestSourceItem?.sort, 0));
-          const appendUpdates = destinationItems.length && sourceSort <= maxDestinationSort
-            ? [{ _id: sourceId, sort: maxDestinationSort + 1000 }]
-            : [];
-          if (appendUpdates.length) applied = await applyActorItemOrderUpdates(sheet, appendUpdates);
-          return sheet.buildCarryDropSuccessResult();
-        }
+          : buildMoveToEndUpdates(sheet, latestSourceItem, isInDestination);
 
-        const updates = buildItemReorderUpdates(sheet, latestSourceItem, targetItem, {
-          sortBefore,
-          restrictToItemType: false,
-          scopeFilter: isInDestination
-        });
-        if (updates.length) applied = await applyActorItemOrderUpdates(sheet, updates);
+        if (detachUpdates.length) {
+          applied = Boolean(await sheet.applyItemLinkUpdates(mergeItemUpdates(detachUpdates, orderUpdates)));
+          return applied ? sheet.buildCarryDropSuccessResult() : sheet.buildCarryDropErrorResult("deplacement impossible");
+        }
+        if (orderUpdates.length) applied = await applyActorItemOrderUpdates(sheet, orderUpdates);
         return sheet.buildCarryDropSuccessResult();
       } finally {
         // A row moved ahead of the server that nothing confirmed goes back to the stored order.
@@ -828,11 +866,13 @@ export function createActorItemDndController({
       sourceId,
       accepts: entry => String(entry?.type || "").trim().toLowerCase() === sourceType
     });
-    if (placement.self || !placement.targetItem) {
+    // An item inside another one leaves it even with no row to land next to (empty list).
+    const sourceIsChild = Boolean(sheet.isLinkedChildItem?.(sourceItem));
+    if (placement.self || (!placement.targetItem && !sourceIsChild)) {
       clearItemReorderVisualState(sheet);
       return sheet.buildCarryDropSuccessResult();
     }
-    const targetId = String(placement.targetItem.id || "");
+    const targetId = String(placement.targetItem?.id || "");
     const sortBefore = placement.sortBefore;
     const movedInPlace = canUpdateActorItemsDirectly(sheet) && moveListRowInPlace(sheet, list, sourceId, placement);
     clearItemReorderVisualState(sheet);
@@ -841,13 +881,24 @@ export function createActorItemDndController({
       let applied = false;
       try {
         const latestSourceItem = sheet.actor?.items?.get?.(sourceId) || null;
-        const targetItem = sheet.actor?.items?.get?.(targetId) || null;
-        if (!latestSourceItem || !targetItem) return sheet.buildCarryDropSuccessResult();
-        const updates = buildItemReorderUpdates(sheet, latestSourceItem, targetItem, {
-          sortBefore,
-          restrictToItemType: true
-        });
-        if (updates.length) applied = await applyActorItemOrderUpdates(sheet, updates);
+        if (!latestSourceItem) return sheet.buildCarryDropSuccessResult();
+        const targetItem = targetId ? (sheet.actor?.items?.get?.(targetId) || null) : null;
+        // The rows of the list (an item inside another one is no row), and the item itself.
+        const inList = entry => String(entry?.id || "") === sourceId || !sheet.isLinkedChildItem?.(entry);
+        const orderUpdates = targetItem
+          ? buildItemReorderUpdates(sheet, latestSourceItem, targetItem, {
+            sortBefore,
+            restrictToItemType: true,
+            scopeFilter: inList
+          })
+          : targetId ? [] : buildMoveToEndUpdates(sheet, latestSourceItem, entry => inList(entry)
+            && String(entry?.type || "").trim().toLowerCase() === sourceType);
+        const detachUpdates = sheet.getLinkedChildDetachUpdates?.(latestSourceItem) || [];
+        if (detachUpdates.length) {
+          applied = Boolean(await sheet.applyItemLinkUpdates(mergeItemUpdates(detachUpdates, orderUpdates)));
+          return applied ? sheet.buildCarryDropSuccessResult() : sheet.buildCarryDropErrorResult("deplacement impossible");
+        }
+        if (orderUpdates.length) applied = await applyActorItemOrderUpdates(sheet, orderUpdates);
         return sheet.buildCarryDropSuccessResult();
       } finally {
         if (movedInPlace && !applied) sheet.render?.(false);
@@ -863,9 +914,13 @@ export function createActorItemDndController({
   function onItemReorderDragStart(sheet, eventLike) {
     const startedAt = startPerfTimer();
     const nativeEvent = eventLike?.originalEvent || eventLike;
-    const li = eventLike?.currentTarget?.closest?.("li.item[data-item-id]")
-      || nativeEvent?.target?.closest?.("li.item[data-item-id]");
-    const item = sheet.getItemFromListElement(li);
+    const currentTarget = eventLike?.currentTarget || null;
+    const li = nativeEvent?.target?.closest?.(DRAGGABLE_ROW_SELECTOR)
+      || currentTarget?.closest?.(DRAGGABLE_ROW_SELECTOR);
+    // An item inside another one: the event reaches its row, then the row of the other item. Only
+    // the row that was grabbed starts the drag.
+    if (li && currentTarget?.matches?.(DRAGGABLE_ROW_SELECTOR) && currentTarget !== li) return;
+    const item = getItemFromDraggableRow(sheet, li);
     if (!li || !item || !nativeEvent?.dataTransfer) return;
     const payload = {
       actorId: String(sheet.actor?.id || ""),
@@ -1056,11 +1111,11 @@ export function createActorItemDndController({
   }
 
   function activateActorItemDndListeners(sheet, html) {
-    html.find("li.item[data-item-id]").attr("draggable", true);
-    html.off("dragstart.bloodmanDnd", "li.item[data-item-id]");
+    html.find(DRAGGABLE_ROW_SELECTOR).attr("draggable", true);
+    html.off("dragstart.bloodmanDnd", DRAGGABLE_ROW_SELECTOR);
     html.off("dragover.bloodmanDnd", "ol.item-list, [data-item-list-drop-target='true']");
     html.off("dragleave.bloodmanDnd", "ol.item-list, [data-item-list-drop-target='true']");
-    html.off("dragend.bloodmanDnd", "li.item[data-item-id]");
+    html.off("dragend.bloodmanDnd", DRAGGABLE_ROW_SELECTOR);
     html.off("drop.bloodmanDnd", "ol.item-list, [data-item-list-drop-target='true']");
     html.off("dragover.bloodmanDnd", "[data-equiper-avec-drop='true']");
     html.off("dragleave.bloodmanDnd", "[data-equiper-avec-drop='true']");
@@ -1068,7 +1123,7 @@ export function createActorItemDndController({
     html.off("dragover.bloodmanDnd", ".sheet-body");
     html.off("drop.bloodmanDnd", ".sheet-body");
 
-    html.on("dragstart.bloodmanDnd", "li.item[data-item-id]", ev => sheet.onItemReorderDragStart(ev));
+    html.on("dragstart.bloodmanDnd", DRAGGABLE_ROW_SELECTOR, ev => sheet.onItemReorderDragStart(ev));
     // Under the last block of a column: the end of its list (see getItemListBelowDropTarget).
     html.on("dragover.bloodmanDnd", ".sheet-body", ev => {
       if (isBelowItemListDragEvent(sheet, ev)) sheet.onItemReorderDragOver(ev);
@@ -1084,7 +1139,7 @@ export function createActorItemDndController({
       if (sheet.shouldSkipItemListContainerDelegate(ev)) return;
       sheet.onItemReorderDragLeave(ev);
     });
-    html.on("dragend.bloodmanDnd", "li.item[data-item-id]", () => sheet.onItemReorderDragEnd());
+    html.on("dragend.bloodmanDnd", DRAGGABLE_ROW_SELECTOR, () => sheet.onItemReorderDragEnd());
     html.on("drop.bloodmanDnd", "ol.item-list, [data-item-list-drop-target='true']", async ev => {
       if (sheet.shouldSkipItemListContainerDelegate(ev)) return;
       await sheet.onItemReorderDrop(ev);

@@ -486,6 +486,15 @@
   opacity: 0.45;
 }
 
+/* An item inside another one is dragged on its own, to take it out. */
+.bm-sheet .bm-child-row[draggable="true"] {
+  cursor: grab;
+}
+
+.bm-sheet .bm-child-row.is-reorder-dragging {
+  opacity: 0.45;
+}
+
 .bm-sheet .bm-item-list.is-reorder-target {
   outline: 1px dashed var(--bm-sheet-purple-soft);
   outline-offset: 3px;

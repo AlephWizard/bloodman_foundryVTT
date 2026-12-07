@@ -2293,11 +2293,12 @@ async function linkActorChildItemToParent(actor, parentItem, childItem, options 
   return applyActorItemLinkUpdates(actor, updates);
 }
 
-async function unlinkActorChildItemFromParent(actor, parentItem, childItem) {
-  if (!actor || !parentItem || !childItem) return false;
+// The updates that take an item out of the item it is "equipped with".
+function buildActorChildUnlinkUpdates(parentItem, childItem) {
+  if (!parentItem || !childItem) return [];
   const parentId = String(parentItem.id || parentItem._id || "").trim();
   const childId = String(childItem.id || childItem._id || "").trim();
-  if (!parentId || !childId) return false;
+  if (!parentId || !childId) return [];
   const parentLink = resolveItemLinkState(parentItem);
   const childLink = resolveItemLinkState(childItem);
   const updates = [{
@@ -2308,7 +2309,13 @@ async function unlinkActorChildItemFromParent(actor, parentItem, childItem) {
   if (String(childLink.parentItemId || "").trim() === parentId) {
     updates.push({ _id: childId, "system.link.parentItemId": "" });
   }
-  return applyActorItemLinkUpdates(actor, updates);
+  return updates;
+}
+
+async function unlinkActorChildItemFromParent(actor, parentItem, childItem) {
+  if (!actor) return false;
+  const updates = buildActorChildUnlinkUpdates(parentItem, childItem);
+  return updates.length ? applyActorItemLinkUpdates(actor, updates) : false;
 }
 
 function getProtectionPA(actor) {
@@ -3879,6 +3886,13 @@ Hooks.on(chatRenderHookName, chatRenderHookName === "renderChatMessageHTML"
 
 Hooks.on("renderHotbar", () => {
   positionChaosDiceUI();
+});
+
+// An item dropped on the macro bar makes a macro that opens its sheet: not for players, who may
+// not open item sheets. Often a drop that missed the bottom of the list: nothing happens, silently.
+Hooks.on("hotbarDrop", (_hotbar, data) => {
+  if (String(data?.type || "") === "Item" && !canCurrentUserOpenItemSheets()) return false;
+  return undefined;
 });
 
 Hooks.on("updateItem", itemLifecycleHooks.onUpdateItem);
@@ -5850,6 +5864,27 @@ class BloodmanActorSheet {
     return unlinkActorChildItemFromParent(this.actor, parentItem, childItem);
   }
 
+  isLinkedChildItem(item) {
+    return isActorItemLinkedChild(item, this.actor);
+  }
+
+  // An item "equipped with" another, dragged to a list: the updates that take it out (none when it
+  // is in no other item). Given a column, it goes into that column too.
+  getLinkedChildDetachUpdates(item, { carryColumn = "" } = {}) {
+    if (!this.actor || !item) return [];
+    const parentItem = getActorItemById(this.actor, getLinkedParentItemId(item, this.actor));
+    if (!parentItem) return [];
+    const updates = buildActorChildUnlinkUpdates(parentItem, item);
+    const column = this.normalizeCarryColumn(carryColumn);
+    const childId = String(item.id || "").trim();
+    if (column && childId) {
+      let childUpdate = updates.find(update => update._id === childId);
+      if (!childUpdate) updates.push(childUpdate = { _id: childId });
+      childUpdate[`flags.${SYSTEM_ID}.${CARRY_COLUMN_FLAG_KEY}`] = column;
+    }
+    return updates;
+  }
+
   onEquiperAvecDragOver(eventLike) {
     const nativeEvent = eventLike?.originalEvent || eventLike;
     const container = this.getEquiperAvecDropContainerFromEvent(eventLike);
@@ -5904,6 +5939,12 @@ class BloodmanActorSheet {
       if (!sourceItem) {
         this.clearRememberedEquiperAvecDropTarget();
         return false;
+      }
+      // Already inside this item (dropped back where it was): it stays in its place.
+      if (getLinkedParentItemId(sourceItem, this.actor) === String(parentItem.id || "")) {
+        this.clearRememberedEquiperAvecDropTarget();
+        actorItemDndController.clearItemReorderVisualState(this);
+        return true;
       }
       const linked = await this.linkChildItemToParent(parentItem, sourceItem, { acceptedTypes });
       if (linked) this.queueSheetRender(false);

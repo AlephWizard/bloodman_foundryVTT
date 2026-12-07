@@ -16,6 +16,8 @@ class FakeElement {
   }
 
   matches(selector) {
+    if (selector.includes(",")) return selector.split(",").some(part => this.matches(part.trim()));
+    if (selector === "li.equiper-avec-item[data-linked-child-item-id]") return Boolean(this.dataset.linkedChildItemId);
     if (selector === ".item-list") return this.classes.has("item-list");
     if (selector === "ol.item-list") return this.classes.has("item-list");
     if (selector === "[data-item-list-drop-target='true']") return this.dataset.itemListDropTarget === "true";
@@ -356,8 +358,9 @@ async function run() {
 
   const { html, handlers, attrs } = createHtmlRecorder();
   controller.activateActorItemDndListeners(sheet, html);
-  assert.equal(attrs.get("li.item[data-item-id]|draggable"), true);
-  assert.ok(handlers.has("dragstart.bloodmanDnd|li.item[data-item-id]"));
+  const draggableRows = "li.item[data-item-id], li.equiper-avec-item[data-linked-child-item-id]";
+  assert.equal(attrs.get(`${draggableRows}|draggable`), true);
+  assert.ok(handlers.has(`dragstart.bloodmanDnd|${draggableRows}`));
   assert.ok(handlers.has("drop.bloodmanDnd|ol.item-list, [data-item-list-drop-target='true']"));
 }
 
