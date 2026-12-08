@@ -2,6 +2,7 @@
 
 ## En préparation
 
+- Fiche PNJ : le nom a maintenant toute la première ligne et s'affiche en entier (sur deux lignes si la fiche est étroite). Le trèfle, l'âge, l'origine, l'archétype, le vice, le poids, la taille et les rôles passent sur la ligne juste en dessous.
 - Échange d'objets entre joueurs.
   - Un joueur fait un clic droit sur le jeton du personnage d'un autre joueur, n'importe où sur la scène. Un petit menu s'ouvre à côté de la souris, avec le nom du personnage et le bouton « Échanger ». La proposition part quand il clique sur « Échanger ». Un clic ailleurs, la touche Échap ou la molette ferme le menu sans rien envoyer.
   - L'autre joueur reçoit la proposition d'échange et l'accepte ou la refuse. Sans réponse au bout de 30 secondes, la proposition tombe.

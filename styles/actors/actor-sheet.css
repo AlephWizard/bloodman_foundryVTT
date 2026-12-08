@@ -324,6 +324,19 @@
   color: #fff;
 }
 
+/* NPC sheet: the name has the whole first line, so a long name shows in full (on two lines when
+   the sheet is narrow). The luck roll, the identity summary and the roles go on the line below. */
+.bm-sheet.npc-sheet .bm-actor-name {
+  display: -webkit-box;
+  flex: 0 0 100%;
+  max-width: 100%;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .bm-sheet .bm-luck-roll {
   flex: none;
   width: auto;
