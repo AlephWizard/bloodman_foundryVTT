@@ -279,6 +279,12 @@ export function createTradeClient({
       event.preventDefault();
       const side = getMySide(app.view);
       if (!side) return;
+      // A money amount typed but not taken yet: it is sent first (leaving the box does it), and the
+      // player presses again once both see it. Otherwise the trade could go with the old amount.
+      if (moneyInput && !side.ready && parseTradeMoneyInput(moneyInput.value) !== side.money) {
+        if (globalThis.document?.activeElement === moneyInput) moneyInput.blur();
+        return;
+      }
       sendToAuthority(app.view, TRADE_MESSAGE_TYPES.agree, { ready: !side.ready, revision: app.view.revision });
     });
   }

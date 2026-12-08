@@ -131,6 +131,8 @@ async function run() {
     const chats = [];
     const timers = [];
     let limitB = 10;
+    // Runs while the items move (a message arriving meanwhile), or makes the move fail.
+    let duringTransfer = null;
     const authority = createTradeAuthority({
       getCurrentUserId: () => "gm",
       isPrimaryAuthority: () => true,
@@ -154,6 +156,11 @@ async function run() {
         actor.wallet = value;
       },
       transferItems: async ({ sourceActor, targetActor, items }) => {
+        if (duringTransfer) {
+          const step = duringTransfer;
+          duringTransfer = null;
+          await step();
+        }
         transfers.push(`${sourceActor.id}>${targetActor.id}:${items.map(item => item.id).join(",")}`);
       },
       createChatMessage: async sides => chats.push(sides),
@@ -219,6 +226,64 @@ async function run() {
     assert.equal(closed.reason, "done");
     assert.deepEqual(closed.to, ["u1", "u2"]);
     await flushTimers();
+
+    // Both agreed: a money change or a closed window arriving while the items move changes nothing.
+    sent.length = 0;
+    transfers.length = 0;
+    chats.length = 0;
+    actorA.wallet = 100;
+    actorB.wallet = 10;
+    await authority.handleMessage({ type: "tradeRequest", fromActorUuid: "Actor.a", toActorUuid: "Actor.b" }, users.u1);
+    const runningId = last("tradeInvite").tradeId;
+    timers.length = 0;
+    await authority.handleMessage({ type: "tradeAnswer", tradeId: runningId, accept: true, authorityId: "gm" }, users.u2);
+    await authority.handleMessage({ type: "tradeOffer", tradeId: runningId, authorityId: "gm", itemIds: [], money: 20 }, users.u1);
+    view = last("tradeState").view;
+    await authority.handleMessage({ type: "tradeAgree", tradeId: runningId, authorityId: "gm", ready: true, revision: view.revision }, users.u1);
+    await authority.handleMessage({ type: "tradeAgree", tradeId: runningId, authorityId: "gm", ready: true, revision: view.revision }, users.u2);
+    assert.equal(actorA.wallet, 80, "money only: no transfer step");
+    assert.equal(last("tradeClosed").reason, "done");
+    timers.length = 0;
+
+    actorA.items.set("rope", { id: "rope", name: "Corde", type: "objet", slots: 1 });
+    await authority.handleMessage({ type: "tradeRequest", fromActorUuid: "Actor.a", toActorUuid: "Actor.b" }, users.u1);
+    const raceId = last("tradeInvite").tradeId;
+    timers.length = 0;
+    await authority.handleMessage({ type: "tradeAnswer", tradeId: raceId, accept: true, authorityId: "gm" }, users.u2);
+    await authority.handleMessage({ type: "tradeOffer", tradeId: raceId, authorityId: "gm", itemIds: ["rope"], money: 10 }, users.u1);
+    view = last("tradeState").view;
+    duringTransfer = async () => {
+      await authority.handleMessage({ type: "tradeOffer", tradeId: raceId, authorityId: "gm", itemIds: ["rope"], money: 60 }, users.u1);
+      await authority.handleMessage({ type: "tradeCancel", tradeId: raceId, authorityId: "gm" }, users.u2);
+      authority.onUserDisconnected("u2");
+    };
+    await authority.handleMessage({ type: "tradeAgree", tradeId: raceId, authorityId: "gm", ready: true, revision: view.revision }, users.u1);
+    await authority.handleMessage({ type: "tradeAgree", tradeId: raceId, authorityId: "gm", ready: true, revision: view.revision }, users.u2);
+    assert.deepEqual(transfers, ["a>b:rope"]);
+    assert.equal(actorA.wallet, 70, "the agreed amount, not the one sent while the items moved");
+    assert.equal(actorB.wallet, 40, "30 from the first trade, plus 10");
+    assert.equal(sent.filter(message => message.type === "tradeClosed" && message.tradeId === raceId).length, 1);
+    assert.equal(last("tradeClosed").reason, "done", "a window closed while the items move: the trade still ends as done");
+    assert.equal(chats.length, 2);
+    timers.length = 0;
+
+    // The items could not move: no money, no chat message, both are told it failed.
+    await authority.handleMessage({ type: "tradeRequest", fromActorUuid: "Actor.a", toActorUuid: "Actor.b" }, users.u1);
+    const failId = last("tradeInvite").tradeId;
+    timers.length = 0;
+    await authority.handleMessage({ type: "tradeAnswer", tradeId: failId, accept: true, authorityId: "gm" }, users.u2);
+    await authority.handleMessage({ type: "tradeOffer", tradeId: failId, authorityId: "gm", itemIds: ["rope"], money: 5 }, users.u1);
+    view = last("tradeState").view;
+    duringTransfer = async () => {
+      throw new Error("an item did not move");
+    };
+    await authority.handleMessage({ type: "tradeAgree", tradeId: failId, authorityId: "gm", ready: true, revision: view.revision }, users.u1);
+    await authority.handleMessage({ type: "tradeAgree", tradeId: failId, authorityId: "gm", ready: true, revision: view.revision }, users.u2);
+    assert.equal(last("tradeClosed").reason, "failed");
+    assert.equal(actorA.wallet, 70, "no money moved");
+    assert.equal(chats.length, 2, "no chat message");
+    assert.equal(authority.getSessions().length, 0);
+    timers.length = 0;
 
     // A new trade, closed by one player: both are told.
     sent.length = 0;

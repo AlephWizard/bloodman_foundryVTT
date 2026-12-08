@@ -2906,15 +2906,21 @@ const tradeAuthority = createTradeAuthority({
     : 0),
   getWallet: getActorCurrencyCurrent,
   setWallet: (actor, value) => actor.update({ "system.equipment.monnaiesActuel": value }),
-  transferItems: ({ sourceActor, targetActor, items }) => applyActorToActorItemTransferRule({
-    targetActor,
-    transferEntries: items.map(droppedItem => ({ droppedItem, sourceActor })),
-    currentUser: game.user,
-    ownerLevel: Number(CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3),
-    isGM: true,
-    createItemOptions: { [VOYAGE_XP_SKIP_CREATE_OPTION]: true },
-    renderTarget: () => renderOpenActorSheetsForActor(targetActor)
-  }),
+  // The transfer rule says nothing when an item could not move (it puts things back and goes on):
+  // an item still on the giver stops the trade here, before the money and the chat message.
+  transferItems: async ({ sourceActor, targetActor, items }) => {
+    await applyActorToActorItemTransferRule({
+      targetActor,
+      transferEntries: items.map(droppedItem => ({ droppedItem, sourceActor })),
+      currentUser: game.user,
+      ownerLevel: Number(CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3),
+      isGM: true,
+      createItemOptions: { [VOYAGE_XP_SKIP_CREATE_OPTION]: true },
+      renderTarget: () => renderOpenActorSheetsForActor(targetActor)
+    });
+    const left = items.filter(item => sourceActor.items?.get?.(item.id));
+    if (left.length) throw new Error(`trade: ${left.length} item(s) did not move`);
+  },
   createChatMessage: sides => ChatMessage.create({
     speaker: { alias: t("BLOODMAN.Trade.WindowTitle") },
     content: buildTradeChatContent({ sides, translate: (key, data) => t(key, data) })

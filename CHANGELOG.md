@@ -6,9 +6,11 @@
   - Un joueur fait un clic droit sur le jeton du personnage d'un autre joueur, n'importe où sur la scène. Un petit menu s'ouvre à côté de la souris, avec le nom du personnage et le bouton « Échanger ». La proposition part quand il clique sur « Échanger ». Un clic ailleurs, la touche Échap ou la molette ferme le menu sans rien envoyer.
   - L'autre joueur reçoit la proposition d'échange et l'accepte ou la refuse. Sans réponse au bout de 30 secondes, la proposition tombe.
   - Une fenêtre d'échange s'ouvre chez les deux joueurs, en haut de l'écran, avec la fiche du personnage derrière. Chacun y glisse les objets de sa fiche qu'il veut donner et peut ajouter de la monnaie. Une croix retire un objet de l'échange.
-  - Un objet donné part avec les objets rangés dedans (« Équipé avec »). Un objet rangé dans un autre ne se donne pas seul. Les aptitudes et les pouvoirs ne s'échangent pas.
+  - Un objet donné part avec les objets rangés dedans (« Équipé avec »). Un objet rangé dans un autre peut aussi être donné seul. Il arrive alors à part dans le sac de l'autre. Les aptitudes et les pouvoirs ne s'échangent pas.
   - Quand les deux joueurs ont appuyé sur « Échanger », les objets et la monnaie changent de fiche. Si l'un des deux change quoi que ce soit après avoir appuyé, les deux accords tombent et il faut appuyer de nouveau.
   - Si l'un des personnages n'a pas la place de porter ce qu'il reçoit, le bouton est grisé et la fenêtre affiche « Sac plein ».
+  - Une somme tapée dans la case Monnaie est envoyée quand on sort de la case. Si on appuie sur « Échanger » juste après l'avoir tapée, le premier appui envoie la somme et il faut appuyer une deuxième fois. L'échange ne part jamais avec l'ancienne somme.
+  - Si un joueur ferme la fenêtre au moment précis où les objets changent de fiche, l'échange va quand même au bout et les deux joueurs le voient terminé.
   - Fermer la fenêtre arrête l'échange chez les deux joueurs. Rien ne change de fiche.
   - Un message dans le chat dit qui a donné quoi.
   - Recevoir un objet par un échange ne coûte pas d'XP voyage.

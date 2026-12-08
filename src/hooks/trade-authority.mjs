@@ -283,7 +283,8 @@ export function createTradeAuthority({
     const side = getTradeSide(session, sender?.id);
     if (!side) return;
     const actor = await getSideActor(side);
-    if (!actor) return;
+    // Meanwhile both players may have agreed: the items are already changing hands.
+    if (!actor || !sessions.has(session.id) || session.status !== "open") return;
     const itemIds = normalizeTradeOfferItemIds(Array.isArray(data.itemIds) ? data.itemIds : side.itemIds, {
       getItem: id => actor.items?.get?.(toId(id)) || null,
       isTradeable: isTradeableItem,
@@ -314,6 +315,8 @@ export function createTradeAuthority({
   function onCancel(data, sender) {
     const session = sessions.get(toId(data.tradeId));
     if (!session || !isTradeParticipant(session, sender?.id)) return;
+    // Both agreed and the items are moving: the trade ends, and both are told it is done.
+    if (session.status === "running") return;
     closeSession(session, "cancelled", { byUserId: sender.id });
   }
 
@@ -354,17 +357,19 @@ export function createTradeAuthority({
     });
     const [first, second] = session.sides;
     const [firstActor, secondActor] = actors;
+    const firstMoney = first.money;
+    const secondMoney = second.money;
     try {
       const firstItems = first.itemIds.map(id => firstActor.items.get(id)).filter(Boolean);
       const secondItems = second.itemIds.map(id => secondActor.items.get(id)).filter(Boolean);
       if (firstItems.length) await transferItems({ sourceActor: firstActor, targetActor: secondActor, items: firstItems });
       if (secondItems.length) await transferItems({ sourceActor: secondActor, targetActor: firstActor, items: secondItems });
-      if (first.money > 0 || second.money > 0) {
+      if (firstMoney > 0 || secondMoney > 0) {
         const wallets = computeTradeWallets({
           firstWallet: getWallet(firstActor),
           secondWallet: getWallet(secondActor),
-          firstGives: first.money,
-          secondGives: second.money,
+          firstGives: firstMoney,
+          secondGives: secondMoney,
           max: currencyMax
         });
         await setWallet(firstActor, wallets.first);
@@ -404,7 +409,8 @@ export function createTradeAuthority({
   // A player who leaves the game ends their trade.
   function onUserDisconnected(userId) {
     const session = findSessionOfUser(userId);
-    if (session) closeSession(session, "disconnected", { byUserId: userId });
+    // Items already moving: the trade ends by itself.
+    if (session && session.status !== "running") closeSession(session, "disconnected", { byUserId: userId });
   }
 
   // An item or the wallet of a trading character changed (given, sold, put in another item): the
@@ -420,6 +426,7 @@ export function createTradeAuthority({
         refreshTimers.delete(session.id);
         if (!sessions.has(session.id) || session.status !== "open") return;
         const actors = await Promise.all(session.sides.map(getSideActor));
+        if (!sessions.has(session.id) || session.status !== "open") return;
         if (actors.some(entry => !entry)) {
           closeSession(session, "failed");
           return;
