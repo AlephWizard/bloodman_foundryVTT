@@ -2967,6 +2967,9 @@ Hooks.on("userConnected", (user, connected) => {
   tradeAuthority.onUserDisconnected(user?.id);
   tradeClient.onUserDisconnected(user?.id);
 });
+// The trade menu of a token stays by the pointer: it closes when the map moves or changes.
+Hooks.on("canvasPan", () => tradeClient.closeTradeMenu());
+Hooks.on("canvasTearDown", () => tradeClient.closeTradeMenu());
 // An item given away, sold or changed, or the wallet of a trading character: the trade is checked again.
 for (const hookName of ["createItem", "updateItem", "deleteItem"]) {
   Hooks.on(hookName, item => tradeAuthority.onActorChanged(item?.parent));
@@ -3344,8 +3347,8 @@ Hooks.once("init", () => {
   // Right click on the token of another player's character: a trade proposal.
   if (!installTradeTokenClass({
     canTradeWithToken: token => tradeClient.canTradeWithToken(token),
-    scheduleTradeRequest: token => tradeClient.scheduleTradeRequest(token),
-    cancelScheduledTradeRequest: () => tradeClient.cancelScheduledTradeRequest()
+    openTradeMenu: (token, event) => tradeClient.openTradeMenu(token, event),
+    closeTradeMenu: () => tradeClient.closeTradeMenu()
   })) {
     bmLog.warn("[bloodman] trade right click not installed");
   }

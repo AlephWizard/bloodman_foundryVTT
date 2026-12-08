@@ -3,7 +3,8 @@
 ## En préparation
 
 - Échange d'objets entre joueurs.
-  - Un joueur fait un clic droit sur le jeton du personnage d'un autre joueur, n'importe où sur la scène. L'autre joueur reçoit une proposition d'échange qu'il accepte ou refuse. Sans réponse au bout de 30 secondes, la proposition tombe.
+  - Un joueur fait un clic droit sur le jeton du personnage d'un autre joueur, n'importe où sur la scène. Un petit menu s'ouvre à côté de la souris, avec le nom du personnage et le bouton « Échanger ». La proposition part quand il clique sur « Échanger ». Un clic ailleurs, la touche Échap ou la molette ferme le menu sans rien envoyer.
+  - L'autre joueur reçoit la proposition d'échange et l'accepte ou la refuse. Sans réponse au bout de 30 secondes, la proposition tombe.
   - Une fenêtre d'échange s'ouvre chez les deux joueurs, en haut de l'écran, avec la fiche du personnage derrière. Chacun y glisse les objets de sa fiche qu'il veut donner et peut ajouter de la monnaie. Une croix retire un objet de l'échange.
   - Un objet donné part avec les objets rangés dedans (« Équipé avec »). Un objet rangé dans un autre ne se donne pas seul. Les aptitudes et les pouvoirs ne s'échangent pas.
   - Quand les deux joueurs ont appuyé sur « Échanger », les objets et la monnaie changent de fiche. Si l'un des deux change quoi que ce soit après avoir appuyé, les deux accords tombent et il faut appuyer de nouveau.
@@ -12,7 +13,7 @@
   - Un message dans le chat dit qui a donné quoi.
   - Recevoir un objet par un échange ne coûte pas d'XP voyage.
   - Un MJ doit être connecté pour qu'un échange ait lieu. Il n'a rien à valider.
-  - Un double clic droit sur un jeton le cible toujours, sans proposer d'échange.
+  - Un double clic droit sur un jeton le cible toujours, et ferme le menu.
 
 ## 0.22.1 (8 décembre 2026)
 

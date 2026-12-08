@@ -432,6 +432,7 @@
     },
     "Trade": {
       "WindowTitle": "Échange",
+      "MenuTrade": "Échanger",
       "YouGive": "Vous donnez",
       "YouReceive": "Vous recevez",
       "Ready": "D'accord",

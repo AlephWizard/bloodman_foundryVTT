@@ -879,3 +879,107 @@
     transition: none;
   }
 }
+
+/* ---------- Menu of a right click on another player's token (src/ui/trade-token-menu.mjs) ---------- */
+/* Put in the page, by the pointer, outside any window. */
+
+.bm-trade-token-menu {
+  position: fixed;
+  z-index: 9000;
+  min-width: 160px;
+  max-width: 240px;
+  padding: 4px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-panel);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  color: var(--bm-ds-text);
+  font-family: var(--bm-ds-font);
+  transform-origin: top left;
+  animation: bm-trade-token-menu-in 120ms ease-out;
+}
+
+@keyframes bm-trade-token-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.bm-trade-token-menu-name {
+  margin-bottom: 4px;
+  padding: 3px 8px 6px;
+  border-bottom: 1px solid var(--bm-ds-row-line);
+  overflow: hidden;
+  color: var(--bm-ds-muted);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bm-trade-token-menu .bm-trade-token-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--bm-ds-text);
+  font-family: var(--bm-ds-font);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 160ms ease, transform 90ms ease;
+}
+
+.bm-trade-token-menu .bm-trade-token-menu-item i {
+  width: 16px;
+  color: var(--bm-ds-red-soft);
+  text-align: center;
+  transition: color 120ms ease, transform 180ms ease;
+}
+
+.bm-trade-token-menu .bm-trade-token-menu-item:hover,
+.bm-trade-token-menu .bm-trade-token-menu-item:focus-visible {
+  border-color: var(--bm-ds-red-soft);
+  background: var(--bm-ds-red);
+  box-shadow: 0 0 12px rgba(179, 34, 41, 0.55);
+  color: #fff;
+  outline: none;
+}
+
+.bm-trade-token-menu .bm-trade-token-menu-item:hover i,
+.bm-trade-token-menu .bm-trade-token-menu-item:focus-visible i {
+  color: #fff;
+  transform: scale(1.18);
+}
+
+.bm-trade-token-menu .bm-trade-token-menu-item:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-trade-token-menu,
+  .bm-trade-token-menu * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
