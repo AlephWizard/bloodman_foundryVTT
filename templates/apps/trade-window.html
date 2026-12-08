@@ -1,0 +1,90 @@
+{{!-- Trade window between two players (src/ui/trade-window.mjs). The left side is what this
+     player gives, the right side what they receive. --}}
+<div class="bm-trade">
+  <div class="bm-trade-sides">
+    <section class="bm-trade-side is-mine {{#if mine.ready}}is-ready{{/if}}">
+      <header class="bm-trade-head">
+        <img class="bm-trade-portrait" src="{{mine.actorImg}}" alt="" />
+        <div class="bm-trade-who">
+          <span class="bm-trade-name">{{mine.actorName}}</span>
+          <span class="bm-trade-role">{{localize "BLOODMAN.Trade.YouGive"}}</span>
+        </div>
+        <span class="bm-trade-badge {{#if mine.ready}}is-ready{{/if}}">
+          {{#if mine.ready}}<i class="fa-solid fa-check" aria-hidden="true"></i> {{localize "BLOODMAN.Trade.Ready"}}{{else}}{{localize "BLOODMAN.Trade.NotReady"}}{{/if}}
+        </span>
+      </header>
+      <ol class="bm-trade-items">
+        {{#each mine.items}}
+          <li class="bm-trade-item">
+            <div class="bm-trade-item-main">
+              <img class="bm-trade-item-img" src="{{this.img}}" alt="" />
+              <span class="bm-trade-item-name">{{this.name}}</span>
+              <button type="button" class="bm-trade-remove" data-trade-remove="{{this.id}}" aria-label="{{localize 'BLOODMAN.Trade.Remove'}}" data-tooltip="{{localize 'BLOODMAN.Trade.Remove'}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            {{#if this.children.length}}
+              <ul class="bm-trade-children">
+                {{#each this.children}}<li><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> {{this.name}}</li>{{/each}}
+              </ul>
+            {{/if}}
+          </li>
+        {{else}}
+          <li class="bm-trade-empty"><i class="fa-solid fa-hand-holding" aria-hidden="true"></i> {{localize "BLOODMAN.Trade.DropHint"}}</li>
+        {{/each}}
+      </ol>
+      <label class="bm-trade-money">
+        <i class="fa-solid fa-coins" aria-hidden="true"></i>
+        <span class="bm-trade-money-label">{{localize "BLOODMAN.Trade.Money"}}</span>
+        <input type="text" name="trade-money" inputmode="decimal" autocomplete="off" value="{{mine.moneyLabel}}" />
+        <span class="bm-trade-wallet" data-tooltip="{{localize 'BLOODMAN.Trade.WalletTooltip'}}">/ {{mine.walletLabel}}</span>
+      </label>
+    </section>
+
+    <div class="bm-trade-arrows" aria-hidden="true"><i class="fa-solid fa-right-left"></i></div>
+
+    <section class="bm-trade-side is-theirs {{#if theirs.ready}}is-ready{{/if}}">
+      <header class="bm-trade-head">
+        <img class="bm-trade-portrait" src="{{theirs.actorImg}}" alt="" />
+        <div class="bm-trade-who">
+          <span class="bm-trade-name">{{theirs.actorName}}</span>
+          <span class="bm-trade-role">{{localize "BLOODMAN.Trade.YouReceive"}}</span>
+        </div>
+        <span class="bm-trade-badge {{#if theirs.ready}}is-ready{{/if}}">
+          {{#if theirs.ready}}<i class="fa-solid fa-check" aria-hidden="true"></i> {{localize "BLOODMAN.Trade.Ready"}}{{else}}{{localize "BLOODMAN.Trade.NotReady"}}{{/if}}
+        </span>
+      </header>
+      <ol class="bm-trade-items">
+        {{#each theirs.items}}
+          <li class="bm-trade-item">
+            <div class="bm-trade-item-main">
+              <img class="bm-trade-item-img" src="{{this.img}}" alt="" />
+              <span class="bm-trade-item-name">{{this.name}}</span>
+            </div>
+            {{#if this.children.length}}
+              <ul class="bm-trade-children">
+                {{#each this.children}}<li><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> {{this.name}}</li>{{/each}}
+              </ul>
+            {{/if}}
+          </li>
+        {{else}}
+          <li class="bm-trade-empty">{{localize "BLOODMAN.Trade.NothingYet"}}</li>
+        {{/each}}
+      </ol>
+      <div class="bm-trade-money is-theirs">
+        <i class="fa-solid fa-coins" aria-hidden="true"></i>
+        <span class="bm-trade-money-label">{{localize "BLOODMAN.Trade.Money"}}</span>
+        <strong class="bm-trade-money-value">{{theirs.moneyLabel}}</strong>
+      </div>
+    </section>
+  </div>
+
+  {{#if blockedMessage}}
+    <p class="bm-trade-blocked"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{blockedMessage}}</p>
+  {{/if}}
+
+  <footer class="bm-trade-footer">
+    <p class="bm-trade-help">{{#if statusLine}}<strong>{{statusLine}}</strong> {{/if}}{{localize "BLOODMAN.Trade.Help"}}</p>
+    <button type="button" class="bm-trade-agree {{#if mine.ready}}is-ready{{/if}}" data-trade-agree {{#unless canAgree}}disabled{{/unless}} data-tooltip="{{localize agreeHint}}">
+      {{#if mine.ready}}<i class="fa-solid fa-check" aria-hidden="true"></i> {{localize "BLOODMAN.Trade.AgreedButton"}}{{else}}<i class="fa-solid fa-right-left" aria-hidden="true"></i> {{localize "BLOODMAN.Trade.AgreeButton"}}{{/if}}
+    </button>
+  </footer>
+</div>

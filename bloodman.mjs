@@ -165,8 +165,14 @@ import {
 import { createActorSheetPermissionController } from "./src/ui/actor-sheet-permissions.mjs";
 import {
   createBloodmanDialog,
-  renderBloodmanDialog
+  renderBloodmanDialog,
+  renderBloodmanDialogBrand
 } from "./src/ui/dialog-rendering.mjs";
+import { createTradeAuthority } from "./src/hooks/trade-authority.mjs";
+import { buildTradeChatContent } from "./src/rules/item-trade.mjs";
+import { createTradeClient } from "./src/ui/trade-window.mjs";
+import { installTradeTokenClass } from "./src/ui/trade-token.mjs";
+import { getAuthenticatedRequestContext } from "./src/hooks/request-security.mjs";
 import {
   getFilePickerClass,
   renderFilePickerSafely
@@ -2844,6 +2850,129 @@ const systemSocketHooks = buildSystemSocketHooks({
 const { registerDamageSocketHandlers } = systemSocketHooks;
 if (globalThis.game?.ready) registerDamageSocketHandlers();
 
+// ---------- Trade between two players (right click on the token of another player's character) ----------
+
+function getActorCurrencyCurrent(actor) {
+  return normalizeCurrencyCurrentValue(actor?.system?.equipment?.monnaiesActuel, 0).value;
+}
+
+function isTradeItemType(type) {
+  return CARRIED_ITEM_TYPES.has(String(type || "").trim().toLowerCase());
+}
+
+async function resolveTradeActor(uuid) {
+  const id = String(uuid || "").trim();
+  if (!id || typeof fromUuid !== "function") return null;
+  try {
+    const document = await fromUuid(id);
+    if (document?.documentName === "Actor") return document;
+    return document?.actor || null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+// The player who answers for a character: the one it is given to, otherwise another player who owns it.
+function pickTradeActorPlayer(actor) {
+  const players = Array.from(game.users || [])
+    .filter(user => user?.active && !user.isGM && actor?.testUserPermission?.(user, "OWNER"));
+  return players.find(user => user.character?.id === actor?.id) || players[0] || null;
+}
+
+const tradeAuthority = createTradeAuthority({
+  getCurrentUserId: () => String(game.user?.id || ""),
+  isPrimaryAuthority: () => isCurrentUserPrimaryPrivilegedOperator(),
+  getUser: userId => game.users?.get?.(userId) || null,
+  resolveActor: resolveTradeActor,
+  emit: payload => socketEmit(SYSTEM_SOCKET, payload),
+  isPlayerCharacter: actor => actor?.type === PLAYER_ACTOR_TYPE,
+  userOwnsActor: (actor, user) => Boolean(actor?.testUserPermission?.(user, "OWNER")),
+  pickActorPlayer: pickTradeActorPlayer,
+  isTradeableItem: item => isTradeItemType(item?.type),
+  getItemParentId: (item, actor) => getLinkedParentItemId(item, actor),
+  getChildItems: (actor, item) => getEquiperAvecChildItemsForParent(actor, item),
+  getCarryState: actor => ({
+    limited: isCarriedItemLimitedActorType(actor?.type),
+    currentSlots: Array.from(actor?.items || [])
+      .filter(item => isCarriedItemCountedForCarry(item, actor))
+      .reduce((total, item) => total + getCarriedItemInventorySlots(item), 0),
+    limit: getActorCarriedItemsLimit(actor)
+  }),
+  // What leaves the bag: the items that count in it now (an item inside another one does not).
+  getOutgoingSlots: (item, actor) => (isCarriedItemCountedForCarry(item, actor) ? getCarriedItemInventorySlots(item) : 0),
+  // What comes in: the item arrives on its own (its "equipped with" items do not count).
+  getIncomingSlots: item => (isTradeItemType(item?.type) && resolveItemLinkState(item).containerCountsForCarry
+    ? getCarriedItemInventorySlots(item)
+    : 0),
+  getWallet: getActorCurrencyCurrent,
+  setWallet: (actor, value) => actor.update({ "system.equipment.monnaiesActuel": value }),
+  transferItems: ({ sourceActor, targetActor, items }) => applyActorToActorItemTransferRule({
+    targetActor,
+    transferEntries: items.map(droppedItem => ({ droppedItem, sourceActor })),
+    currentUser: game.user,
+    ownerLevel: Number(CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3),
+    isGM: true,
+    createItemOptions: { [VOYAGE_XP_SKIP_CREATE_OPTION]: true },
+    renderTarget: () => renderOpenActorSheetsForActor(targetActor)
+  }),
+  createChatMessage: sides => ChatMessage.create({
+    speaker: { alias: t("BLOODMAN.Trade.WindowTitle") },
+    content: buildTradeChatContent({ sides, translate: (key, data) => t(key, data) })
+  }),
+  currencyMax: CURRENCY_CURRENT_MAX,
+  randomId: () => foundry.utils.randomID(),
+  logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)
+});
+
+const tradeClient = createTradeClient({
+  emit: payload => socketEmit(SYSTEM_SOCKET, payload),
+  hasActiveAuthority: () => getActivePrivilegedOperatorIds().length > 0,
+  isPlayerCharacter: actor => actor?.type === PLAYER_ACTOR_TYPE,
+  isTradeableItemType: isTradeItemType,
+  getWallet: getActorCurrencyCurrent,
+  getDragEventData: event => getDragEventData(event),
+  resolveUuid: async uuid => {
+    if (!uuid || typeof fromUuid !== "function") return null;
+    try {
+      return await fromUuid(uuid);
+    } catch (_error) {
+      return null;
+    }
+  },
+  templatePath: `${SYSTEM_ROOT_PATH}/templates/apps/trade-window.html`,
+  decorateWindow: app => renderBloodmanDialogBrand(app),
+  translate: (key, data) => t(key, data),
+  logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)
+});
+
+// Trade messages travel on the system channel; the other handler ignores them.
+function registerTradeSocketHandler() {
+  if (!hasSocket()) return;
+  const previous = globalThis.__bmTradeSocketHandler;
+  if (previous) socketOff(SYSTEM_SOCKET, previous);
+  const handler = (data, senderId) => {
+    if (!String(data?.type || "").startsWith("trade")) return;
+    const sender = getAuthenticatedRequestContext(senderId)?.requester || null;
+    if (!sender) return;
+    Promise.resolve(tradeAuthority.handleMessage(data, sender))
+      .catch(error => bmLog.warn("[bloodman] trade message failed", { type: data.type, error }));
+    tradeClient.handleMessage(data, sender);
+  };
+  if (socketOn(SYSTEM_SOCKET, handler)) globalThis.__bmTradeSocketHandler = handler;
+}
+if (globalThis.game?.ready) registerTradeSocketHandler();
+
+Hooks.on("userConnected", (user, connected) => {
+  if (connected) return;
+  tradeAuthority.onUserDisconnected(user?.id);
+  tradeClient.onUserDisconnected(user?.id);
+});
+// An item given away, sold or changed, or the wallet of a trading character: the trade is checked again.
+for (const hookName of ["createItem", "updateItem", "deleteItem"]) {
+  Hooks.on(hookName, item => tradeAuthority.onActorChanged(item?.parent));
+}
+Hooks.on("updateActor", actor => tradeAuthority.onActorChanged(actor));
+
 function getCombatantActor(combatant) {
   return combatant?.token?.actor || combatant?.actor || null;
 }
@@ -3212,6 +3341,14 @@ Hooks.once("init", () => {
   if (!installBloodmanTokenHudClass({ isEnabled: areInternalCanvasPatchesEnabled })) {
     bmLog.warn("[bloodman] token HUD status action not installed");
   }
+  // Right click on the token of another player's character: a trade proposal.
+  if (!installTradeTokenClass({
+    canTradeWithToken: token => tradeClient.canTradeWithToken(token),
+    scheduleTradeRequest: token => tradeClient.scheduleTradeRequest(token),
+    cancelScheduledTradeRequest: () => tradeClient.cancelScheduledTradeRequest()
+  })) {
+    bmLog.warn("[bloodman] trade right click not installed");
+  }
   registerBloodmanRuntimeSettings();
 
   const actorSheetClass = BloodmanActorSheetV2;
@@ -3503,6 +3640,7 @@ Hooks.once("ready", async () => {
 
   try {
     registerDamageSocketHandlers();
+    registerTradeSocketHandler();
   } catch (error) {
     bmLog.error("socket handler registration failed", { error });
   }

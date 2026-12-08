@@ -9,7 +9,7 @@ export function toDialogHtmlLike(dialogInstance) {
 }
 
 // The BLOODMAN logo at the start of the window header, as on the sheets.
-function renderBloodmanDialogBrand(dialogInstance) {
+export function renderBloodmanDialogBrand(dialogInstance) {
   const header = dialogInstance?.window?.header;
   if (typeof HTMLElement === "undefined" || !(header instanceof HTMLElement)) return;
   if (header.querySelector(":scope > .bm-window-brand")) return;

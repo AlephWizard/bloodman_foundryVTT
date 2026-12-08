@@ -512,3 +512,370 @@
     transition: none !important;
   }
 }
+
+/* ---------- Trade window between two players (templates/apps/trade-window.html) ---------- */
+/* The window uses the shell above (bm-dialog): only its content is styled here. */
+
+.application.bm-trade-window {
+  min-width: 600px;
+}
+
+.application.bm-trade-window > .window-content {
+  padding: 14px 18px 16px;
+}
+
+.bm-trade {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: var(--bm-ds-radius-lg);
+  outline: 1px dashed transparent;
+  outline-offset: 4px;
+  transition: outline-color 120ms ease;
+}
+
+/* An item held over the window: it will join the left side. */
+.bm-trade.is-drop-target {
+  outline-color: var(--bm-ds-purple-soft);
+}
+
+.bm-trade.is-drop-target .bm-trade-side.is-mine {
+  border-color: var(--bm-ds-purple-soft);
+  background: rgba(164, 135, 220, 0.08);
+}
+
+.bm-trade-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+}
+
+.bm-trade-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 230px;
+  padding: 10px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: var(--bm-ds-radius-lg);
+  background: var(--bm-ds-panel);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.bm-trade-side.is-ready {
+  border-color: var(--bm-ds-green);
+  box-shadow: 0 0 0 1px rgba(58, 166, 85, 0.35), 0 0 12px rgba(58, 166, 85, 0.25);
+}
+
+.bm-trade-arrows {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--bm-ds-faint);
+  font-size: 16px;
+}
+
+.bm-trade-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--bm-ds-row-line);
+}
+
+.bm-trade-portrait {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: 50%;
+  object-fit: cover;
+  background: #000;
+}
+
+.bm-trade-who {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bm-trade-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.bm-trade-role {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--bm-ds-muted);
+}
+
+.bm-trade-badge {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: 999px;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--bm-ds-muted);
+}
+
+.bm-trade-badge.is-ready {
+  border-color: var(--bm-ds-green);
+  background: rgba(58, 166, 85, 0.16);
+  color: var(--bm-ds-positive);
+}
+
+.bm-trade-items {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 300px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.bm-trade-item {
+  padding: 4px 6px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+}
+
+.bm-trade-item-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bm-trade-item-img {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.bm-trade-item-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bm-trade-remove {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bm-ds-muted);
+  line-height: 24px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.bm-trade-remove:hover,
+.bm-trade-remove:focus-visible {
+  background: var(--bm-ds-red);
+  color: #fff;
+}
+
+.bm-trade-children {
+  margin: 3px 0 0 36px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--bm-ds-label);
+}
+
+.bm-trade-children i {
+  margin-right: 4px;
+  font-size: 9px;
+  color: var(--bm-ds-faint);
+}
+
+.bm-trade-empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 90px;
+  padding: 10px;
+  border: 1px dashed var(--bm-ds-border);
+  border-radius: var(--bm-ds-radius);
+  font-size: 12px;
+  text-align: center;
+  color: var(--bm-ds-faint);
+}
+
+.bm-trade-money {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bm-ds-row-line);
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--bm-ds-label);
+}
+
+.bm-trade-money > i {
+  color: #e6c25a;
+}
+
+.bm-trade-money-label {
+  flex: 1 1 auto;
+}
+
+.bm-trade-money input[name="trade-money"] {
+  flex: 0 0 84px;
+  width: 84px;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+  color: var(--bm-ds-text);
+  font-family: var(--bm-ds-font);
+  font-size: 14px;
+  text-align: right;
+  box-shadow: none;
+}
+
+.bm-trade-money input[name="trade-money"]:focus-visible {
+  outline: 1px solid var(--bm-ds-purple-soft);
+  outline-offset: 0;
+}
+
+.bm-trade-wallet {
+  flex: none;
+  font-size: 12px;
+  text-transform: none;
+  color: var(--bm-ds-muted);
+}
+
+.bm-trade-money-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.bm-trade-blocked {
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--bm-ds-red);
+  border-radius: var(--bm-ds-radius);
+  background: rgba(179, 34, 41, 0.16);
+  font-size: 13px;
+  color: #ffb3ad;
+}
+
+.bm-trade-footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.bm-trade-help {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--bm-ds-muted);
+}
+
+.bm-trade-help strong {
+  color: #fff;
+}
+
+.bm-trade-agree {
+  flex: 0 0 auto;
+  min-width: 170px;
+  height: 38px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid #fff;
+  border-radius: var(--bm-ds-radius);
+  background: #fff;
+  color: #000;
+  font-family: var(--bm-ds-font);
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 90ms ease, filter 120ms ease, background-color 160ms ease;
+}
+
+.bm-trade-agree:hover:not(:disabled),
+.bm-trade-agree:focus-visible:not(:disabled) {
+  filter: brightness(0.9);
+}
+
+.bm-trade-agree:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.bm-trade-agree.is-ready {
+  border-color: var(--bm-ds-green);
+  background: var(--bm-ds-green);
+  color: #fff;
+}
+
+.bm-trade-agree:disabled {
+  border-color: var(--bm-ds-border);
+  background: var(--bm-ds-field);
+  color: var(--bm-ds-faint);
+  cursor: not-allowed;
+}
+
+/* Chat line once the trade is done. */
+.bm-trade-chat p {
+  margin: 0;
+}
+
+.bm-trade-chat p + p {
+  margin-top: 3px;
+}
+
+.bm-trade-chat-title {
+  margin-bottom: 4px !important;
+  font-weight: 600;
+}
+
+.bm-trade-chat-title i {
+  margin-right: 4px;
+  color: #a487dc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-trade,
+  .bm-trade-side,
+  .bm-trade-agree {
+    transition: none;
+  }
+}
