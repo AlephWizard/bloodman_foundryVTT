@@ -6,7 +6,9 @@ export function buildCanvasReadyHooks({
   applyTransparentTokenEffectBackground,
   refreshBossSoloNpcPvMax,
   repairTokenTextureSource,
-  shouldApplyTokenHudPatches
+  shouldApplyTokenHudPatches,
+  // One client only: the lone boss counts the players of the scene this client looks at.
+  isPrimaryPrivilegedOperator = () => Boolean(globalThis.game?.user?.isGM)
 } = {}) {
   const canApplyTokenHudPatches = typeof shouldApplyTokenHudPatches === "function"
     ? shouldApplyTokenHudPatches
@@ -24,7 +26,7 @@ export function buildCanvasReadyHooks({
   }
 
   async function applyCanvasReadyBossSoloRefresh() {
-    if (!globalThis.game?.user?.isGM) return;
+    if (!isPrimaryPrivilegedOperator()) return;
     await refreshBossSoloNpcPvMax();
   }
 

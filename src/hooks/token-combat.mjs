@@ -364,7 +364,7 @@ export function buildTokenCombatHooks({
     const sourceUserId = String(userId || "");
     const currentUserId = String(game.user?.id || "");
     const isSourceUser = sourceUserId ? sourceUserId === currentUserId : Boolean(game.user?.isGM);
-    if (game.user?.isGM && hasTokenImageChange && !options?.bloodmanSkipActorImageSync) {
+    if (hasTokenImageChange && !options?.bloodmanSkipActorImageSync && isPrimaryPrivilegedOperator()) {
       await syncActorAndPrototypeImageFromTokenImage(tokenDoc);
     }
     const moveCost = Number(options?.bloodmanMoveCost);

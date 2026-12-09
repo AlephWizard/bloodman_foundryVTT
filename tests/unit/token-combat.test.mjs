@@ -592,6 +592,26 @@ async function run() {
     ), undefined);
     assert.deepEqual(warnings, []);
   });
+
+  // Audit E2 (09/12/2026): the image of a token is copied to its actor by the primary GM only.
+  await withGlobals({
+    gameValue: { user: { isGM: true, id: "assistant" }, actors: { get: () => null } },
+    foundryValue: { utils: { getProperty } }
+  }, async () => {
+    let imageSyncs = 0;
+    const secondary = createHooks({
+      isPrimaryPrivilegedOperator: () => false,
+      syncActorAndPrototypeImageFromTokenImage: async () => { imageSyncs += 1; }
+    });
+    await secondary.onUpdateToken({ id: "token-1" }, { texture: { src: "new.webp" } }, {}, "gm-1");
+    assert.equal(imageSyncs, 0);
+    const primary = createHooks({
+      isPrimaryPrivilegedOperator: () => true,
+      syncActorAndPrototypeImageFromTokenImage: async () => { imageSyncs += 1; }
+    });
+    await primary.onUpdateToken({ id: "token-1" }, { texture: { src: "new.webp" } }, {}, "gm-1");
+    assert.equal(imageSyncs, 1);
+  });
 }
 
 run()

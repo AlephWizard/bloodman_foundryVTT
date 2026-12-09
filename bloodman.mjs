@@ -3330,7 +3330,8 @@ const canvasReadyHooks = buildCanvasReadyHooks({
   applyTransparentTokenEffectBackground,
   refreshBossSoloNpcPvMax,
   repairTokenTextureSource,
-  shouldApplyTokenHudPatches: areInternalCanvasPatchesEnabled
+  shouldApplyTokenHudPatches: areInternalCanvasPatchesEnabled,
+  isPrimaryPrivilegedOperator: isCurrentUserPrimaryPrivilegedOperator
 });
 
 const tokenHudLifecycleHooks = createTokenHudLifecycleHooks({
