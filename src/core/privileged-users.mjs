@@ -25,8 +25,18 @@ function getActiveUsers() {
   return Array.from(game?.users || []).filter(user => user?.active);
 }
 
-function getPrivilegedPriority(user) {
-  return user?.isGM ? 0 : 1;
+// Same choice as Foundry (game.users.activeGM): the highest role first, so the GM comes before an
+// assistant, then the smallest id compared code point by code point (String#compare in Foundry).
+function getPrivilegedRank(user) {
+  const role = Number(user?.role);
+  if (Number.isFinite(role)) return role;
+  return user?.isGM ? Number(CONST?.USER_ROLES?.GAMEMASTER ?? 4) : 0;
+}
+
+function compareUserIds(left, right) {
+  const leftId = toStableUserId(left);
+  const rightId = toStableUserId(right);
+  return leftId < rightId ? -1 : leftId > rightId ? 1 : 0;
 }
 
 function refreshCacheIfNeeded(force = false) {
@@ -44,11 +54,7 @@ function refreshCacheIfNeeded(force = false) {
   const gmIds = activeUsers.map(user => user?.isGM ? toStableUserId(user) : "").filter(Boolean);
   const privilegedUsers = activeUsers
     .filter(user => user?.isGM || isAssistantOrHigherRole(user?.role))
-    .sort((left, right) => {
-      const priorityDelta = getPrivilegedPriority(left) - getPrivilegedPriority(right);
-      if (priorityDelta !== 0) return priorityDelta;
-      return toStableUserId(left).localeCompare(toStableUserId(right));
-    });
+    .sort((left, right) => (getPrivilegedRank(right) - getPrivilegedRank(left)) || compareUserIds(left, right));
   const privilegedIds = privilegedUsers.map(toStableUserId).filter(Boolean);
 
   cache = {
