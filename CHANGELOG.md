@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation
+## 0.23.1 (10 décembre 2026)
 
 - Case Monnaie des fiches joueur et PNJ, après des retours de joueurs.
   - Le résultat du calcul s'affiche dans la case dès qu'on appuie sur Entrée. Avant, la case gardait « 100-50 » à l'écran alors que 50 était bien enregistré, et les joueurs retapaient.
