@@ -173,7 +173,9 @@ export function buildActorUpdateHooks({
         await tokenDoc.update(
           { "texture.src": nextTokenImage },
           { bloodmanSkipActorImageSync: true }
-        ).catch(() => null);
+        ).catch(error => {
+          bmLog?.error?.("token image not synced from its actor", { tokenUuid: tokenDoc?.uuid || "", error });
+        });
       }
 
       const worldActor = resolveWorldActorFromTokenDocument(tokenDoc);
@@ -187,7 +189,9 @@ export function buildActorUpdateHooks({
           "prototypeToken.texture.src": nextTokenImage
         },
         { bloodmanSkipPrototypeImageSync: true, bloodmanSkipSceneTokenImageSync: true }
-      ).catch(() => null);
+      ).catch(error => {
+        bmLog?.error?.("actor image not synced from its token", { actorId: worldActor?.id || "", error });
+      });
       await syncSceneTokenImagesFromActorImage(worldActor, { previousActorImage, previousPrototypeImage });
       return;
     }

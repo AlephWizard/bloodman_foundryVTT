@@ -1,4 +1,5 @@
 import { SYSTEM_ROOT_PATH } from "../core/constants.mjs";
+import { bmLog } from "../core/logger.mjs";
 
 export const PLAYER_ZERO_PV_STATUS_CANDIDATES = ["bleeding", "bleed", "bloodied"];
 export const NPC_ZERO_PV_STATUS_CANDIDATES = ["dead", "defeated", "death", "mort"];
@@ -166,7 +167,10 @@ export async function removeTokenStatusOverrides(tokenDoc, familyIds = []) {
   if (!currentStatuses.length) return false;
   const nextStatuses = currentStatuses.filter(id => !family.has(normalizeStatusValue(id)));
   if (nextStatuses.length === currentStatuses.length) return false;
-  await tokenDoc.update({ statuses: nextStatuses }).catch(() => null);
+  // A refused write leaves the token without its state: say so in the console (audit J1).
+  await tokenDoc.update({ statuses: nextStatuses }).catch(error => {
+    bmLog.error("token status overrides not removed", { tokenUuid: tokenDoc?.uuid || "", error });
+  });
   return true;
 }
 
@@ -435,7 +439,9 @@ async function setTokenStatusEffectUnlocked(tokenDoc, effectDef, active, family,
       if (active) automatic.push(primaryId);
       update["flags.bloodman.zeroPvAutomaticStatuses"] = normalizeStatusIdList(automatic);
     }
-    await tokenDoc.update(update).catch(() => null);
+    await tokenDoc.update(update).catch(error => {
+      bmLog.error("token status not written", { tokenUuid: tokenDoc?.uuid || "", statusId: primaryId, active, error });
+    });
   }
 
   return tokenHasStatusInFamily(tokenDoc, family) === active;
