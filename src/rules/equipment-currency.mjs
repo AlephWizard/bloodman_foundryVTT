@@ -124,7 +124,7 @@ export function createEquipmentCurrencyRules({
   function buildInvalidCurrencyCurrentMessage() {
     const localized = t("BLOODMAN.Notifications.InvalidCurrencyCurrent");
     if (localized && localized !== "BLOODMAN.Notifications.InvalidCurrencyCurrent") return localized;
-    return "La valeur Actuel doit etre un nombre entre 0 et 1000000.";
+    return "La valeur Actuel doit être un nombre entre 0 et 1000000.";
   }
 
   function normalizeActorEquipmentCurrencyUpdateData(actor, updateData) {

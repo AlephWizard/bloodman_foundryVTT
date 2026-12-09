@@ -747,10 +747,37 @@
 /* Currencies. */
 
 .bm-sheet .bm-currency-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 72px;
   align-items: center;
   gap: 8px;
+}
+
+/* Result of the calculation being typed in the money box ("= 50"), just under the box, over
+   what follows so that nothing moves. Red when it cannot be kept (not enough money). */
+.bm-sheet .bm-currency-preview {
+  position: absolute;
+  top: calc(100% + 3px);
+  right: 0;
+  z-index: 5;
+  padding: 2px 8px;
+  border: 1px solid var(--bm-sheet-border);
+  border-radius: var(--bm-sheet-radius);
+  background: var(--bm-sheet-field-strong);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--bm-sheet-text);
+  pointer-events: none;
+}
+
+.bm-sheet .bm-currency-preview[hidden] {
+  display: none;
+}
+
+.bm-sheet .bm-currency-preview.is-invalid {
+  color: var(--bm-sheet-negative);
 }
 
 /* Rows in the narrow left column: chips go under the name when they do not fit. */

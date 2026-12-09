@@ -65,6 +65,7 @@ import { ROLLING_FIELDS, createSheetMotion } from "./src/ui/sheet-motion.mjs";
 import { createWoundVignette } from "./src/ui/wound-vignette.mjs";
 import { attachScrambleHover } from "./src/ui/scramble-hover.mjs";
 import { createTextAutosave } from "./src/ui/text-autosave.mjs";
+import { resolveCurrencyEntry } from "./src/rules/currency-entry.mjs";
 import { applyActiveSheetTab } from "./src/ui/sheet-tabs.mjs";
 
 // Ammunition chip of a weapon row. A weapon with a magazine shows "loaded / capacity". A weapon
@@ -912,6 +913,7 @@ const STARTUP_NORMALIZATION_SETTING = "startupNormalizationVersion";
 const SHEET_PERFORMANCE_DEBUG_SETTING = "debugSheetPerformance";
 const STARTUP_NORMALIZATION_TARGET_VERSION = 3;
 const CURRENCY_CURRENT_MAX = 1_000_000;
+const CURRENCY_CURRENT_PATH = "system.equipment.monnaiesActuel";
 const VITAL_RESOURCE_PATHS = new Set([
   "system.resources.pv.current",
   "system.resources.pv.max",
@@ -977,6 +979,12 @@ function getActorSheetControlUpdateValue(control) {
     return Number.isFinite(numeric) ? numeric : 0;
   }
   return String(control.value ?? "");
+}
+
+// "= -20" in the money box preview: the amount formatting keeps no sign, the sign is put back.
+function formatSignedCurrencyValue(value) {
+  const numeric = Number(value) || 0;
+  return numeric < 0 ? `-${formatCurrencyValue(-numeric)}` : formatCurrencyValue(numeric);
 }
 
 function isActorSheetDerivedUiPath(path = "") {
@@ -4900,6 +4908,25 @@ class BloodmanActorSheet {
     };
     root.addEventListener("change", persistGenericControl, listenerOptions);
     root.addEventListener("focusout", persistGenericControl, listenerOptions);
+
+    // Money box: the result of the calculation shows while typing; Escape puts back the amount
+    // the character has and leaves the box (Foundry ignores Escape while a field has the cursor).
+    const isCurrencyBox = control => control instanceof HTMLInputElement
+      && control.name === CURRENCY_CURRENT_PATH
+      && root.contains(control);
+    root.addEventListener("input", event => {
+      if (!isCurrencyBox(event.target)) return;
+      this._refusedCurrencyText = null;
+      this.refreshCurrencyPreview(event.target);
+    }, listenerOptions);
+    root.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !isCurrencyBox(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.target.value = formatCurrencyValue(this.getActorCurrencyCurrentValue());
+      this.hideCurrencyPreview(event.target);
+      event.target.blur();
+    }, listenerOptions);
   }
 
   canApplyCharacteristicBaseInputChange() {
@@ -5024,7 +5051,11 @@ class BloodmanActorSheet {
   async persistGenericActorSheetControl(control) {
     const path = String(control?.name || "").trim();
     if (!this.shouldPersistGenericActorSheetControl(control)) return false;
-    const value = getActorSheetControlUpdateValue(control);
+    let value = getActorSheetControlUpdateValue(control);
+    if (path === CURRENCY_CURRENT_PATH) {
+      value = this.resolveCurrencyControlEntry(control);
+      if (value === null) return false;
+    }
     const signature = getActorSheetPersistSignature(path, value);
     if (this.shouldSkipGenericActorSheetPersist(signature)) return false;
     this._genericActorSheetPersistInFlight.add(signature);
@@ -5054,6 +5085,60 @@ class BloodmanActorSheet {
     } finally {
       this._genericActorSheetPersistInFlight.delete(signature);
     }
+  }
+
+  // The money box, left or validated with Enter: the calculation typed ("100-50", "+50", "-20"...)
+  // becomes the new amount, shown at once in the box. Returns the amount to save, or null when
+  // there is nothing to save (same amount, empty box, or a calculation refused with a message,
+  // whose text stays in the box to be corrected). Change and focusout both arrive here: once the
+  // box holds the result, the second one finds nothing new, so "+50" is never added twice.
+  resolveCurrencyControlEntry(control) {
+    const current = this.getActorCurrencyCurrentValue();
+    const entry = resolveCurrencyEntry(control?.value, current, { max: CURRENCY_CURRENT_MAX });
+    this.hideCurrencyPreview(control);
+    if (entry.empty) {
+      control.value = formatCurrencyValue(current);
+      return null;
+    }
+    if (!entry.ok) {
+      // Enter, then leaving the box, report the same refused text: one message is enough.
+      if (this._refusedCurrencyText === control.value) return null;
+      this._refusedCurrencyText = control.value;
+      const data = {
+        current: formatCurrencyValue(current),
+        value: formatSignedCurrencyValue(entry.value),
+        max: formatCurrencyValue(CURRENCY_CURRENT_MAX)
+      };
+      const key = entry.reason === "negative"
+        ? "BLOODMAN.Notifications.CurrencyEntryNegative"
+        : (entry.reason === "too-big" ? "BLOODMAN.Notifications.CurrencyEntryTooBig" : "BLOODMAN.Notifications.CurrencyEntryUnreadable");
+      ui.notifications?.warn(t(key, data));
+      return null;
+    }
+    control.value = formatCurrencyValue(entry.value);
+    return validateNumericEquality(entry.value, current) ? null : entry.value;
+  }
+
+  // While a calculation is typed in the money box, its result shows under it ("= 50"), in red when
+  // it cannot be kept (not enough money). Nothing for a plain amount or a calculation half typed.
+  refreshCurrencyPreview(control) {
+    const preview = control?.parentElement?.querySelector?.("[data-currency-preview]");
+    if (!preview) return;
+    const focused = control.ownerDocument?.activeElement === control;
+    const entry = focused
+      ? resolveCurrencyEntry(control.value, this.getActorCurrencyCurrentValue(), { max: CURRENCY_CURRENT_MAX })
+      : null;
+    const visible = Boolean(entry?.calculation) && (entry.ok || entry.reason === "negative" || entry.reason === "too-big");
+    preview.hidden = !visible;
+    preview.classList.toggle("is-invalid", visible && !entry.ok);
+    preview.textContent = visible ? `= ${formatSignedCurrencyValue(entry.value)}` : "";
+  }
+
+  hideCurrencyPreview(control) {
+    const preview = control?.parentElement?.querySelector?.("[data-currency-preview]");
+    if (!preview) return;
+    preview.hidden = true;
+    preview.textContent = "";
   }
 
   async updateArchetypeBonusInputs(changedControl, rootLike = null) {
@@ -9023,6 +9108,8 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
   getTextAutosave() {
     this._bmTextAutosave ||= createTextAutosave({
       isEligible: control => this.shouldPersistGenericActorSheetControl(control),
+      // A calculation half typed in the money box ("100-") means nothing: saved when left only.
+      saveWhileTyping: control => control?.name !== CURRENCY_CURRENT_PATH,
       save: control => (isBlankNameControl(control) ? null : this.persistGenericActorSheetControl(control)),
       onError: (error, name) => bmLog.warn("actor-sheet:text autosave failed", { actorId: this.actor?.id || "", name, error })
     });
@@ -9046,6 +9133,8 @@ class BloodmanActorSheetV2 extends BloodmanActorSheetV2Base {
     const body = bodyScroll > 0 ? content.querySelector(".sheet-body") : null;
     if (body) body.scrollTop = bodyScroll;
     autosave.restoreDrafts(content, drafts);
+    // A calculation being typed in the money box: its result comes back under the box.
+    this.refreshCurrencyPreview(content?.querySelector?.(`input[name="${CURRENCY_CURRENT_PATH}"]`));
   }
 
   // The window header keeps Foundry's native controls; the brand and the characteristics

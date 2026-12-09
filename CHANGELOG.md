@@ -1,5 +1,16 @@
 # Journal des versions
 
+## En préparation
+
+- Case Monnaie des fiches joueur et PNJ, après des retours de joueurs.
+  - Le résultat du calcul s'affiche dans la case dès qu'on appuie sur Entrée. Avant, la case gardait « 100-50 » à l'écran alors que 50 était bien enregistré, et les joueurs retapaient.
+  - Pendant la frappe d'un calcul, son résultat s'affiche sous la case (« = 50 »), en rouge s'il n'y a pas assez de monnaie.
+  - Un calcul qui commence par un signe part du montant actuel. Avec 100, « +50 » donne 150, « -20 » donne 80, « *2 » donne 200 et « /2 » donne 50. Avant, « +50 » remplaçait la monnaie par 50 et « -20 » était refusé.
+  - Plus rien n'est enregistré au milieu de la frappe. Avant, une pause après « 100- » affichait une erreur, et une pause après « 2 » enregistrait 2 avant 250.
+  - Échap annule et remet l'ancien montant. Une case vidée remet aussi l'ancien montant.
+  - Un calcul impossible donne un message clair (« Calcul de monnaie illisible » ou « Pas assez de monnaie »), une seule fois. Le texte reste dans la case pour être corrigé.
+  - Une bulle d'aide au survol de la case rappelle les calculs possibles.
+
 ## 0.23.0 (9 décembre 2026)
 
 - Fouille d'un personnage.

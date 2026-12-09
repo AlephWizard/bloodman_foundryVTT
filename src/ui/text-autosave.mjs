@@ -8,6 +8,8 @@
 //   report it as left (focusout, blur, change), and these reports are stopped (runReplacement).
 //   Without this, a redraw saved the text it was about to replace, the save redrew the sheet
 //   again, and two versions of the text could take turns forever while letters got lost.
+// A field where a half-typed text means nothing (a calculation in the money box) is left out of
+// the saves while typing (saveWhileTyping): it is saved when left, its text is still kept on a redraw.
 
 export const TEXT_AUTOSAVE_SELECTOR = "textarea[name], input[name][type='text'], input[name]:not([type])";
 export const TEXT_AUTOSAVE_DELAY_MS = 800;
@@ -18,6 +20,7 @@ const escapeAttribute = value => String(value).replace(/["\\]/g, "\\$&");
 export function createTextAutosave({
   save,
   isEligible = () => true,
+  saveWhileTyping = () => true,
   delay = TEXT_AUTOSAVE_DELAY_MS,
   setTimer = (callback, ms) => globalThis.setTimeout(callback, ms),
   clearTimer = id => globalThis.clearTimeout(id),
@@ -65,6 +68,7 @@ export function createTextAutosave({
     const name = String(control.name || "");
     if (!name) return;
     edited.add(name);
+    if (!saveWhileTyping(control)) return;
     if (pending.has(name)) clearTimer(pending.get(name));
     pending.set(name, setTimer(() => { void commit(name); }, delay));
   }

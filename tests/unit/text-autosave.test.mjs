@@ -220,7 +220,36 @@ async function testFieldBeingTypedIn() {
   assert.equal(fromGm.focused, true);
 }
 
+// The money box: a half-typed calculation ("100-") is never sent while typing, but its text is kept
+// when the sheet redraws in the meantime.
+async function testNoSaveWhileTyping() {
+  const saved = [];
+  const autosave = createTextAutosave({
+    save: async control => { saved.push([control.name, control.value]); },
+    saveWhileTyping: control => control.name !== "system.equipment.monnaiesActuel",
+    setTimer,
+    clearTimer
+  });
+  const money = createField("system.equipment.monnaiesActuel", "100", { tag: "INPUT" });
+  const content = createContainer([money]);
+  autosave.attach(content);
+  money.focus();
+  money.value = "100-";
+  content.fire("input", money);
+  assert.equal(autosave.hasPending("system.equipment.monnaiesActuel"), false);
+  runTimers();
+  await autosave.flush();
+  assert.deepEqual(saved, [], "nothing sent while typing");
+  const drafts = autosave.captureDrafts(content);
+  const redrawn = createField("system.equipment.monnaiesActuel", "100", { tag: "INPUT" });
+  content.fields = [redrawn];
+  autosave.restoreDrafts(content, drafts);
+  assert.equal(redrawn.value, "100-", "the text being typed comes back after a redraw");
+  assert.equal(redrawn.focused, true);
+}
+
 run()
+  .then(testNoSaveWhileTyping)
   .then(() => console.log("text-autosave.test.mjs: OK"))
   .catch(error => {
     console.error(error);

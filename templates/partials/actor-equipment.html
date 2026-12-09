@@ -171,7 +171,9 @@
             aria-label="{{localize 'BLOODMAN.Equipment.Currencies'}}"
           >{{equipment.monnaies}}</textarea>
           <span class="currency-current-label">{{localize "BLOODMAN.Equipment.CurrencyCurrentLabel"}}</span>
-          <input class="bm-currency-amount" type="text" name="system.equipment.monnaiesActuel" value="{{equipment.monnaiesActuel}}" aria-label="{{localize 'BLOODMAN.Equipment.CurrencyCurrentLabel'}}" />
+          <input class="bm-currency-amount" type="text" name="system.equipment.monnaiesActuel" value="{{equipment.monnaiesActuel}}" aria-label="{{localize 'BLOODMAN.Equipment.CurrencyCurrentLabel'}}" data-tooltip="{{localize 'BLOODMAN.Equipment.CurrencyCurrentTooltip'}}" data-tooltip-direction="UP" />
+          {{!-- Result of the calculation being typed ("= 50"), filled by the sheet. --}}
+          <span class="bm-currency-preview" data-currency-preview hidden aria-live="polite"></span>
         </div>
       </section>
 
