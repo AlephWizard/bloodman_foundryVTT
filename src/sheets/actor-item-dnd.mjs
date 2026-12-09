@@ -765,7 +765,7 @@ export function createActorItemDndController({
           .filter(entry => String(entry?.id || "").trim() !== sourceId)
       );
       if ((destinationCount + getCarriedItemInventorySlots(sourceItem)) > destinationCapacity) {
-        getUi()?.notifications?.warn("Colonne pleine.");
+        getUi()?.notifications?.warn(translateWithFallback("BLOODMAN.Notifications.CarryColumnFull", "Colonne pleine."));
         clearItemReorderVisualState(sheet);
         return sheet.buildCarryDropErrorResult(carryColumnFullReason);
       }

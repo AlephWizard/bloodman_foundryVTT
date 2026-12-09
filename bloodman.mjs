@@ -3153,6 +3153,7 @@ const movementCombatRules = buildMovementCombatRules({
   validateNumericEquality,
   requestActorSheetUpdate,
   safeWarn,
+  translate: t,
   getProperty: foundry.utils.getProperty,
   getGame: () => game,
   getCanvas: () => canvas
@@ -5119,7 +5120,7 @@ class BloodmanActorSheet {
     const field = String(fieldPath || "img").trim() || "img";
     const FilePickerClass = getFilePickerClass();
     if (typeof FilePickerClass !== "function") {
-      safeWarn("Selection d'image impossible: FilePicker indisponible.");
+      safeWarn(t("BLOODMAN.Notifications.FilePickerUnavailable"));
       return false;
     }
 
@@ -5198,7 +5199,7 @@ class BloodmanActorSheet {
       if (itemId && !this.actor?.items?.has(itemId)) return true;
     }
     const sent = requestDeleteActorItem(this.actor, item);
-    if (!sent) safeWarn("Suppression impossible: aucun GM ou assistant actif.");
+    if (!sent) safeWarn(t("BLOODMAN.Notifications.ItemDeleteRequiresGM"));
     return sent;
   }
 
@@ -8585,7 +8586,7 @@ class BloodmanActorSheet {
       return await this._performItemDamageReroll(itemId);
     } catch (error) {
       bmLog.error("reroll:failed", { error });
-      ui.notifications?.warn("La relance n'a pas pu etre confirmee. Verifiez la cible avant de reessayer.");
+      ui.notifications?.warn(t("BLOODMAN.Notifications.RerollNotConfirmed"));
     } finally {
       if (this.actor) delete this.actor._bloodmanItemRerollInFlight;
     }
@@ -8621,7 +8622,7 @@ class BloodmanActorSheet {
       return;
     }
     if (!this.isDamageRerollReady({ ...context, targets })) {
-      ui.notifications?.warn("Relance indisponible : le dernier jet de degats n'est pas encore confirme.");
+      ui.notifications?.warn(t("BLOODMAN.Notifications.RerollNotReady"));
       this.render(false);
       return;
     }

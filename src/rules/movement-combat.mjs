@@ -14,6 +14,7 @@ export function buildMovementCombatRules({
   validateNumericEquality,
   requestActorSheetUpdate,
   safeWarn,
+  translate,
   getProperty,
   getGame,
   getCanvas
@@ -92,7 +93,9 @@ export function buildMovementCombatRules({
       ? requestActorSheetUpdate(actor, updateData)
       : false;
     if (!sent && typeof safeWarn === "function") {
-      safeWarn("Mise a jour impossible: aucun GM ou assistant actif.");
+      safeWarn(typeof translate === "function"
+        ? translate("BLOODMAN.Notifications.ActorUpdateRequiresGM")
+        : "Mise à jour impossible : aucun MJ ou assistant actif.");
     }
   }
 

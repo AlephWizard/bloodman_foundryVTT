@@ -77,7 +77,7 @@ async function run() {
   await rules.setActorMoveGauge(actor, 7, 4);
   assert.deepEqual(sheetRequests, [{ "system.resources.move.value": 4, "system.resources.move.max": 4 }]);
   assert.equal(updatedActors.length, 0);
-  assert.deepEqual(warnings, ["Mise a jour impossible: aucun GM ou assistant actif."]);
+  assert.deepEqual(warnings, ["Mise à jour impossible : aucun MJ ou assistant actif."]);
 
   const ownerActor = {
     isOwner: true,

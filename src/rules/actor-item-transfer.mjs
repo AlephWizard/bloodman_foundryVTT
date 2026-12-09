@@ -216,7 +216,7 @@ export function createActorItemTransferRules({
           await targetActor.deleteEmbeddedDocuments("Item", [...new Set(createdItemIds)]);
         } catch (rollbackError) {
           warnLog("[bloodman] actor transfer rollback failed", { targetActorId: targetActor.id, createdItemIds, error: rollbackError });
-          notifyWarn("Transfert incomplet : le MJ doit verifier les objets de destination.");
+          notifyWarn(t("BLOODMAN.Notifications.TransferIncomplete"));
         }
       }
       return null;
