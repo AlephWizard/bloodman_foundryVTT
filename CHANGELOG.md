@@ -1,6 +1,6 @@
 # Journal des versions
 
-## En préparation
+## 0.23.0 (9 décembre 2026)
 
 - Fouille d'un personnage.
   - Un joueur fait un clic droit sur le jeton d'un PNJ, ou sur celui du personnage d'un autre joueur, et choisit « Fouiller ». Sur un autre joueur, le menu propose « Échanger » et « Fouiller ».
