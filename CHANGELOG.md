@@ -2,6 +2,17 @@
 
 ## En préparation
 
+- Fouille d'un personnage.
+  - Un joueur fait un clic droit sur le jeton d'un PNJ, ou sur celui du personnage d'un autre joueur, et choisit « Fouiller ». Sur un autre joueur, le menu propose « Échanger » et « Fouiller ».
+  - Le MJ reçoit la question « … veut fouiller …. L'y autorisez-vous ? » avec Oui et Non. Un signal apparaît sur le jeton fouillé, sur sa carte, pour qu'il sache lequel. Sans réponse au bout d'une minute, la fouille n'a pas lieu.
+  - Si le MJ dit oui, une fenêtre montre au joueur tout ce que le personnage porte, avec ce qui est rangé dedans, et sa monnaie. Il prend un objet avec « Prendre », une partie de la monnaie, ou tout d'un coup avec « Tout prendre ». Il peut vider complètement le personnage.
+  - Les objets ne sont pas copiés, ils quittent le personnage fouillé. Pour un PNJ posé sur la carte, seul ce jeton est vidé, le PNJ de la liste des acteurs garde tout son équipement pour la prochaine fois.
+  - Les pouvoirs, les aptitudes et les munitions ne se prennent pas.
+  - Sac plein : le bouton « Prendre » est grisé. « Tout prendre » prend ce qui tient et prévient pour le reste.
+  - Prendre un objet ne coûte pas d'XP voyage.
+  - Plusieurs joueurs peuvent fouiller le même corps en même temps. Ils voient la même liste, mise à jour en direct, et le premier qui prend un objet le garde.
+  - Quand le joueur ferme la fenêtre, un message dans le chat, visible par tous, dit ce qu'il a pris.
+  - Pas de distance à respecter : le MJ refuse si le personnage est trop loin.
 - Fiche PNJ : le nom a maintenant toute la première ligne et s'affiche en entier (sur deux lignes si la fiche est étroite). Le trèfle, l'âge, l'origine, l'archétype, le vice, le poids, la taille et les rôles passent sur la ligne juste en dessous.
 - Échange d'objets entre joueurs.
   - Un joueur fait un clic droit sur le jeton du personnage d'un autre joueur, n'importe où sur la scène. Un petit menu s'ouvre à côté de la souris, avec le nom du personnage et le bouton « Échanger ». La proposition part quand il clique sur « Échanger ». Un clic ailleurs, la touche Échap ou la molette ferme le menu sans rien envoyer.

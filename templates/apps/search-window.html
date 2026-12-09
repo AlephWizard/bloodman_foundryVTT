@@ -1,0 +1,58 @@
+{{!-- Search window (src/ui/search-window.mjs): what the searched character carries, and the
+     searcher's bag. Each item is taken on its own, or all at once. --}}
+<div class="bm-search">
+  <header class="bm-trade-head bm-search-head">
+    <img class="bm-trade-portrait" src="{{target.img}}" alt="" />
+    <div class="bm-trade-who">
+      <span class="bm-trade-name">{{target.name}}</span>
+      <span class="bm-trade-role">{{localize "BLOODMAN.Search.Carries"}}</span>
+    </div>
+    <span class="bm-search-bag {{#if bagFull}}is-full{{/if}}" data-tooltip="{{localize 'BLOODMAN.Search.BagTooltip'}}">
+      <i class="fa-solid fa-sack" aria-hidden="true"></i> {{bagLabel}}
+    </span>
+  </header>
+
+  <ol class="bm-trade-items bm-search-items">
+    {{#each target.items}}
+      <li class="bm-trade-item">
+        <div class="bm-trade-item-main">
+          <img class="bm-trade-item-img" src="{{this.img}}" alt="" />
+          <span class="bm-trade-item-name">{{this.name}}</span>
+          <button type="button" class="bm-search-take" data-search-take="{{this.id}}" data-tooltip="{{this.takeHint}}" {{#unless this.fits}}disabled{{/unless}}>
+            <i class="fa-solid fa-hand" aria-hidden="true"></i> {{localize "BLOODMAN.Search.Take"}}
+          </button>
+        </div>
+        {{#if this.children.length}}
+          <ul class="bm-trade-children bm-search-children">
+            {{#each this.children}}
+              <li>
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                <span class="bm-search-child-name">{{this.name}}</span>
+                <button type="button" class="bm-search-take is-small" data-search-take="{{this.id}}" data-tooltip="{{this.takeHint}}" {{#unless this.fits}}disabled{{/unless}}>{{localize "BLOODMAN.Search.Take"}}</button>
+              </li>
+            {{/each}}
+          </ul>
+        {{/if}}
+      </li>
+    {{else}}
+      <li class="bm-trade-empty"><i class="fa-solid fa-box-open" aria-hidden="true"></i> {{localize "BLOODMAN.Search.NothingLeft"}}</li>
+    {{/each}}
+  </ol>
+
+  <div class="bm-trade-money bm-search-money">
+    <i class="fa-solid fa-coins" aria-hidden="true"></i>
+    <span class="bm-trade-money-label">{{localize "BLOODMAN.Search.Money"}}</span>
+    <strong class="bm-search-money-left">{{target.moneyLabel}}</strong>
+    <input type="text" name="search-money" inputmode="decimal" autocomplete="off" value="{{target.moneyLabel}}" {{#unless target.hasMoney}}disabled{{/unless}} aria-label="{{localize 'BLOODMAN.Search.Money'}}" />
+    <button type="button" class="bm-search-take" data-search-take-money data-tooltip="{{localize 'BLOODMAN.Search.TakeMoneyHint'}}" {{#unless target.hasMoney}}disabled{{/unless}}>
+      {{localize "BLOODMAN.Search.Take"}}
+    </button>
+  </div>
+
+  <footer class="bm-trade-footer">
+    <p class="bm-trade-help">{{localize "BLOODMAN.Search.Help"}}</p>
+    <button type="button" class="bm-trade-agree bm-search-take-all" data-search-take-all data-tooltip="{{localize 'BLOODMAN.Search.TakeAllHint'}}" {{#if empty}}disabled{{/if}}>
+      <i class="fa-solid fa-hand-holding" aria-hidden="true"></i> {{localize "BLOODMAN.Search.TakeAll"}}
+    </button>
+  </footer>
+</div>

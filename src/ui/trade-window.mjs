@@ -3,7 +3,6 @@
 // keeps the trade (src/hooks/trade-authority.mjs): this window only shows what it sends.
 import { TRADE_MESSAGE_TYPES } from "../hooks/trade-authority.mjs";
 import { formatTradeMoney, normalizeTradeMoney, parseTradeMoneyInput } from "../rules/item-trade.mjs";
-import { createTradeTokenMenu } from "./trade-token-menu.mjs";
 
 const CLIENT_BOUND_TYPES = new Set([
   TRADE_MESSAGE_TYPES.invite,
@@ -83,20 +82,13 @@ export function createTradeClient({
   templatePath = "",
   decorateWindow = () => {},
   translate = key => key,
-  setTimer = (callback, delay) => setTimeout(callback, delay),
-  clearTimer = handle => clearTimeout(handle),
+  closeTokenMenu = () => {},
   logWarn = () => {}
 } = {}) {
   const t = (key, data) => translate(key, data);
   let tradeWindow = null;
   let invitation = null;
   let TradeWindowClass = null;
-  const tokenMenu = createTradeTokenMenu({
-    translate: t,
-    onTrade: token => requestTradeWithToken(token),
-    setTimer,
-    clearTimer
-  });
 
   function notify(level, key, data) {
     const notifications = getUi()?.notifications;
@@ -142,27 +134,6 @@ export function createTradeClient({
       return false;
     }
     return emit({ type: TRADE_MESSAGE_TYPES.request, fromActorUuid: mine.uuid, toActorUuid: target.uuid });
-  }
-
-  // Where the right click happened on screen, or else the middle of the token.
-  function getPointerPosition(token, event) {
-    const x = Number(event?.clientX ?? event?.nativeEvent?.clientX);
-    const y = Number(event?.clientY ?? event?.nativeEvent?.clientY);
-    if (Number.isFinite(x) && Number.isFinite(y)) return { x, y };
-    const center = token?.center;
-    const point = center ? getCanvas()?.clientCoordinatesFromCanvas?.(center) : null;
-    return { x: Number(point?.x) || 0, y: Number(point?.y) || 0 };
-  }
-
-  // The right click opens a small menu by the pointer; its "Échanger" sends the proposal.
-  function openTradeMenu(token, event) {
-    if (!canTradeWithToken(token)) return null;
-    const { x, y } = getPointerPosition(token, event);
-    return tokenMenu.open({ token, name: token.actor?.name || token.document?.name || "", x, y });
-  }
-
-  function closeTradeMenu() {
-    return tokenMenu.close();
   }
 
   function sendToAuthority(view, type, payload = {}) {
@@ -370,7 +341,7 @@ export function createTradeClient({
       return;
     }
     if (tradeWindow) tradeWindow.close({ fromAuthority: true });
-    closeTradeMenu();
+    closeTokenMenu();
     const WindowClass = getTradeWindowClass();
     if (!WindowClass) return;
     tradeWindow = new WindowClass({ view });
@@ -393,7 +364,7 @@ export function createTradeClient({
       sendToAuthority(view, TRADE_MESSAGE_TYPES.answer, { accept: false });
       return;
     }
-    closeTradeMenu();
+    closeTokenMenu();
     const current = { tradeId, authorityId: toId(data.authorityId), dialog: null, answered: false };
     invitation = current;
     const answer = accept => {
@@ -482,8 +453,7 @@ export function createTradeClient({
 
   return {
     canTradeWithToken,
-    openTradeMenu,
-    closeTradeMenu,
+    getMyCharacter,
     requestTradeWithToken,
     handleMessage,
     onUserDisconnected,

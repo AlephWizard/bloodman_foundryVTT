@@ -171,7 +171,11 @@ import {
 import { createTradeAuthority } from "./src/hooks/trade-authority.mjs";
 import { buildTradeChatContent } from "./src/rules/item-trade.mjs";
 import { createTradeClient } from "./src/ui/trade-window.mjs";
-import { installTradeTokenClass } from "./src/ui/trade-token.mjs";
+import { createSearchAuthority } from "./src/hooks/search-authority.mjs";
+import { buildSearchChatContent } from "./src/rules/item-search.mjs";
+import { createSearchClient } from "./src/ui/search-window.mjs";
+import { createTokenActionMenu } from "./src/ui/token-menu.mjs";
+import { installTokenMenuClass } from "./src/ui/token-right-click.mjs";
 import { getAuthenticatedRequestContext } from "./src/hooks/request-security.mjs";
 import {
   getFilePickerClass,
@@ -2879,6 +2883,41 @@ function pickTradeActorPlayer(actor) {
   return players.find(user => user.character?.id === actor?.id) || players[0] || null;
 }
 
+// What a character carries and the room left in its bag (trade and search).
+function getExchangeCarryState(actor) {
+  return {
+    limited: isCarriedItemLimitedActorType(actor?.type),
+    currentSlots: Array.from(actor?.items || [])
+      .filter(item => isCarriedItemCountedForCarry(item, actor))
+      .reduce((total, item) => total + getCarriedItemInventorySlots(item), 0),
+    limit: getActorCarriedItemsLimit(actor)
+  };
+}
+
+// What comes in a bag: the item arrives on its own (its "equipped with" items do not count).
+function getExchangeIncomingSlots(item) {
+  return isTradeItemType(item?.type) && resolveItemLinkState(item).containerCountsForCarry
+    ? getCarriedItemInventorySlots(item)
+    : 0;
+}
+
+// Items going from one character to another, on the GM's client, with what is stored in them and
+// without XP voyage. The transfer rule says nothing when an item could not move (it puts things back
+// and goes on): an item still on the giver stops the trade or the search here.
+async function transferExchangeItems({ sourceActor, targetActor, items }) {
+  await applyActorToActorItemTransferRule({
+    targetActor,
+    transferEntries: items.map(droppedItem => ({ droppedItem, sourceActor })),
+    currentUser: game.user,
+    ownerLevel: Number(CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3),
+    isGM: true,
+    createItemOptions: { [VOYAGE_XP_SKIP_CREATE_OPTION]: true },
+    renderTarget: () => renderOpenActorSheetsForActor(targetActor)
+  });
+  const left = items.filter(item => sourceActor.items?.get?.(item.id));
+  if (left.length) throw new Error(`exchange: ${left.length} item(s) did not move`);
+}
+
 const tradeAuthority = createTradeAuthority({
   getCurrentUserId: () => String(game.user?.id || ""),
   isPrimaryAuthority: () => isCurrentUserPrimaryPrivilegedOperator(),
@@ -2891,36 +2930,14 @@ const tradeAuthority = createTradeAuthority({
   isTradeableItem: item => isTradeItemType(item?.type),
   getItemParentId: (item, actor) => getLinkedParentItemId(item, actor),
   getChildItems: (actor, item) => getEquiperAvecChildItemsForParent(actor, item),
-  getCarryState: actor => ({
-    limited: isCarriedItemLimitedActorType(actor?.type),
-    currentSlots: Array.from(actor?.items || [])
-      .filter(item => isCarriedItemCountedForCarry(item, actor))
-      .reduce((total, item) => total + getCarriedItemInventorySlots(item), 0),
-    limit: getActorCarriedItemsLimit(actor)
-  }),
+  getCarryState: getExchangeCarryState,
   // What leaves the bag: the items that count in it now (an item inside another one does not).
   getOutgoingSlots: (item, actor) => (isCarriedItemCountedForCarry(item, actor) ? getCarriedItemInventorySlots(item) : 0),
-  // What comes in: the item arrives on its own (its "equipped with" items do not count).
-  getIncomingSlots: item => (isTradeItemType(item?.type) && resolveItemLinkState(item).containerCountsForCarry
-    ? getCarriedItemInventorySlots(item)
-    : 0),
+  getIncomingSlots: getExchangeIncomingSlots,
   getWallet: getActorCurrencyCurrent,
   setWallet: (actor, value) => actor.update({ "system.equipment.monnaiesActuel": value }),
-  // The transfer rule says nothing when an item could not move (it puts things back and goes on):
-  // an item still on the giver stops the trade here, before the money and the chat message.
-  transferItems: async ({ sourceActor, targetActor, items }) => {
-    await applyActorToActorItemTransferRule({
-      targetActor,
-      transferEntries: items.map(droppedItem => ({ droppedItem, sourceActor })),
-      currentUser: game.user,
-      ownerLevel: Number(CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3),
-      isGM: true,
-      createItemOptions: { [VOYAGE_XP_SKIP_CREATE_OPTION]: true },
-      renderTarget: () => renderOpenActorSheetsForActor(targetActor)
-    });
-    const left = items.filter(item => sourceActor.items?.get?.(item.id));
-    if (left.length) throw new Error(`trade: ${left.length} item(s) did not move`);
-  },
+  // An item that could not move stops the trade before the money and the chat message.
+  transferItems: transferExchangeItems,
   createChatMessage: sides => ChatMessage.create({
     speaker: { alias: t("BLOODMAN.Trade.WindowTitle") },
     content: buildTradeChatContent({ sides, translate: (key, data) => t(key, data) })
@@ -2948,21 +2965,150 @@ const tradeClient = createTradeClient({
   templatePath: `${SYSTEM_ROOT_PATH}/templates/apps/trade-window.html`,
   decorateWindow: app => renderBloodmanDialogBrand(app),
   translate: (key, data) => t(key, data),
+  closeTokenMenu: () => tokenActionMenu.close(),
   logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)
 });
 
-// Trade messages travel on the system channel; the other handler ignores them.
+// ---------- Search of a character (right click on a token, the GM says yes or no) ----------
+
+function isSearchableActorType(actor) {
+  return actor?.type === PLAYER_ACTOR_TYPE || actor?.type === NPC_ACTOR_TYPE;
+}
+
+// The character on a token: the token's own copy for a NPC (the NPC in the actors list keeps its
+// items), the actor itself for a linked token.
+async function resolveSearchTokenActor(uuid) {
+  const id = String(uuid || "").trim();
+  if (!id || typeof fromUuid !== "function") return null;
+  try {
+    const document = await fromUuid(id);
+    if (document?.documentName === "Token") return document.actor || null;
+    if (document?.documentName === "Actor") return document;
+    return null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+// The GM sees the body asked for: a ping on it, when it is on the map they look at.
+function pingSearchTarget(tokenUuid) {
+  try {
+    const token = typeof fromUuidSync === "function" ? fromUuidSync(tokenUuid)?.object : null;
+    if (token && token.document?.parent === canvas?.scene) canvas.ping?.(token.center);
+  } catch (_error) {
+    // No ping: the question names the character all the same.
+  }
+}
+
+const searchQuestions = new Map();
+
+async function askGameMasterForSearch({ searchId, userName, searcherName, targetName, tokenUuid }) {
+  const DialogV2 = foundry?.applications?.api?.DialogV2;
+  if (typeof DialogV2?.wait !== "function") return false;
+  pingSearchTarget(tokenUuid);
+  const strong = value => `<strong>${escapeChatMarkup(value)}</strong>`;
+  const result = await DialogV2.wait({
+    classes: ["bloodman", "bm-dialog", "bm-search-ask"],
+    window: { title: t("BLOODMAN.Search.AskTitle"), icon: "fa-solid fa-magnifying-glass" },
+    content: `<p>${t("BLOODMAN.Search.AskText", { searcher: strong(searcherName), user: escapeChatMarkup(userName), target: strong(targetName) })}</p>`,
+    buttons: [
+      { action: "yes", label: t("BLOODMAN.Search.AskYes"), icon: "fa-solid fa-check" },
+      { action: "no", label: t("BLOODMAN.Search.AskNo"), icon: "fa-solid fa-xmark" }
+    ],
+    render: (_event, dialog) => {
+      searchQuestions.set(searchId, dialog);
+      renderBloodmanDialogBrand(dialog);
+    },
+    rejectClose: false
+  });
+  searchQuestions.delete(searchId);
+  return result === "yes";
+}
+
+function dismissSearchQuestion(searchId) {
+  const dialog = searchQuestions.get(searchId);
+  searchQuestions.delete(searchId);
+  dialog?.close?.();
+}
+
+const searchAuthority = createSearchAuthority({
+  getCurrentUserId: () => String(game.user?.id || ""),
+  isPrimaryAuthority: () => isCurrentUserPrimaryPrivilegedOperator(),
+  getUser: userId => game.users?.get?.(userId) || null,
+  resolveActor: resolveTradeActor,
+  resolveTokenActor: resolveSearchTokenActor,
+  emit: payload => socketEmit(SYSTEM_SOCKET, payload),
+  isPlayerCharacter: actor => actor?.type === PLAYER_ACTOR_TYPE,
+  isSearchableActor: isSearchableActorType,
+  userOwnsActor: (actor, user) => Boolean(actor?.testUserPermission?.(user, "OWNER")),
+  askGameMaster: askGameMasterForSearch,
+  dismissQuestion: dismissSearchQuestion,
+  isTakeableItem: item => isTradeItemType(item?.type),
+  getItemParentId: (item, actor) => getLinkedParentItemId(item, actor),
+  getChildItems: (actor, item) => getEquiperAvecChildItemsForParent(actor, item),
+  getCarryState: getExchangeCarryState,
+  getIncomingSlots: getExchangeIncomingSlots,
+  getWallet: getActorCurrencyCurrent,
+  setWallet: (actor, value) => actor.update({ "system.equipment.monnaiesActuel": value }),
+  transferItems: transferExchangeItems,
+  createChatMessage: ({ searcherName, targetName, items, money }) => ChatMessage.create({
+    speaker: { alias: t("BLOODMAN.Search.WindowTitle") },
+    content: buildSearchChatContent({ searcherName, targetName, items, money, translate: (key, data) => t(key, data) })
+  }),
+  currencyMax: CURRENCY_CURRENT_MAX,
+  randomId: () => foundry.utils.randomID(),
+  logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)
+});
+
+const searchClient = createSearchClient({
+  emit: payload => socketEmit(SYSTEM_SOCKET, payload),
+  hasActiveAuthority: () => getActivePrivilegedOperatorIds().length > 0,
+  getMyCharacter: () => tradeClient.getMyCharacter(),
+  isSearchableActor: isSearchableActorType,
+  templatePath: `${SYSTEM_ROOT_PATH}/templates/apps/search-window.html`,
+  decorateWindow: app => renderBloodmanDialogBrand(app),
+  translate: (key, data) => t(key, data),
+  closeTokenMenu: () => tokenActionMenu.close(),
+  logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)
+});
+
+// The menu of a right click on someone else's token: "Échanger" with another player, "Fouiller".
+const tokenActionMenu = createTokenActionMenu({
+  translate: key => t(key),
+  actions: [
+    {
+      id: "trade",
+      label: "BLOODMAN.Trade.MenuTrade",
+      icon: "fa-solid fa-right-left",
+      isAvailable: token => tradeClient.canTradeWithToken(token),
+      run: token => tradeClient.requestTradeWithToken(token)
+    },
+    {
+      id: "search",
+      label: "BLOODMAN.Search.MenuSearch",
+      icon: "fa-solid fa-magnifying-glass",
+      isAvailable: token => searchClient.canSearchToken(token),
+      run: token => searchClient.requestSearch(token)
+    }
+  ]
+});
+
+// Trade and search messages travel on the system channel; the other handler ignores them.
 function registerTradeSocketHandler() {
   if (!hasSocket()) return;
   const previous = globalThis.__bmTradeSocketHandler;
   if (previous) socketOff(SYSTEM_SOCKET, previous);
   const handler = (data, senderId) => {
-    if (!String(data?.type || "").startsWith("trade")) return;
+    const type = String(data?.type || "");
+    const isTrade = type.startsWith("trade");
+    if (!isTrade && !type.startsWith("search")) return;
     const sender = getAuthenticatedRequestContext(senderId)?.requester || null;
     if (!sender) return;
-    Promise.resolve(tradeAuthority.handleMessage(data, sender))
-      .catch(error => bmLog.warn("[bloodman] trade message failed", { type: data.type, error }));
-    tradeClient.handleMessage(data, sender);
+    const authority = isTrade ? tradeAuthority : searchAuthority;
+    Promise.resolve(authority.handleMessage(data, sender))
+      .catch(error => bmLog.warn("[bloodman] exchange message failed", { type, error }));
+    if (isTrade) tradeClient.handleMessage(data, sender);
+    else searchClient.handleMessage(data, sender);
   };
   if (socketOn(SYSTEM_SOCKET, handler)) globalThis.__bmTradeSocketHandler = handler;
 }
@@ -2972,15 +3118,26 @@ Hooks.on("userConnected", (user, connected) => {
   if (connected) return;
   tradeAuthority.onUserDisconnected(user?.id);
   tradeClient.onUserDisconnected(user?.id);
+  searchAuthority.onUserDisconnected(user?.id);
+  searchClient.onUserDisconnected(user?.id);
 });
-// The trade menu of a token stays by the pointer: it closes when the map moves or changes.
-Hooks.on("canvasPan", () => tradeClient.closeTradeMenu());
-Hooks.on("canvasTearDown", () => tradeClient.closeTradeMenu());
-// An item given away, sold or changed, or the wallet of a trading character: the trade is checked again.
+// The menu of a token stays by the pointer: it closes when the map moves or changes.
+Hooks.on("canvasPan", () => tokenActionMenu.close());
+Hooks.on("canvasTearDown", () => tokenActionMenu.close());
+// An item given away, sold or changed, or the wallet of a character: the trade and the search show it.
 for (const hookName of ["createItem", "updateItem", "deleteItem"]) {
-  Hooks.on(hookName, item => tradeAuthority.onActorChanged(item?.parent));
+  Hooks.on(hookName, item => {
+    tradeAuthority.onActorChanged(item?.parent);
+    searchAuthority.onActorChanged(item?.parent);
+  });
 }
-Hooks.on("updateActor", actor => tradeAuthority.onActorChanged(actor));
+Hooks.on("updateActor", actor => {
+  tradeAuthority.onActorChanged(actor);
+  searchAuthority.onActorChanged(actor);
+});
+// A NPC on the map keeps its items on its token: a change there, or the token removed.
+Hooks.on("updateToken", tokenDocument => searchAuthority.onActorChanged(tokenDocument?.actor));
+Hooks.on("deleteToken", tokenDocument => searchAuthority.onTokenDeleted(tokenDocument?.uuid));
 
 function getCombatantActor(combatant) {
   return combatant?.token?.actor || combatant?.actor || null;
@@ -3350,13 +3507,13 @@ Hooks.once("init", () => {
   if (!installBloodmanTokenHudClass({ isEnabled: areInternalCanvasPatchesEnabled })) {
     bmLog.warn("[bloodman] token HUD status action not installed");
   }
-  // Right click on the token of another player's character: a trade proposal.
-  if (!installTradeTokenClass({
-    canTradeWithToken: token => tradeClient.canTradeWithToken(token),
-    openTradeMenu: (token, event) => tradeClient.openTradeMenu(token, event),
-    closeTradeMenu: () => tradeClient.closeTradeMenu()
+  // Right click on someone else's token: a small menu, "Échanger" and/or "Fouiller".
+  if (!installTokenMenuClass({
+    canOpenMenu: token => tokenActionMenu.canOpen(token),
+    openMenu: (token, event) => tokenActionMenu.open(token, event),
+    closeMenu: () => tokenActionMenu.close()
   })) {
-    bmLog.warn("[bloodman] trade right click not installed");
+    bmLog.warn("[bloodman] token right click menu not installed");
   }
   registerBloodmanRuntimeSettings();
 

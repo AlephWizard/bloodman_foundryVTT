@@ -880,10 +880,10 @@
   }
 }
 
-/* ---------- Menu of a right click on another player's token (src/ui/trade-token-menu.mjs) ---------- */
+/* ---------- Menu of a right click on someone else's token (src/ui/token-menu.mjs) ---------- */
 /* Put in the page, by the pointer, outside any window. */
 
-.bm-trade-token-menu {
+.bm-token-menu {
   position: fixed;
   z-index: 9000;
   min-width: 160px;
@@ -896,10 +896,10 @@
   color: var(--bm-ds-text);
   font-family: var(--bm-ds-font);
   transform-origin: top left;
-  animation: bm-trade-token-menu-in 120ms ease-out;
+  animation: bm-token-menu-in 120ms ease-out;
 }
 
-@keyframes bm-trade-token-menu-in {
+@keyframes bm-token-menu-in {
   from {
     opacity: 0;
     transform: scale(0.92);
@@ -910,7 +910,7 @@
   }
 }
 
-.bm-trade-token-menu-name {
+.bm-token-menu-name {
   margin-bottom: 4px;
   padding: 3px 8px 6px;
   border-bottom: 1px solid var(--bm-ds-row-line);
@@ -924,7 +924,7 @@
   white-space: nowrap;
 }
 
-.bm-trade-token-menu .bm-trade-token-menu-item {
+.bm-token-menu .bm-token-menu-item {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -950,15 +950,15 @@
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 160ms ease, transform 90ms ease;
 }
 
-.bm-trade-token-menu .bm-trade-token-menu-item i {
+.bm-token-menu .bm-token-menu-item i {
   width: 16px;
   color: var(--bm-ds-red-soft);
   text-align: center;
   transition: color 120ms ease, transform 180ms ease;
 }
 
-.bm-trade-token-menu .bm-trade-token-menu-item:hover,
-.bm-trade-token-menu .bm-trade-token-menu-item:focus-visible {
+.bm-token-menu .bm-token-menu-item:hover,
+.bm-token-menu .bm-token-menu-item:focus-visible {
   border-color: var(--bm-ds-red-soft);
   background: var(--bm-ds-red);
   box-shadow: 0 0 12px rgba(179, 34, 41, 0.55);
@@ -966,20 +966,171 @@
   outline: none;
 }
 
-.bm-trade-token-menu .bm-trade-token-menu-item:hover i,
-.bm-trade-token-menu .bm-trade-token-menu-item:focus-visible i {
+.bm-token-menu .bm-token-menu-item:hover i,
+.bm-token-menu .bm-token-menu-item:focus-visible i {
   color: #fff;
   transform: scale(1.18);
 }
 
-.bm-trade-token-menu .bm-trade-token-menu-item:active {
+.bm-token-menu .bm-token-menu-item:active {
   transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bm-trade-token-menu,
-  .bm-trade-token-menu * {
+  .bm-token-menu,
+  .bm-token-menu * {
     animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- Search window (templates/apps/search-window.html) ---------- */
+/* It borrows the rows of the trade window: only what differs is styled here. */
+
+.application.bm-search-window {
+  min-width: 400px;
+}
+
+.application.bm-search-window > .window-content {
+  padding: 14px 18px 16px;
+}
+
+.bm-search {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bm-search-bag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bm-ds-label);
+}
+
+.bm-search-bag.is-full {
+  border-color: var(--bm-ds-red);
+  background: rgba(179, 34, 41, 0.16);
+  color: #ffb3ad;
+}
+
+.bm-search-items {
+  max-height: 360px;
+}
+
+.bm-search .bm-trade-empty {
+  min-height: 70px;
+}
+
+.bm-search-children li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+
+.bm-search-child-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bm-search .bm-search-take {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  height: 26px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-panel);
+  box-shadow: none;
+  color: var(--bm-ds-text);
+  font-family: var(--bm-ds-font);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 90ms ease;
+}
+
+.bm-search .bm-search-take.is-small {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.bm-search .bm-search-take:hover:not(:disabled),
+.bm-search .bm-search-take:focus-visible:not(:disabled) {
+  border-color: var(--bm-ds-red-soft);
+  background: var(--bm-ds-red);
+  color: #fff;
+  outline: none;
+}
+
+.bm-search .bm-search-take:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.bm-search .bm-search-take:disabled {
+  border-color: var(--bm-ds-border);
+  background: transparent;
+  color: var(--bm-ds-faint);
+  cursor: not-allowed;
+}
+
+.bm-search-money-left {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.bm-search-money input[name="search-money"] {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 26px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+  color: var(--bm-ds-text);
+  font-family: var(--bm-ds-font);
+  font-size: 14px;
+  text-align: right;
+  box-shadow: none;
+}
+
+.bm-search-money input[name="search-money"]:focus-visible {
+  outline: 1px solid var(--bm-ds-purple-soft);
+  outline-offset: 0;
+}
+
+.bm-search-money input[name="search-money"]:disabled {
+  color: var(--bm-ds-faint);
+}
+
+.bm-search-chat .bm-trade-chat-title i {
+  color: #e6c25a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-search * {
     transition: none !important;
   }
 }
