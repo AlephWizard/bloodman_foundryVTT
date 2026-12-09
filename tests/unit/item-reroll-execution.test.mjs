@@ -75,7 +75,6 @@ async function verifyActualSheetRetry() {
 
 async function run() {
   const socketCalls = [];
-  const chatCalls = [];
   const debugCalls = [];
   const validationLogs = [];
   const syncCalls = [];
@@ -102,10 +101,6 @@ async function run() {
     hasSocket: () => true,
     socketEmit: (...args) => socketCalls.push(args),
     systemSocket: "system.bloodman",
-    getActiveGMUserIds: () => ["gm1"],
-    enableChatTransportFallback: true,
-    createChatMessage: async data => { chatCalls.push(data); return data; },
-    rerollRequestChatMarkup: "<span>reroll</span>",
     logDebug: (...args) => debugCalls.push(args),
     createRequestId: () => "req-1"
   };
@@ -124,14 +119,14 @@ async function run() {
   assert.equal(relay.rerollPayload.rollId, "roll");
   assert.equal(relay.rerollPayload.targets[0].revision, 1);
   assert.equal(relay.rerollPayload.targets[0].tokenuuid, linked.uuid);
-  assert.equal(chatCalls.length, 1);
-  assert.deepEqual(chatCalls[0].whisper, ["gm1"]);
-  assert.equal(chatCalls[0].flags.bloodman.rerollDamageRequest, relay.rerollPayload);
+  assert.equal(relay.sent, true);
   assert.equal(debugCalls.length, 1);
-  const fallbackOnly = createItemRerollExecutionRules({ ...options, hasSocket: () => false, createChatMessage: async () => { throw new Error("chat unavailable"); } });
-  await fallbackOnly.relayItemRerollToGMs();
-  assert.equal(socketCalls.length, 1, "A missing socket does not prevent a recoverable chat-fallback failure");
-  const noDelivery = createItemRerollExecutionRules({ ...options, socketEmit: () => false, enableChatTransportFallback: false });
+  // Without the socket the reroll is not delivered: there is no chat fallback any more (audit J2).
+  const noSocket = createItemRerollExecutionRules({ ...options, hasSocket: () => false });
+  const noSocketRelay = await noSocket.relayItemRerollToGMs();
+  assert.equal(socketCalls.length, 1);
+  assert.equal(noSocketRelay.sent, false);
+  const noDelivery = createItemRerollExecutionRules({ ...options, socketEmit: () => false });
   const failedAllocations = [{ tokenId: linked.id, pending: true, revision: 1, confirmedRevision: 0 }];
   const failedDelivery = await noDelivery.relayItemRerollToGMs({ allocations: failedAllocations });
   assert.equal(failedDelivery.sent, false);

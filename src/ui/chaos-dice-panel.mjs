@@ -51,11 +51,8 @@ export function createChaosDicePanelController({
   systemSocket = SYSTEM_SOCKET,
   chaosDiceValueSetting = "chaosDice",
   chaosDicePanelPositionSetting = "chaosDicePanelPosition",
-  chaosRequestChatMarkup = "<span style='display:none'>bloodman-chaos-request</span>",
   iconSrc = CHAOS_DICE_ICON_SRC,
   iconFallbackSrc = CHAOS_DICE_ICON_FALLBACK_SRC,
-  isChatTransportFallbackEnabled = false,
-  getActiveGMUserIds = () => [],
   hasSocket = () => false,
   socketEmit = () => {},
   translate = (_key, fallback = "") => fallback,
@@ -69,7 +66,6 @@ export function createChaosDicePanelController({
   getDocument = () => globalThis.document,
   getWindow = () => globalThis.window,
   getFoundry = () => globalThis.foundry,
-  getChatMessage = () => globalThis.ChatMessage,
   prefersReducedMotion = () => Boolean(getWindow()?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
 } = {}) {
   // The number shown in the box (it rolls towards the setting) and the last value of the setting.
@@ -113,15 +109,6 @@ export function createChaosDicePanelController({
       actorUuid: String(actor?.uuid || "")
     };
     if (hasSocket()) socketEmit(systemSocket, payload);
-
-    const gmIds = getActiveGMUserIds();
-    if (!isChatTransportFallbackEnabled || !gmIds.length) return;
-
-    await getChatMessage()?.create?.({
-      content: chaosRequestChatMarkup,
-      whisper: gmIds,
-      flags: { [systemId]: { chaosDeltaRequest: payload } }
-    }).catch(() => null);
   }
 
   // The GM may be typing in the box: what he types is never overwritten.

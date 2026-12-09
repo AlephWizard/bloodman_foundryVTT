@@ -211,19 +211,9 @@ test("failed async button callbacks are reported and keep the dialog usable", as
   });
 });
 
-test("legacy Dialog fallback receives its original configuration and options", async () => {
-  class LegacyDialog {
-    constructor(config, options) {
-      this.config = config;
-      this.options = options;
-    }
-  }
+test("without DialogV2 no dialog is made: the old Dialog of AppV1 is not used any more", async () => {
+  class LegacyDialog {}
   await withFoundry({ appv1: { api: { Dialog: LegacyDialog } } }, () => {
-    const config = { buttons: { ok: {} }, close: () => {} };
-    const options = { width: 400 };
-    const dialog = createBloodmanDialog(config, options);
-    assert.ok(dialog instanceof LegacyDialog);
-    assert.equal(dialog.config, config);
-    assert.equal(dialog.options, options);
+    assert.equal(createBloodmanDialog({ buttons: { ok: {} } }, { width: 400 }), null);
   });
 });

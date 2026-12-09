@@ -26,10 +26,6 @@ export function createItemRerollExecutionRules({
   hasSocket,
   socketEmit,
   systemSocket,
-  getActiveGMUserIds,
-  enableChatTransportFallback,
-  createChatMessage,
-  rerollRequestChatMarkup,
   logDebug,
   createRequestId
 } = {}) {
@@ -93,14 +89,6 @@ export function createItemRerollExecutionRules({
   const emitSocket = typeof socketEmit === "function"
     ? socketEmit
     : () => {};
-  const resolveGMIds = typeof getActiveGMUserIds === "function"
-    ? getActiveGMUserIds
-    : () => [];
-  const shouldUseChatFallback = Boolean(enableChatTransportFallback);
-  const createChat = typeof createChatMessage === "function"
-    ? createChatMessage
-    : async () => null;
-  const rerollRequestMarkup = String(rerollRequestChatMarkup || "");
   const debugLog = typeof logDebug === "function"
     ? logDebug
     : () => {};
@@ -134,16 +122,7 @@ export function createItemRerollExecutionRules({
       targets: socketTargets
     });
 
-    let sent = hasSocketTransport() && emitSocket(systemSocket, rerollPayload) !== false;
-    const gmIds = resolveGMIds();
-    if (shouldUseChatFallback && gmIds.length) {
-      const message = await createChat({
-        content: rerollRequestMarkup,
-        whisper: gmIds,
-        flags: { bloodman: { rerollDamageRequest: rerollPayload } }
-      }).catch(() => null);
-      sent = sent || Boolean(message);
-    }
+    const sent = hasSocketTransport() && emitSocket(systemSocket, rerollPayload) !== false;
     if (!sent) for (const target of allocations) target.pending = false;
 
     debugLog("reroll:send", {

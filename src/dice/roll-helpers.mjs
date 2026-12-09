@@ -57,10 +57,6 @@ const BONUS_ITEM_TYPES = new Set(["aptitude", "pouvoir"]);
 // Every item type gives its bonuses and armour points (the item sheet offers them on all).
 const CHARACTERISTIC_BONUS_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
 const PA_BONUS_ITEM_TYPES = new Set(SYSTEM_ITEM_TYPES);
-const ENABLE_CHAT_TRANSPORT_FALLBACK = false;
-const DAMAGE_REQUEST_CHAT_MARKUP = "<span style='display:none'>bloodman-damage-request</span>";
-const DAMAGE_CONFIG_POPUP_CHAT_MARKUP = "<span style='display:none'>bloodman-damage-config-popup</span>";
-const DAMAGE_SPLIT_POPUP_CHAT_MARKUP = "<span style='display:none'>bloodman-damage-split-popup</span>";
 const DAMAGE_CONFIG_POPUP_SOCKET_TYPE = "damageConfigPopup";
 const DAMAGE_SPLIT_POPUP_SOCKET_TYPE = "damageSplitPopup";
 const CHAT_ROLL_TYPES = Object.freeze({
@@ -330,7 +326,6 @@ function emitDamageConfigPopup(actor, sourceName, config, options = {}) {
   const requestId = String(options.requestId || generateRandomId()).trim() || generateRandomId();
   const eventId = generateRandomId();
   const action = String(options.action || "open").trim().toLowerCase() || "open";
-  const useChatFallback = options.useChatFallback === true;
   const dialogVariant = String(options.dialogVariant || "").trim().toLowerCase();
   const payload = {
     type: DAMAGE_CONFIG_POPUP_SOCKET_TYPE,
@@ -355,16 +350,6 @@ function emitDamageConfigPopup(actor, sourceName, config, options = {}) {
     bmLog.error("damage:config popup socket emit failed", { payloadType: payload?.type });
     return false;
   }
-  const observerIds = viewerIds.filter(id => id && id !== requesterUserId);
-  if (ENABLE_CHAT_TRANSPORT_FALLBACK && useChatFallback && observerIds.length && typeof ChatMessage?.create === "function") {
-    void ChatMessage.create({
-      content: DAMAGE_CONFIG_POPUP_CHAT_MARKUP,
-      whisper: observerIds,
-      flags: { bloodman: { damageConfigPopup: payload } }
-    }).catch(error => {
-      bmLog.error("damage:config popup chat fallback failed", { error });
-    });
-  }
   return true;
 }
 
@@ -385,7 +370,6 @@ function emitDamageSplitPopup(actor, sourceName, splitData, options = {}) {
   const requestId = String(options.requestId || generateRandomId()).trim() || generateRandomId();
   const eventId = generateRandomId();
   const action = String(options.action || "open").trim().toLowerCase() || "open";
-  const useChatFallback = options.useChatFallback === true;
   const allocations = normalizeDamageSplitPopupAllocations(splitData?.allocations);
   const payload = {
     type: DAMAGE_SPLIT_POPUP_SOCKET_TYPE,
@@ -405,16 +389,6 @@ function emitDamageSplitPopup(actor, sourceName, splitData, options = {}) {
   if (!socketEmit(SYSTEM_SOCKET, payload)) {
     bmLog.error("damage:split popup socket emit failed", { payloadType: payload?.type });
     return false;
-  }
-  const observerIds = viewerIds.filter(id => id && id !== requesterUserId);
-  if (ENABLE_CHAT_TRANSPORT_FALLBACK && useChatFallback && observerIds.length && typeof ChatMessage?.create === "function") {
-    void ChatMessage.create({
-      content: DAMAGE_SPLIT_POPUP_CHAT_MARKUP,
-      whisper: observerIds,
-      flags: { bloodman: { damageSplitPopup: payload } }
-    }).catch(error => {
-      bmLog.error("damage:split popup chat fallback failed", { error });
-    });
   }
   return true;
 }
@@ -707,7 +681,7 @@ async function promptDamageConfiguration({
   let lastPopupConfig = { ...initialPopupConfig };
   let popupUpdateTimer = null;
   let popupUpdatePendingConfig = null;
-  const emitPopupState = (nextConfig, action = "update", { useChatFallback = false } = {}) => {
+  const emitPopupState = (nextConfig, action = "update") => {
     const payloadConfig = {
       degats: String(nextConfig?.degats || initialPopupConfig.degats || "").trim().toUpperCase(),
       formula: normalizeDamageFormula(nextConfig?.formula || initialPopupConfig.formula || "1d4"),
@@ -718,11 +692,10 @@ async function promptDamageConfiguration({
     emitDamageConfigPopup(actor, sourceName, payloadConfig, {
       requestId: popupRequestId,
       action,
-      useChatFallback,
       dialogVariant: variant
     });
   };
-  const flushPopupUpdate = ({ useChatFallback = true } = {}) => {
+  const flushPopupUpdate = () => {
     if (!popupUpdatePendingConfig) return;
     const pending = popupUpdatePendingConfig;
     popupUpdatePendingConfig = null;
@@ -730,7 +703,7 @@ async function promptDamageConfiguration({
       clearTimeout(popupUpdateTimer);
       popupUpdateTimer = null;
     }
-    emitPopupState(pending, "update", { useChatFallback });
+    emitPopupState(pending, "update");
   };
   const schedulePopupUpdate = nextConfig => {
     popupUpdatePendingConfig = nextConfig;
@@ -740,12 +713,12 @@ async function promptDamageConfiguration({
       if (!popupUpdatePendingConfig) return;
       const pending = popupUpdatePendingConfig;
       popupUpdatePendingConfig = null;
-      emitPopupState(pending, "update", { useChatFallback: true });
+      emitPopupState(pending, "update");
     }, 120);
   };
 
   // Mirror the opened configuration dialog to GM/assistant observers.
-  emitPopupState(initialPopupConfig, "open", { useChatFallback: true });
+  emitPopupState(initialPopupConfig, "open");
 
   return new Promise(resolve => {
     let settled = false;
@@ -962,16 +935,16 @@ async function promptDamageConfiguration({
                 attaquant_id: actor?.id || ""
               };
               if (rememberConfig) void rememberDamageDialogConfig(config);
-              flushPopupUpdate({ useChatFallback: true });
-              emitPopupState(config, "update", { useChatFallback: true });
+              flushPopupUpdate();
+              emitPopupState(config, "update");
               finish(config);
             }
           }
         },
         default: "roll",
         close: () => {
-          flushPopupUpdate({ useChatFallback: true });
-          emitPopupState(lastPopupConfig, "close", { useChatFallback: true });
+          flushPopupUpdate();
+          emitPopupState(lastPopupConfig, "close");
           finish(null);
         }
       },
@@ -1230,20 +1203,6 @@ async function requestDamageFromGM(token, damage, options = {}) {
     bmLog.error("damage:socket emit failed", { payloadType: payload?.type });
     return false;
   }
-
-  const privilegedIds = getActivePrivilegedOperatorIds();
-  if (ENABLE_CHAT_TRANSPORT_FALLBACK && privilegedIds.length) {
-    try {
-      await ChatMessage.create({
-        content: DAMAGE_REQUEST_CHAT_MARKUP,
-        whisper: privilegedIds,
-        flags: { bloodman: { damageRequest: payload } }
-      });
-    } catch (error) {
-      bmLog.error("damage:fallback chat failed", { error });
-      // Socket delivery already succeeded; keep reroll context available to players.
-    }
-  }
   return true;
 }
 
@@ -1434,8 +1393,7 @@ async function promptDamageSplit(sourceActor, totalDamage, targetTokens, { sourc
       allocations: entries
     }, {
       requestId: observerRequestId,
-      action,
-      useChatFallback: true
+      action
     });
   };
   syncObserverPopup(defaults, "open");

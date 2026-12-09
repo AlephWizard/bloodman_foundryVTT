@@ -35,11 +35,6 @@ export function createRoll(formula, options = undefined) {
   return options === undefined ? new RollClass(formula) : new RollClass(formula, options);
 }
 
-export function getDialogClass() {
-  const foundryNamespace = getFoundryNamespace();
-  return foundryNamespace.appv1?.api?.Dialog ?? globalThis.Dialog ?? null;
-}
-
 export function getDialogV2Class() {
   const foundryNamespace = getFoundryNamespace();
   return foundryNamespace.applications?.api?.DialogV2 ?? null;
@@ -48,16 +43,6 @@ export function getDialogV2Class() {
 export function getAudioHelper() {
   const foundryNamespace = getFoundryNamespace();
   return foundryNamespace.audio?.AudioHelper ?? globalThis.AudioHelper ?? null;
-}
-
-export function getLegacyApplicationClass(className) {
-  const normalized = asString(className);
-  if (!normalized) return null;
-  const foundryNamespace = getFoundryNamespace();
-  return foundryNamespace.appv1?.sheets?.[normalized]
-    ?? foundryNamespace.appv1?.api?.[normalized]
-    ?? globalThis[normalized]
-    ?? null;
 }
 
 export function getDocumentCollectionClass(collectionName) {

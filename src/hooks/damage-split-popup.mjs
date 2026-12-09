@@ -40,7 +40,7 @@ export function buildDamageSplitPopupHooks({
   const toSafeHtml = typeof escapeHtml === "function"
     ? escapeHtml
     : value => String(value || "");
-  const popupDialogClass = dialogClass || globalThis.Dialog;
+  const popupDialogClass = dialogClass;
   const createPopupDialog = typeof createDialog === "function"
     ? createDialog
     : (config, options) => (

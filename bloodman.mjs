@@ -93,7 +93,6 @@ import {
 } from "./src/sheets/render-options.mjs";
 import {
   getActivePrivilegedOperatorIds,
-  getActiveGMUserIds,
   isAssistantOrHigherRole,
   isCurrentUserPrimaryPrivilegedOperator,
   registerPrivilegedUsersCacheHooks
@@ -106,7 +105,6 @@ import {
   getFoundryGeneration,
   getDragEventData,
   getAudioHelper,
-  getDialogClass,
   getDialogV2Class,
   getDocumentCollectionClass,
   getRollClass,
@@ -1032,9 +1030,6 @@ const numericValidationLogger = createNumericValidationLogger({
 });
 const { logNumericValidation: logDamageRerollValidation } = numericValidationLogger;
 const DAMAGE_REQUEST_RETENTION_MS = 2 * 60 * 1000;
-const ENABLE_CHAT_TRANSPORT_FALLBACK = false;
-const CHAOS_REQUEST_CHAT_MARKUP = "<span style='display:none'>bloodman-chaos-request</span>";
-const REROLL_REQUEST_CHAT_MARKUP = "<span style='display:none'>bloodman-reroll-request</span>";
 const INITIATIVE_GROUP_BUFFER_MS = 180;
 const XP_PROGRESS_ANIMATION_MS = 700;
 const TOKEN_MOVE_LIMIT_EPSILON = 0.0001;
@@ -1062,9 +1057,6 @@ const chaosDicePanelController = createChaosDicePanelController({
   systemSocket: SYSTEM_SOCKET,
   chaosDiceValueSetting: CHAOS_DICE_VALUE_SETTING,
   chaosDicePanelPositionSetting: CHAOS_DICE_PANEL_POSITION_SETTING,
-  chaosRequestChatMarkup: CHAOS_REQUEST_CHAT_MARKUP,
-  isChatTransportFallbackEnabled: ENABLE_CHAT_TRANSPORT_FALLBACK,
-  getActiveGMUserIds,
   hasSocket,
   socketEmit,
   translate: tl,
@@ -2393,7 +2385,6 @@ const damageSplitPopupTracker = createRequestRetentionTracker({ retentionMs: DAM
 const powerUsePopupTracker = createRequestRetentionTracker({ retentionMs: DAMAGE_REQUEST_RETENTION_MS });
 const chaosRequestTracker = createRequestRetentionTracker({ retentionMs: DAMAGE_REQUEST_RETENTION_MS });
 const rerollRequestTracker = createRequestRetentionTracker({ retentionMs: DAMAGE_REQUEST_RETENTION_MS });
-const POWER_USE_POPUP_CHAT_MARKUP = "<span style='display:none'>bloodman-power-use-popup</span>";
 
 const { rememberRequest: rememberDamageRequest, wasRequestProcessed: wasDamageRequestProcessed } = damageRequestTracker;
 const { rememberRequest: rememberDamageConfigPopupRequest, wasRequestProcessed: wasDamageConfigPopupRequestProcessed } = damageConfigPopupTracker;
@@ -2545,10 +2536,6 @@ const itemRerollExecutionRules = createItemRerollExecutionRules({
   hasSocket,
   socketEmit,
   systemSocket: SYSTEM_SOCKET,
-  getActiveGMUserIds,
-  enableChatTransportFallback: ENABLE_CHAT_TRANSPORT_FALLBACK,
-  createChatMessage: data => ChatMessage.create(data),
-  rerollRequestChatMarkup: REROLL_REQUEST_CHAT_MARKUP,
   logDebug: (...args) => bmLog.debug(...args),
   createRequestId: () => (foundry.utils?.randomID ? foundry.utils.randomID() : Math.random().toString(36).slice(2))
 });
@@ -2614,9 +2601,6 @@ const powerUsePopupHooks = buildPowerUsePopupHooks({
   normalizeRollDieFormula,
   toBooleanFlag,
   toFiniteNumber,
-  enableChatTransportFallback: ENABLE_CHAT_TRANSPORT_FALLBACK,
-  createChatMessage: data => ChatMessage.create(data),
-  powerUsePopupChatMarkup: POWER_USE_POPUP_CHAT_MARKUP,
   isAssistantOrHigherRole,
   formatMultilineTextToHtml,
   escapeHtml: escapeChatMarkup,
@@ -3841,7 +3825,7 @@ Hooks.once("ready", async () => {
 
 function showSelectedVoyageXpGrantDialog() {
   if (!game.user?.isGM) return;
-  if (typeof getDialogClass() !== "function" && typeof getDialogV2Class() !== "function") return;
+  if (typeof getDialogV2Class() !== "function") return;
   const escapeHtml = escapeChatMarkup;
   const titleText = tl("BLOODMAN.Dialogs.VoyageXPGrant.Title", "Attribution XP voyage");
   const promptText = tl("BLOODMAN.Dialogs.VoyageXPGrant.Prompt", "Saisissez le montant d'XP voyage a attribuer aux tokens joueurs selectionnes.");
@@ -3885,7 +3869,7 @@ function showSelectedVoyageXpGrantDialog() {
 
 function showSelectedFullPpRestoreConfirmDialog() {
   if (!game.user?.isGM) return;
-  if (typeof getDialogClass() !== "function" && typeof getDialogV2Class() !== "function") return;
+  if (typeof getDialogV2Class() !== "function") return;
 
   const selectedTokens = [...(globalThis.canvas?.tokens?.controlled || [])];
   const selectedCount = Array.isArray(selectedTokens) ? selectedTokens.length : 0;
@@ -3941,7 +3925,7 @@ function showSelectedFullPpRestoreConfirmDialog() {
 
 function showSelectedFullPvRestoreConfirmDialog() {
   if (!game.user?.isGM) return;
-  if (typeof getDialogClass() !== "function" && typeof getDialogV2Class() !== "function") return;
+  if (typeof getDialogV2Class() !== "function") return;
 
   const selectedTokens = [...(globalThis.canvas?.tokens?.controlled || [])];
   const selectedCount = Array.isArray(selectedTokens) ? selectedTokens.length : 0;
@@ -3997,7 +3981,7 @@ function showSelectedFullPvRestoreConfirmDialog() {
 
 function confirmGmMoveLimitOverride() {
   if (!game.user?.isGM) return Promise.resolve(false);
-  if (typeof getDialogClass() !== "function" && typeof getDialogV2Class() !== "function") return Promise.resolve(false);
+  if (typeof getDialogV2Class() !== "function") return Promise.resolve(false);
 
   const escapeHtml = escapeChatMarkup;
   const titleText = tl("BLOODMAN.Dialogs.MoveLimitOverride.Title", "Depassement de mouvement");
@@ -7854,7 +7838,7 @@ class BloodmanActorSheet {
   }
 
   async promptDropDecision(preview) {
-    if (!preview || (typeof getDialogClass() !== "function" && typeof getDialogV2Class() !== "function")) return "fermer";
+    if (!preview || typeof getDialogV2Class() !== "function") return "fermer";
     const eyebrow = tl(
       "BLOODMAN.Dialogs.DropDecision.Eyebrow",
       "Deplacement d'objet"

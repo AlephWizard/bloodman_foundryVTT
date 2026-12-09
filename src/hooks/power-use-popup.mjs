@@ -8,9 +8,6 @@ export function buildPowerUsePopupHooks({
   normalizeRollDieFormula,
   toBooleanFlag,
   toFiniteNumber,
-  enableChatTransportFallback,
-  createChatMessage,
-  powerUsePopupChatMarkup,
   isAssistantOrHigherRole,
   formatMultilineTextToHtml,
   escapeHtml,
@@ -44,14 +41,10 @@ export function buildPowerUsePopupHooks({
       const numeric = Number(value);
       return Number.isFinite(numeric) ? numeric : Number(fallback) || 0;
     };
-  const writeChatMessage = typeof createChatMessage === "function"
-    ? createChatMessage
-    : async _data => null;
-  const isFallbackEnabled = enableChatTransportFallback === true;
   const toSafeHtml = typeof escapeHtml === "function"
     ? escapeHtml
     : value => String(value || "");
-  const renderDialogClass = dialogClass || globalThis.Dialog;
+  const renderDialogClass = dialogClass;
   const createPopupDialog = typeof createDialog === "function"
     ? createDialog
     : (config, options) => (
@@ -155,15 +148,6 @@ export function buildPowerUsePopupHooks({
     };
     if (!emitSocket(systemSocket, payload)) {
       errorLog("[bloodman] power:popup socket emit failed", { payloadType: payload?.type });
-    }
-    if (isFallbackEnabled) {
-      void Promise.resolve(writeChatMessage({
-        content: String(powerUsePopupChatMarkup || ""),
-        whisper: viewerIds,
-        flags: { bloodman: { powerUsePopup: payload } }
-      })).catch(err => {
-        errorLog("[bloodman] power:popup chat fallback failed", err);
-      });
     }
     return true;
   }

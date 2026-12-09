@@ -1,5 +1,5 @@
 import { bmLog } from "../core/logger.mjs";
-import { getDialogClass, getDialogV2Class } from "../compat/index.mjs";
+import { getDialogV2Class } from "../compat/index.mjs";
 
 export function toDialogHtmlLike(dialogInstance) {
   const jq = globalThis.jQuery || globalThis.$;
@@ -120,12 +120,9 @@ function createDialogV2Shim(config = {}, options = {}) {
   };
 }
 
+// Foundry 14 always has DialogV2; the old Dialog (AppV1) is no longer used.
 export function createBloodmanDialog(config, options = undefined) {
-  const dialogV2Shim = createDialogV2Shim(config, options);
-  if (dialogV2Shim) return dialogV2Shim;
-  const DialogClass = getDialogClass();
-  if (typeof DialogClass !== "function") return null;
-  return options === undefined ? new DialogClass(config) : new DialogClass(config, options);
+  return createDialogV2Shim(config, options);
 }
 
 export function renderBloodmanDialog(config, options = undefined) {

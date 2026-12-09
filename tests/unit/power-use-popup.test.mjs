@@ -24,12 +24,6 @@ async function run() {
       const numeric = Number(value);
       return Number.isFinite(numeric) ? numeric : Number(fallback) || 0;
     },
-    enableChatTransportFallback: true,
-    createChatMessage: async data => {
-      chats.push(data);
-      return data;
-    },
-    powerUsePopupChatMarkup: "<span>x</span>",
     isAssistantOrHigherRole: role => Number(role) >= 2,
     formatMultilineTextToHtml: value => String(value || "").replace(/\n/g, "<br>"),
     escapeHtml: value => String(value || "").replace(/</g, "&lt;"),
@@ -62,8 +56,8 @@ async function run() {
   assert.equal(emitted, true);
   assert.equal(emits.length, 1);
   assert.equal(emits[0].type, "powerUsePopup");
-  assert.equal(chats.length, 1);
-  assert.equal(chats[0].flags.bloodman.powerUsePopup.type, "powerUsePopup");
+  // The notice goes through the socket only: no hidden chat message any more (audit J2).
+  assert.equal(chats.length, 0);
 
   const canReceive = hooks.canCurrentUserReceivePowerUsePopup({
     requesterUserId: "u2",
