@@ -163,6 +163,16 @@
         <span class="bm-item-usage-label">{{localize "BLOODMAN.ItemSheet.UsesCount"}}</span>
         <input type="number" name="system.singleUseCount" value="{{item.system.singleUseCount}}" min="1" step="1" data-dtype="Number" {{#if singleUseCountInputDisabled}}disabled{{/if}} />
       </label>
+      {{#if itemSearchExcludable}}
+        <div class="bm-item-usage-row">
+          <span class="bm-item-usage-label bm-item-usage-label--wrap">{{localize "BLOODMAN.ItemSheet.SearchExcluded"}}</span>
+          {{#if searchExcludedLocked}}
+            {{> bmItemSwitch name="system.searchExcluded" on=item.system.searchExcluded locked=true tooltip=(localize "BLOODMAN.ItemSheet.SearchExcludedGmOnly")}}
+          {{else}}
+            {{> bmItemSwitch name="system.searchExcluded" on=item.system.searchExcluded}}
+          {{/if}}
+        </div>
+      {{/if}}
     </section>
   </div>
 

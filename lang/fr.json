@@ -334,6 +334,8 @@
       "Usable": "UTILISABLE",
       "SingleUse": "USAGE UNIQUE",
       "UsesCount": "NOMBRE D'USAGES",
+      "SearchExcluded": "NE SE PREND PAS À LA FOUILLE",
+      "SearchExcludedGmOnly": "Seul le MJ peut changer cette case",
       "EquipWith": "ÉQUIPER AVEC",
       "CountForCarry": "COMPTE DANS LE SAC",
       "Activate": "Activer ou désactiver",

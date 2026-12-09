@@ -2,6 +2,7 @@
 // yes or no, then the player takes what the character carries. Rules only: the money that can be
 // taken, what fits in the bag, what the chat says. The GM's client keeps each search and moves the
 // items (src/hooks/search-authority.mjs); the player sees it in src/ui/search-window.mjs.
+import { toCheckboxBoolean } from "../core/value-normalization.mjs";
 import { computeTradeLoad, formatTradeMoney, roundTradeMoney } from "./item-trade.mjs";
 
 // The GM has this long to answer; after it the search is refused.
@@ -14,6 +15,13 @@ function toId(value) {
 function toNumber(value, fallback = 0) {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : fallback;
+}
+
+// What a search can take: the carried items (not the powers or aptitudes), except those marked
+// "not taken in a search" on their sheet, such as a creature's bite or claws.
+export function isSearchTakeableItem(item, { isCarriedType = () => true } = {}) {
+  if (!item || !isCarriedType(item.type)) return false;
+  return !toCheckboxBoolean(item.system?.searchExcluded, false);
 }
 
 // A search asked by one player, waiting for the GM.

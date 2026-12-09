@@ -13,6 +13,7 @@
   - Plusieurs joueurs peuvent fouiller le même corps en même temps. Ils voient la même liste, mise à jour en direct, et le premier qui prend un objet le garde.
   - Quand le joueur ferme la fenêtre, un message dans le chat, visible par tous, dit ce qu'il a pris.
   - Pas de distance à respecter : le MJ refuse si le personnage est trop loin.
+  - Sur la fiche d'un objet, le MJ peut cocher « Ne se prend pas à la fouille » (par exemple la morsure ou les griffes d'une créature). Ces objets n'apparaissent pas dans la fouille et « Tout prendre » les laisse sur le corps. Seul le MJ peut changer cette case.
 - Fiches joueur et PNJ : le nom a maintenant toute la première ligne et s'affiche en entier (sur deux lignes si la fiche est étroite). Le trèfle, l'âge, l'origine, l'archétype, le vice, le poids, la taille, les rôles (PNJ) et l'XP voyage (joueur) passent sur la ligne juste en dessous.
 - Corrections de l'audit du 9 décembre.
   - Avec un MJ et un assistant connectés, c'est toujours le MJ qui reçoit les questions (fouille) et fait tourner les automatismes. L'assistant prend le relais seulement si le MJ n'est pas là.

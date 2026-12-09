@@ -4,6 +4,7 @@ import {
   createSearchSession,
   doesSearchItemFit,
   hasSearchTakes,
+  isSearchTakeableItem,
   normalizeSearchMoney,
   planSearchTakeAll,
   recordSearchTake
@@ -52,6 +53,15 @@ async function run() {
     assert.equal(context.target.hasMoney, false);
   }
 
+  // What a search can take: carried items, not those marked "not taken in a search".
+  const isCarriedType = type => ["arme", "objet", "protection", "ration", "soin"].includes(type);
+  assert.equal(isSearchTakeableItem({ type: "arme", system: {} }, { isCarriedType }), true);
+  assert.equal(isSearchTakeableItem({ type: "arme", system: { searchExcluded: true } }, { isCarriedType }), false, "a bite stays on the creature");
+  assert.equal(isSearchTakeableItem({ type: "objet", system: { searchExcluded: "true" } }, { isCarriedType }), false);
+  assert.equal(isSearchTakeableItem({ type: "objet", system: { searchExcluded: false } }, { isCarriedType }), true);
+  assert.equal(isSearchTakeableItem({ type: "pouvoir", system: {} }, { isCarriedType }), false, "a power is never taken");
+  assert.equal(isSearchTakeableItem(null, { isCarriedType }), false);
+
   // --- The whole search, on the GM's client ---
   // Like Foundry's collections: going through it gives the items themselves.
   class FakeCollection extends Map {
@@ -72,7 +82,8 @@ async function run() {
     item("scope", "Lunette", { parentId: "gun", sort: 2 }),
     item("armor", "Gilet", { type: "protection", sort: 3, slots: 2 }),
     item("ration", "Ration", { type: "ration", sort: 4 }),
-    item("power", "Télékinésie", { type: "pouvoir", sort: 5 })
+    item("power", "Télékinésie", { type: "pouvoir", sort: 5 }),
+    item("bite", "Morsure", { type: "arme", sort: 6, system: { searchExcluded: true } })
   ], 40, "");
   guard.uuid = "Scene.s.Token.t1.Actor.guard";
   const actors = { [searcherA.uuid]: searcherA, [searcherB.uuid]: searcherB, [guard.uuid]: guard };
@@ -99,7 +110,7 @@ async function run() {
     userOwnsActor: (actor, user) => actor.owner === user.id,
     askGameMaster: request => new Promise(resolve => questions.push({ request, resolve })),
     dismissQuestion: id => dismissed.push(id),
-    isTakeableItem: entry => entry.type !== "pouvoir",
+    isTakeableItem: entry => isSearchTakeableItem(entry, { isCarriedType: type => type !== "pouvoir" }),
     getItemParentId: entry => entry?.parentId || "",
     getChildItems: (actor, parent) => [...actor.items.values()].filter(entry => entry.parentId === parent.id),
     getCarryState: actor => ({
@@ -181,7 +192,7 @@ async function run() {
   questions.at(-1).resolve(true);
   await settle();
   let view = last("searchState", "u1").view;
-  assert.deepEqual(view.target.items.map(entry => entry.id), ["gun", "armor", "ration"], "the power is not there, the scope is under the gun");
+  assert.deepEqual(view.target.items.map(entry => entry.id), ["gun", "armor", "ration"], "the power and the bite are not there, the scope is under the gun");
   assert.deepEqual(view.target.items[0].children.map(entry => entry.id), ["scope"]);
   assert.equal(view.target.money, 40);
   assert.deepEqual(view.searcher.load, { current: 1, limit: 10, limited: true });
@@ -207,6 +218,10 @@ async function run() {
   // The power cannot be taken, even asked by its id.
   await authority.handleMessage({ type: "searchTake", searchId: searchA, authorityId: "gm", itemId: "power" }, users.u1);
   assert.ok(guard.items.has("power"));
+  // Nor the bite, marked "not taken in a search".
+  await authority.handleMessage({ type: "searchTake", searchId: searchA, authorityId: "gm", itemId: "bite" }, users.u1);
+  assert.ok(guard.items.has("bite"));
+  assert.equal(last("searchNotice", "u1").key, "BLOODMAN.Search.NoticeGone");
 
   // A full bag: the vest does not fit.
   limits.x = 3;
@@ -244,7 +259,8 @@ async function run() {
   assert.equal(searcherB.wallet, 25);
   assert.equal(guard.wallet, 0);
   view = last("searchState", "u2").view;
-  assert.equal(view.empty, true, "nothing left but the power, which cannot be taken");
+  assert.equal(view.empty, true, "nothing left but the power and the bite, which cannot be taken");
+  assert.ok(guard.items.has("bite"), "taking everything leaves the bite");
 
   // B leaves the game while an item moves: the move ends, then the search closes and the chat tells it.
   guard.items.set("knife", item("knife", "Couteau", { type: "arme" }));

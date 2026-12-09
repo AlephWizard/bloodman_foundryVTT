@@ -170,7 +170,7 @@ import { createTradeAuthority } from "./src/hooks/trade-authority.mjs";
 import { buildTradeChatContent } from "./src/rules/item-trade.mjs";
 import { createTradeClient } from "./src/ui/trade-window.mjs";
 import { createSearchAuthority } from "./src/hooks/search-authority.mjs";
-import { buildSearchChatContent } from "./src/rules/item-search.mjs";
+import { buildSearchChatContent, isSearchTakeableItem } from "./src/rules/item-search.mjs";
 import { createSearchClient } from "./src/ui/search-window.mjs";
 import { createTokenActionMenu } from "./src/ui/token-menu.mjs";
 import { installTokenMenuClass } from "./src/ui/token-right-click.mjs";
@@ -3027,7 +3027,7 @@ const searchAuthority = createSearchAuthority({
   userOwnsActor: (actor, user) => Boolean(actor?.testUserPermission?.(user, "OWNER")),
   askGameMaster: askGameMasterForSearch,
   dismissQuestion: dismissSearchQuestion,
-  isTakeableItem: item => isTradeItemType(item?.type),
+  isTakeableItem: item => isSearchTakeableItem(item, { isCarriedType: isTradeItemType }),
   getItemParentId: (item, actor) => getLinkedParentItemId(item, actor),
   getChildItems: (actor, item) => getEquiperAvecChildItemsForParent(actor, item),
   getCarryState: getExchangeCarryState,
@@ -9571,6 +9571,10 @@ function prepareBloodmanItemSheetData(sheet, data) {
     systemData.powerCostEnabled = toCheckboxBoolean(sheet.item.system?.powerCostEnabled, false);
     systemData.powerCost = normalizeNonNegativeInteger(sheet.item.system?.powerCost, 0);
     systemData.singleUseEnabled = toCheckboxBoolean(sheet.item.system?.singleUseEnabled, false);
+    // "Not taken in a search": only on the carried items, and only the GM changes it.
+    systemData.searchExcluded = toCheckboxBoolean(sheet.item.system?.searchExcluded, false);
+    data.itemSearchExcludable = CARRIED_ITEM_TYPES.has(itemType);
+    data.searchExcludedLocked = !isAssistantOrHigherRole(game.user?.role);
     systemData.singleUseCount = normalizeSingleUseCountValue(sheet.item.system?.singleUseCount, {
       enabled: systemData.singleUseEnabled,
       fallbackEnabled: 1
