@@ -13,7 +13,13 @@
   - Plusieurs joueurs peuvent fouiller le même corps en même temps. Ils voient la même liste, mise à jour en direct, et le premier qui prend un objet le garde.
   - Quand le joueur ferme la fenêtre, un message dans le chat, visible par tous, dit ce qu'il a pris.
   - Pas de distance à respecter : le MJ refuse si le personnage est trop loin.
-- Fiche PNJ : le nom a maintenant toute la première ligne et s'affiche en entier (sur deux lignes si la fiche est étroite). Le trèfle, l'âge, l'origine, l'archétype, le vice, le poids, la taille et les rôles passent sur la ligne juste en dessous.
+- Fiches joueur et PNJ : le nom a maintenant toute la première ligne et s'affiche en entier (sur deux lignes si la fiche est étroite). Le trèfle, l'âge, l'origine, l'archétype, le vice, le poids, la taille, les rôles (PNJ) et l'XP voyage (joueur) passent sur la ligne juste en dessous.
+- Corrections de l'audit du 9 décembre.
+  - Avec un MJ et un assistant connectés, c'est toujours le MJ qui reçoit les questions (fouille) et fait tourner les automatismes. L'assistant prend le relais seulement si le MJ n'est pas là.
+  - Les PV max d'un boss seul ne changent plus selon la scène que regarde un deuxième MJ ou un assistant.
+  - Quand Foundry refuse de poser un état sur un jeton (saignement, mort), l'erreur est écrite dans la console (F12) au lieu de passer inaperçue.
+  - Sept messages écrits sans accents (« confirmee », « degats »…) ont retrouvé leurs accents.
+  - Du code qui ne servait plus a été retiré (envoi par des messages de chat cachés, ancienne fenêtre de dialogue de Foundry, 62 textes inutilisés).
 - Échange d'objets entre joueurs.
   - Un joueur fait un clic droit sur le jeton du personnage d'un autre joueur, n'importe où sur la scène. Un petit menu s'ouvre à côté de la souris, avec le nom du personnage et le bouton « Échanger ». La proposition part quand il clique sur « Échanger ». Un clic ailleurs, la touche Échap ou la molette ferme le menu sans rien envoyer.
   - L'autre joueur reçoit la proposition d'échange et l'accepte ou la refuse. Sans réponse au bout de 30 secondes, la proposition tombe.
