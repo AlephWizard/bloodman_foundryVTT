@@ -335,6 +335,237 @@
   border-color: var(--bm-ds-red-soft);
 }
 
+/* The circle sits in a box that also carries the animation layers below. */
+.application.bm-dialog .bm-damage-orb {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  margin: -10px 0;
+}
+
+.application.bm-dialog .dialog-content .bm-damage-orb > .bm-damage-circle {
+  margin: 0;
+}
+
+/* ---------- Damage settings animations (src/ui/damage-config-motion.mjs) ---------- */
+
+/* Only transform and opacity move. The layers exist only when the animations are on. */
+.application.bm-dialog .bm-damage-row.bm-dmg-animated > :not(.bm-dmg-heatbox) {
+  position: relative;
+}
+
+.application.bm-dialog .dialog-content .bm-dmg-animated .bm-damage-circle {
+  transition: border-color 0.3s ease;
+}
+
+/* The row heats from the circle, as far as the power range. */
+.application.bm-dialog .bm-dmg-heatbox {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.application.bm-dialog .bm-dmg-heat {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to left, rgba(179, 34, 41, 0.6), rgba(179, 34, 41, 0));
+  opacity: 0;
+  transform: scaleX(0.22);
+  transform-origin: right;
+  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.42s ease;
+}
+
+.application.bm-dialog :is(.bm-dmg-halo, .bm-dmg-lock, .bm-dmg-embers, .bm-dmg-sparks, .bm-dmg-roll) {
+  position: absolute;
+  pointer-events: none;
+}
+
+.application.bm-dialog :is(.bm-dmg-embers, .bm-dmg-sparks, .bm-dmg-roll) {
+  inset: 0;
+}
+
+/* Top range: a halo that pulses and embers that rise. */
+.application.bm-dialog .bm-dmg-halo {
+  inset: -14px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(210, 74, 66, 0.9) 60%, rgba(210, 74, 66, 0));
+  opacity: 0;
+}
+
+.application.bm-dialog .bm-damage-orb.is-boiling .bm-dmg-halo {
+  animation: bm-dmg-boil 1.4s ease-in-out infinite;
+}
+
+.application.bm-dialog .dialog-content .bm-damage-orb.is-boiling > .bm-damage-circle {
+  border-color: #ff6a55;
+}
+
+/* Lowest range: the value is cold and grey. */
+.application.bm-dialog .dialog-content .bm-damage-orb.is-cold > .bm-damage-circle {
+  color: #8b9097;
+}
+
+.application.bm-dialog :is(.bm-dmg-embers, .bm-dmg-sparks) i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd0b0, #ff7a5c 45%, rgba(210, 74, 66, 0) 75%);
+  opacity: 0;
+}
+
+.application.bm-dialog .bm-dmg-embers i {
+  top: -3px;
+}
+
+.application.bm-dialog .bm-dmg-embers i:nth-child(1) {
+  left: 28%;
+}
+
+.application.bm-dialog .bm-dmg-embers i:nth-child(2) {
+  left: 50%;
+}
+
+.application.bm-dialog .bm-dmg-embers i:nth-child(3) {
+  left: 66%;
+}
+
+.application.bm-dialog .bm-damage-orb.is-boiling .bm-dmg-embers i {
+  animation: bm-dmg-ember 1.5s ease-out infinite;
+}
+
+.application.bm-dialog .bm-damage-orb.is-boiling .bm-dmg-embers i:nth-child(2) {
+  animation-delay: 0.5s;
+}
+
+.application.bm-dialog .bm-damage-orb.is-boiling .bm-dmg-embers i:nth-child(3) {
+  animation-delay: 1s;
+}
+
+/* Sparks leave from the middle of the circle; grey embers come back in when going down. */
+.application.bm-dialog .bm-dmg-sparks i {
+  top: 50%;
+  left: 50%;
+  margin: -3px 0 0 -3px;
+}
+
+.application.bm-dialog .bm-dmg-sparks.is-cold i {
+  background: radial-gradient(circle, #e0e4e8, #8b9097 45%, rgba(139, 144, 151, 0) 75%);
+}
+
+/* LANCER: each circle locks with a red ring. */
+.application.bm-dialog .bm-dmg-lock {
+  inset: -7px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(210, 74, 66, 0) 72%, rgba(210, 74, 66, 0.75) 86%, rgba(210, 74, 66, 0));
+  opacity: 0;
+}
+
+/* Rolling value: the field hides its text while the old and new values slide over it. */
+.application.bm-dialog .bm-dmg-roll {
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.application.bm-dialog .bm-dmg-roll > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.application.bm-dialog .dialog-content .bm-damage-orb > .bm-damage-circle.bm-dmg-rolling {
+  color: transparent;
+  caret-color: transparent;
+}
+
+/* The window heats from its frame with the mean power, and darkens when it sinks. */
+.application.bm-dialog.bm-dmg-motion > :is(.bm-dmg-glow, .bm-dmg-edge, .bm-dmg-dim) {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.application.bm-dialog.bm-dmg-motion > .bm-dmg-glow {
+  box-shadow: inset 0 0 34px rgba(179, 34, 41, 0.55);
+  opacity: var(--bm-dmg-heat, 0);
+  transition: opacity 0.4s ease;
+}
+
+.application.bm-dialog.bm-dmg-motion > .bm-dmg-edge {
+  border: 1px solid #b32229;
+  opacity: var(--bm-dmg-heat, 0);
+  transition: opacity 0.4s ease;
+}
+
+.application.bm-dialog.bm-dmg-motion > .bm-dmg-dim {
+  background: #000;
+  opacity: 0;
+}
+
+/* LANCER: the slash crosses the button; the button stays bright while Foundry disables it. */
+.application.bm-dialog .form-footer button.bm-dmg-launch-button {
+  position: relative;
+  overflow: hidden;
+}
+
+.application.bm-dialog .form-footer button.bm-dmg-launch-button > :not(.bm-dmg-slash) {
+  position: relative;
+}
+
+.application.bm-dialog .bm-dmg-slash {
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: 0;
+  width: 16%;
+  background: #b32229;
+  transform: translateX(-160%) skewX(-24deg);
+  pointer-events: none;
+}
+
+.application.bm-dialog.bm-dmg-launching .form-footer button:disabled {
+  opacity: 1;
+  filter: none;
+  cursor: default;
+}
+
+@keyframes bm-dmg-boil {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.94);
+  }
+
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes bm-dmg-ember {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(1);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-30px) scale(0.3);
+  }
+}
+
 /* ---------- Simple rows: travel XP, observer copy of the damage settings ---------- */
 
 .application.bm-dialog :is(.bm-damage-config-inline, .bm-damage-config-row) {

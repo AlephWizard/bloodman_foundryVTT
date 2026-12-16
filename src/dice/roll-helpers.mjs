@@ -48,6 +48,7 @@ import {
   getRememberedDamageDialogConfig,
   rememberDamageDialogConfig
 } from "./damage-dialog-memory.mjs";
+import { createDamageConfigMotion } from "../ui/damage-config-motion.mjs";
 
 export { getWeaponCategory, normalizeWeaponType } from "./weapon-category.mjs";
 // Helpers pour centraliser les jets (caractéristiques et dégâts)
@@ -595,6 +596,16 @@ function buildDamageRollContextResult(actor, config, outcome, options = {}) {
 
 const DAMAGE_DIE_LADDER = Object.freeze([4, 6, 8, 10, 12]);
 
+// Animations of the damage menu: a client setting, off too when the computer asks for less motion.
+function isDamageMenuMotionEnabled() {
+  try {
+    if (globalThis.game?.settings?.get?.(SYSTEM_ID, "damageMenuAnimations") === false) return false;
+  } catch (_error) {
+    // Setting not registered yet: animations stay on.
+  }
+  return !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+}
+
 // Moves the first die of a formula one step along d4, d6, d8, d10, d12 and keeps the rest:
 // 2d6+3 becomes 2d8+3. A die outside the ladder jumps to the nearest step in that direction.
 export function stepDamageFormulaDie(formula, delta) {
@@ -658,7 +669,7 @@ async function promptDamageConfiguration({
         <div class="bm-damage-row${extraClass}">
           <span class="bm-damage-row-label">${label}</span>
           <button type="button" class="bm-damage-config-stepper-btn" data-action="increment" data-target="${field}" aria-label="${stepperIncreaseLabel}"${disabledAttr}><i class="fa-solid fa-circle-plus" aria-hidden="true"></i></button>
-          <input class="bm-damage-circle" type="${inputType}" name="${field}" value="${value}"${inputType === "number" ? ' min="0" step="1"' : ' data-fit-text placeholder="1d6"'}${disabledAttr} aria-label="${label}" />
+          <span class="bm-damage-orb"><input class="bm-damage-circle" type="${inputType}" name="${field}" value="${value}"${inputType === "number" ? ' min="0" step="1"' : ' data-fit-text placeholder="1d6"'}${disabledAttr} aria-label="${label}" /></span>
           <button type="button" class="bm-damage-config-stepper-btn" data-action="decrement" data-target="${field}" aria-label="${stepperDecreaseLabel}"${disabledAttr}><i class="fa-solid fa-circle-minus" aria-hidden="true"></i></button>
         </div>`;
   const content = `<div class="bm-damage-config bm-dialog-body${formVariantClass}">
@@ -723,6 +734,8 @@ async function promptDamageConfiguration({
   return new Promise(resolve => {
     let settled = false;
     let removeDamageStepperListeners = null;
+    let motion = null;
+    let launchedConfig = null;
     const asRootElement = container => {
       if (!container) return null;
       if (typeof container.querySelector === "function") return container;
@@ -775,6 +788,8 @@ async function promptDamageConfiguration({
     const finish = value => {
       if (settled) return;
       settled = true;
+      // After LANCER the menu closes stained: its animations are not undone.
+      if (!launchedConfig) motion?.destroy?.();
       if (typeof removeDamageStepperListeners === "function") {
         removeDamageStepperListeners();
         removeDamageStepperListeners = null;
@@ -791,7 +806,7 @@ async function promptDamageConfiguration({
       {
         title: `${titleLabel}${titleSource}`,
         content,
-        render: html => {
+        render: (html, dialogInstance) => {
           const hasJqueryApi = Boolean(html && typeof html.find === "function" && typeof html.on === "function");
           const rootElement = asRootElement(html);
           // Long formulas shrink, then the circle stretches into a pill (same rule as the item sheet).
@@ -840,18 +855,45 @@ async function promptDamageConfiguration({
           };
           syncDamageInputHighlights();
           fitDamageFormulaField();
-          const onFieldInput = () => {
+          const readMotionValues = () => ({
+            degats: lockFormulaSelection ? selectedDefault.formula : getInputValue(html, "degats"),
+            bonus_brut: getInputValue(html, "bonus_brut"),
+            penetration: getInputValue(html, "penetration")
+          });
+          motion?.destroy?.();
+          motion = createDamageConfigMotion({
+            root: rootElement,
+            appElement: dialogInstance?.element || null,
+            enabled: isDamageMenuMotionEnabled(),
+            rollFactory: formula => createRoll(formula)
+          });
+          motion.refresh(readMotionValues());
+          const onFieldInput = event => {
+            if (motion.isLaunching()) return;
             syncDamageInputHighlights();
             fitDamageFormulaField();
+            const changes = motion.refresh(readMotionValues());
+            const fieldName = String(event?.target?.name || "");
+            if (changes && fieldName) motion.typed(fieldName, changes[fieldName]);
             schedulePopupUpdate(readCurrentConfig());
           };
           const onStepperClick = button => {
+            if (motion.isLaunching()) return;
             const targetName = String(button?.dataset?.target || "").trim();
             const action = String(button?.dataset?.action || "").trim().toLowerCase();
             const delta = action === "increment" ? 1 : (action === "decrement" ? -1 : 0);
             if (!targetName || delta === 0) return;
+            const before = getInputValue(html, targetName);
             adjustStepperInputValue(targetName, delta);
+            const after = getInputValue(html, targetName);
             syncDamageInputHighlights();
+            motion.press(button);
+            if (after === before) {
+              motion.limit(targetName);
+            } else {
+              motion.refresh(readMotionValues());
+              motion.step(targetName, before, delta > 0);
+            }
             schedulePopupUpdate(readCurrentConfig());
           };
           const installStepperListener = () => {
@@ -881,13 +923,13 @@ async function promptDamageConfiguration({
               const target = event?.target;
               if (!(target instanceof HTMLInputElement)) return;
               if (!target.matches("input[name='degats'], input[name='bonus_brut'], input[name='penetration']")) return;
-              onFieldInput();
+              onFieldInput(event);
             });
             rootElement.addEventListener("change", event => {
               const target = event?.target;
               if (!(target instanceof HTMLInputElement)) return;
               if (!target.matches("input[name='degats'], input[name='bonus_brut'], input[name='penetration']")) return;
-              onFieldInput();
+              onFieldInput(event);
             });
             findAll(rootElement, ".bm-damage-config-stepper-btn").forEach(button => {
               button.addEventListener("click", event => {
@@ -900,7 +942,8 @@ async function promptDamageConfiguration({
         buttons: {
           roll: {
             label: tl("BLOODMAN.Common.Roll", "Lancer"),
-            callback: html => {
+            callback: async (html, _event, button) => {
+              if (settled || launchedConfig) return false;
               const selectedFormula = lockFormulaSelection
                 ? selectedDefault.formula
                 : normalizeDamageFormula(getInputValue(html, "degats"));
@@ -937,6 +980,13 @@ async function promptDamageConfiguration({
               if (rememberConfig) void rememberDamageDialogConfig(config);
               flushPopupUpdate();
               emitPopupState(config, "update");
+              if (motion?.enabled) {
+                // The circles lock and the slash crosses LANCER before the menu closes. Closing the
+                // window meanwhile still rolls: the close handler finishes with this config.
+                launchedConfig = config;
+                await motion.launch(button);
+                if (settled) return false;
+              }
               finish(config);
             }
           }
@@ -945,7 +995,7 @@ async function promptDamageConfiguration({
         close: () => {
           flushPopupUpdate();
           emitPopupState(lastPopupConfig, "close");
-          finish(null);
+          finish(launchedConfig || null);
         }
       },
       {

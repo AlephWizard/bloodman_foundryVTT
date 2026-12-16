@@ -21,6 +21,14 @@
   - Une fenêtre s'ouvre chez le MJ au début de chaque échange ou fouille. Elle montre ce que chacun propose, ou ce qui reste sur le personnage fouillé et ce qui a été pris. Elle se met à jour toute seule.
   - Elle est en lecture seule, et se ferme d'elle-même à la fin. Si le MJ la ferme, elle ne revient pas pour cet échange ou cette fouille.
 - Rechargement. Quand un joueur recharge une arme de sa fiche, le MJ reçoit un message privé « … recharge … (30 / 30 dans l'arme, 10 en réserve) ». Les joueurs ne le voient pas. Rien ne change pour les PNJ.
+- Menu de réglage des dégâts animé.
+  - Avec + et −, l'ancienne valeur glisse hors du rond et la nouvelle arrive, comme un compteur qui roule. Des étincelles partent du rond, rouges quand on monte, grises quand on descend, et la fenêtre bat légèrement.
+  - Le menu chauffe avec la puissance du coup. Une lueur rouge monte derrière chaque ligne et sur le bord de la fenêtre.
+  - La puissance se lit par fourchettes. Pour les dés, on prend la moyenne de la formule, arrondie en dessous (1-3, 4-5, 6-8, 9-11, 12-17, 18 et plus). Pour les dégâts bruts et la pénétration, on prend la valeur (0, 1-2, 3-5, 6-9, 10 et plus). Les formules tapées à la main (« 3d4 », « 1d10+1d6 ») marchent aussi.
+  - Dans la fourchette la plus haute, le rond bout. Un halo pulse et des braises montent. À 0, le rond est froid et gris.
+  - Un + ou un − qui ne peut plus rien changer fait trembler le rond.
+  - LANCER verrouille les ronds l'un après l'autre, puis une entaille traverse le bouton et le tache de sang, et le menu se ferme. Fermer le menu pendant l'animation lance quand même le jet, une seule fois.
+  - Un réglage « Bloodman : animations du menu de dégâts » (propre à chaque joueur, coché au départ) permet de revenir au menu fixe. Les animations sont aussi coupées sur un ordinateur réglé pour réduire les animations.
 
 ## 0.23.1 (10 décembre 2026)
 

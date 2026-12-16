@@ -3610,6 +3610,14 @@ Hooks.once("init", () => {
     type: Boolean,
     default: true
   });
+  game.settings.register(SYSTEM_ID, "damageMenuAnimations", {
+    name: "Bloodman : animations du menu de dégâts",
+    hint: "Dans le réglage des dégâts, les valeurs roulent, des étincelles partent, le menu chauffe avec la puissance du coup et bout au plus fort, et LANCER verrouille les ronds puis les tranche. Décocher pour un menu fixe.",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true
+  });
   game.settings.register(SYSTEM_ID, "woundVignette", {
     name: "Bloodman : voile de blessure",
     hint: "Les bords de l'écran rougissent quand votre personnage est blessé.",
