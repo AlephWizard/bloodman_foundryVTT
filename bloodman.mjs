@@ -173,6 +173,7 @@ import { createTradeClient } from "./src/ui/trade-window.mjs";
 import { createSearchAuthority } from "./src/hooks/search-authority.mjs";
 import { buildSearchChatContent, isSearchTakeableItem } from "./src/rules/item-search.mjs";
 import { createSearchClient } from "./src/ui/search-window.mjs";
+import { createGmWatchWindows } from "./src/ui/gm-watch-windows.mjs";
 import { createTokenActionMenu } from "./src/ui/token-menu.mjs";
 import { installTokenMenuClass } from "./src/ui/token-right-click.mjs";
 import { getAuthenticatedRequestContext } from "./src/hooks/request-security.mjs";
@@ -2922,6 +2923,15 @@ async function transferExchangeItems({ sourceActor, targetActor, items }) {
   if (left.length) throw new Error(`exchange: ${left.length} item(s) did not move`);
 }
 
+// The GM follows the trades and the searches of the players, each in a window of its own.
+const gmWatchWindows = createGmWatchWindows({
+  tradeTemplatePath: `${SYSTEM_ROOT_PATH}/templates/apps/trade-watch.html`,
+  searchTemplatePath: `${SYSTEM_ROOT_PATH}/templates/apps/search-watch.html`,
+  decorateWindow: app => renderBloodmanDialogBrand(app),
+  translate: (key, data) => t(key, data),
+  logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)
+});
+
 const tradeAuthority = createTradeAuthority({
   getCurrentUserId: () => String(game.user?.id || ""),
   isPrimaryAuthority: () => isCurrentUserPrimaryPrivilegedOperator(),
@@ -2946,6 +2956,10 @@ const tradeAuthority = createTradeAuthority({
     speaker: { alias: t("BLOODMAN.Trade.WindowTitle") },
     content: buildTradeChatContent({ sides, translate: (key, data) => t(key, data) })
   }),
+  observe: event => {
+    if (event.kind === "state") gmWatchWindows.showTrade(event.view);
+    else gmWatchWindows.closeTrade(event.tradeId);
+  },
   currencyMax: CURRENCY_CURRENT_MAX,
   randomId: () => foundry.utils.randomID(),
   logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)
@@ -3060,6 +3074,10 @@ const searchAuthority = createSearchAuthority({
     speaker: { alias: t("BLOODMAN.Search.WindowTitle") },
     content: buildSearchChatContent({ searcherName, targetName, items, money, translate: (key, data) => t(key, data) })
   }),
+  observe: event => {
+    if (event.kind === "state") gmWatchWindows.showSearch(event.view, event.taken);
+    else gmWatchWindows.closeSearch(event.searchId);
+  },
   currencyMax: CURRENCY_CURRENT_MAX,
   randomId: () => foundry.utils.randomID(),
   logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)

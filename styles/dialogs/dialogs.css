@@ -1134,3 +1134,44 @@
     transition: none !important;
   }
 }
+
+/* ---------- What the GM sees of a trade or a search (templates/apps/*-watch.html) ---------- */
+/* Read only: the rows of the trade window, without buttons. */
+
+.application.bm-gm-watch {
+  min-width: 440px;
+}
+
+.bm-gm-watch .bm-trade-side {
+  min-height: 160px;
+}
+
+.bm-gm-watch .bm-search-items,
+.bm-gm-watch .bm-gm-watch-taken {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.bm-gm-watch-heading {
+  margin: 4px 0 0;
+  border: none;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bm-ds-label);
+}
+
+.bm-gm-watch .bm-trade-empty {
+  min-height: 0;
+  margin: 0;
+}
+
+.bm-gm-watch .bm-trade-help {
+  font-style: italic;
+}
+
+/* The GM's chat line when a player reloads. */
+.bm-reload-chat i {
+  color: #e6c25a;
+}

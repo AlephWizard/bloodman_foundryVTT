@@ -71,10 +71,20 @@ export function createTradeAuthority({
   randomId = () => Math.random().toString(36).slice(2, 12),
   setTimer = (callback, delay) => setTimeout(callback, delay),
   clearTimer = handle => clearTimeout(handle),
+  // The GM follows each trade in a window of their own (src/ui/gm-watch-windows.mjs).
+  observe = () => {},
   logWarn = () => {}
 } = {}) {
   const sessions = new Map();
   const inviteTimers = new Map();
+
+  function tellObserver(event) {
+    try {
+      observe(event);
+    } catch (error) {
+      logWarn("trade: GM window failed", { error });
+    }
+  }
   const refreshTimers = new Map();
 
   function send(type, userIds, payload = {}) {
@@ -116,6 +126,7 @@ export function createTradeAuthority({
     const refresh = refreshTimers.get(session.id);
     if (refresh) clearTimer(refresh);
     refreshTimers.delete(session.id);
+    tellObserver({ kind: "closed", tradeId: session.id, reason });
     // Named by their character, as in the rest of the trade.
     const bySide = getTradeSide(session, byUserId);
     send(TRADE_MESSAGE_TYPES.closed, participantIds(session), {
@@ -207,6 +218,7 @@ export function createTradeAuthority({
     const view = await buildView(session);
     if (!sessions.has(session.id)) return;
     send(TRADE_MESSAGE_TYPES.state, participantIds(session), { tradeId: session.id, view });
+    tellObserver({ kind: "state", view });
   }
 
   async function onRequest(data, requester) {

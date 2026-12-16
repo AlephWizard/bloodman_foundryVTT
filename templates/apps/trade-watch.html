@@ -1,0 +1,50 @@
+{{!-- What the GM sees of a trade between two players (src/ui/gm-watch-windows.mjs). Read only. --}}
+<div class="bm-trade bm-gm-watch-body">
+  <div class="bm-trade-sides">
+    {{#each sides as |side|}}
+      {{#if @index}}<div class="bm-trade-arrows" aria-hidden="true"><i class="fa-solid fa-right-left"></i></div>{{/if}}
+      <section class="bm-trade-side {{#if side.ready}}is-ready{{/if}}">
+        <header class="bm-trade-head">
+          <img class="bm-trade-portrait" src="{{side.actorImg}}" alt="" />
+          <div class="bm-trade-who">
+            <span class="bm-trade-name">{{side.actorName}}</span>
+            <span class="bm-trade-role">{{localize "BLOODMAN.Watch.Gives"}}{{#if side.userName}} · {{side.userName}}{{/if}}</span>
+          </div>
+          <span class="bm-trade-badge {{#if side.ready}}is-ready{{/if}}">
+            {{#if side.ready}}<i class="fa-solid fa-check" aria-hidden="true"></i> {{localize "BLOODMAN.Trade.Ready"}}{{else}}{{localize "BLOODMAN.Trade.NotReady"}}{{/if}}
+          </span>
+        </header>
+        <ol class="bm-trade-items">
+          {{#each side.items}}
+            <li class="bm-trade-item">
+              <div class="bm-trade-item-main">
+                <img class="bm-trade-item-img" src="{{this.img}}" alt="" />
+                <span class="bm-trade-item-name">{{this.name}}</span>
+              </div>
+              {{#if this.children.length}}
+                <ul class="bm-trade-children">
+                  {{#each this.children}}<li><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> {{this}}</li>{{/each}}
+                </ul>
+              {{/if}}
+            </li>
+          {{else}}
+            <li class="bm-trade-empty">{{localize "BLOODMAN.Trade.NothingYet"}}</li>
+          {{/each}}
+        </ol>
+        <div class="bm-trade-money is-theirs">
+          <i class="fa-solid fa-coins" aria-hidden="true"></i>
+          <span class="bm-trade-money-label">{{localize "BLOODMAN.Trade.Money"}}</span>
+          <strong class="bm-trade-money-value">{{side.moneyLabel}}</strong>
+        </div>
+      </section>
+    {{/each}}
+  </div>
+
+  {{#if blockedMessage}}
+    <p class="bm-trade-blocked"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{blockedMessage}}</p>
+  {{/if}}
+
+  <footer class="bm-trade-footer">
+    <p class="bm-trade-help">{{localize "BLOODMAN.Watch.TradeHelp"}}</p>
+  </footer>
+</div>

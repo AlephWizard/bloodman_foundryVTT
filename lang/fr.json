@@ -421,6 +421,17 @@
       "ChatMoney": "{amount} de monnaie",
       "ChatNothing": "rien"
     },
+    "Watch": {
+      "TradeTitle": "Échange · {first} et {second}",
+      "SearchTitle": "Fouille · {searcher} fouille {target}",
+      "Gives": "Donne",
+      "SearchedBy": "Fouillé par {name}",
+      "Left": "Encore sur le personnage",
+      "Taken": "Pris par {name}",
+      "NothingTaken": "Rien pour l'instant.",
+      "TradeHelp": "Vue du MJ, mise à jour en direct. Elle se ferme d'elle-même à la fin de l'échange.",
+      "SearchHelp": "Vue du MJ, mise à jour en direct. Elle se ferme d'elle-même à la fin de la fouille."
+    },
     "Reload": {
       "GmNotice": "{actor} recharge {item} ({loaded} dans l'arme, {stock} en réserve)."
     },

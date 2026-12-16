@@ -61,10 +61,20 @@ export function createSearchAuthority({
   randomId = () => Math.random().toString(36).slice(2, 12),
   setTimer = (callback, delay) => setTimeout(callback, delay),
   clearTimer = handle => clearTimeout(handle),
+  // The GM follows each search in a window of their own (src/ui/gm-watch-windows.mjs).
+  observe = () => {},
   logWarn = () => {}
 } = {}) {
   const sessions = new Map();
   const answerTimers = new Map();
+
+  function tellObserver(event) {
+    try {
+      observe(event);
+    } catch (error) {
+      logWarn("search: GM window failed", { error });
+    }
+  }
   const refreshTimers = new Map();
   // One move at a time on a character: two players searching the same body cannot take the same item.
   const targetLocks = new Map();
@@ -190,6 +200,7 @@ export function createSearchAuthority({
     const view = await buildView(session, actors);
     if (!sessions.has(session.id) || session.status !== "open") return;
     send(SEARCH_MESSAGE_TYPES.state, [session.searcher.userId], { searchId: session.id, view });
+    tellObserver({ kind: "state", view, taken: session.taken });
   }
 
   // Everyone searching the same body sees what is left.
@@ -230,6 +241,7 @@ export function createSearchAuthority({
       }
     }
     session.status = "closed";
+    tellObserver({ kind: "closed", searchId: session.id, reason });
     send(SEARCH_MESSAGE_TYPES.closed, [session.searcher.userId], {
       searchId: session.id,
       reason,

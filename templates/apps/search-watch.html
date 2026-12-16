@@ -1,0 +1,60 @@
+{{!-- What the GM sees of a search (src/ui/gm-watch-windows.mjs): what is left on the body, what the
+     player took so far. Read only. --}}
+<div class="bm-search bm-gm-watch-body">
+  <header class="bm-trade-head bm-search-head">
+    <img class="bm-trade-portrait" src="{{targetImg}}" alt="" />
+    <div class="bm-trade-who">
+      <span class="bm-trade-name">{{targetName}}</span>
+      <span class="bm-trade-role">{{localize "BLOODMAN.Watch.SearchedBy" name=searcherName}}</span>
+    </div>
+  </header>
+
+  <h3 class="bm-gm-watch-heading">{{localize "BLOODMAN.Watch.Left"}}</h3>
+  <ol class="bm-trade-items bm-search-items">
+    {{#each items}}
+      <li class="bm-trade-item">
+        <div class="bm-trade-item-main">
+          <img class="bm-trade-item-img" src="{{this.img}}" alt="" />
+          <span class="bm-trade-item-name">{{this.name}}</span>
+        </div>
+        {{#if this.children.length}}
+          <ul class="bm-trade-children">
+            {{#each this.children}}<li><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> {{this}}</li>{{/each}}
+          </ul>
+        {{/if}}
+      </li>
+    {{else}}
+      <li class="bm-trade-empty"><i class="fa-solid fa-box-open" aria-hidden="true"></i> {{localize "BLOODMAN.Search.NothingLeft"}}</li>
+    {{/each}}
+  </ol>
+  <div class="bm-trade-money is-theirs">
+    <i class="fa-solid fa-coins" aria-hidden="true"></i>
+    <span class="bm-trade-money-label">{{localize "BLOODMAN.Search.Money"}}</span>
+    <strong class="bm-trade-money-value">{{moneyLabel}}</strong>
+  </div>
+
+  <h3 class="bm-gm-watch-heading">{{localize "BLOODMAN.Watch.Taken" name=searcherName}}</h3>
+  {{#if hasTaken}}
+    <ol class="bm-trade-items bm-gm-watch-taken">
+      {{#each takenItems}}
+        <li class="bm-trade-item">
+          <div class="bm-trade-item-main"><span class="bm-trade-item-name">{{this.name}}</span></div>
+          {{#if this.children.length}}
+            <ul class="bm-trade-children">
+              {{#each this.children}}<li><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> {{this}}</li>{{/each}}
+            </ul>
+          {{/if}}
+        </li>
+      {{/each}}
+      {{#if hasTakenMoney}}
+        <li class="bm-trade-item"><div class="bm-trade-item-main"><i class="fa-solid fa-coins" aria-hidden="true"></i> <span class="bm-trade-item-name">{{takenMoneyLabel}}</span></div></li>
+      {{/if}}
+    </ol>
+  {{else}}
+    <p class="bm-trade-empty">{{localize "BLOODMAN.Watch.NothingTaken"}}</p>
+  {{/if}}
+
+  <footer class="bm-trade-footer">
+    <p class="bm-trade-help">{{localize "BLOODMAN.Watch.SearchHelp"}}</p>
+  </footer>
+</div>
