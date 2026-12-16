@@ -8,7 +8,7 @@
   - La relance marche aussi. Un jet fait sans cible se relance sans cible (nouveau dé dans le chat, mêmes coûts qu'une relance normale).
   - Avec une ou plusieurs cibles, rien ne change.
 - Coffre commun du groupe.
-  - Un bouton (une petite caisse) apparaît à côté du sac, dans l'onglet Équipement des fiches joueur. Il n'existe pas sur les fiches de PNJ.
+  - Un bouton « Coffre commun » (une icône de coffre) apparaît sous le dernier objet, dans l'onglet Équipement des fiches joueur. Il n'existe pas sur les fiches de PNJ.
   - Quand un joueur appuie dessus, le MJ reçoit la question « … veut ouvrir le coffre commun. L'y autorisez-vous ? ». Sans réponse au bout d'une minute, le coffre reste fermé. Le MJ, lui, ouvre le coffre sans question, depuis la fiche de n'importe quel joueur.
   - Le joueur glisse un objet de sa fiche dans la fenêtre pour le ranger, et le reprend avec « Prendre ». Ce qui est rangé dans un objet (« Équipé avec ») part avec lui. La case Monnaie sert à déposer ou reprendre de l'argent.
   - Tout le groupe voit le même coffre. Si deux joueurs l'ont ouvert en même temps, chacun voit tout de suite ce que l'autre range ou prend.

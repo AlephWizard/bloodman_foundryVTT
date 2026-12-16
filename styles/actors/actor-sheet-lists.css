@@ -808,6 +808,45 @@
   cursor: pointer;
 }
 
+/* Shared chest of the group, right under the last object, aligned with the items: it opens the
+   chest (the GM says yes first). Its icon is images/shared-chest.svg, painted in the text colour. */
+.bm-sheet .bm-shared-chest-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  height: 26px;
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 0 11px 0 8px;
+  border: 1px solid #7b828a;
+  border-radius: var(--bm-sheet-radius);
+  background: #242931;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--bm-sheet-label);
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.bm-sheet .bm-shared-chest-button:is(:hover, :focus-visible) {
+  border-color: #c9ced3;
+  color: #e2e5e8;
+}
+
+.bm-sheet .bm-shared-chest-icon {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  background-color: currentColor;
+  -webkit-mask: url("../../images/shared-chest.svg") center / contain no-repeat;
+  mask: url("../../images/shared-chest.svg") center / contain no-repeat;
+}
+
 /* Bag counter. */
 
 .bm-sheet .carry-slots-indicator {
@@ -827,36 +866,6 @@
   font-weight: 600;
   line-height: 1;
   color: #e2e5e8;
-}
-
-/* Shared chest of the group, beside the bag: it opens the chest (the GM says yes first). */
-.bm-sheet .bm-shared-chest-button {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-self: stretch;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  min-height: 0;
-  margin: -1px 0 -1px auto;
-  padding: 0;
-  border: 1px solid #7b828a;
-  border-radius: var(--bm-sheet-radius);
-  background: #242931;
-  font-size: 12px;
-  line-height: 1;
-  color: var(--bm-sheet-label);
-  cursor: pointer;
-}
-
-.bm-sheet .bm-shared-chest-button:hover,
-.bm-sheet .bm-shared-chest-button:focus-visible {
-  border-color: #c9ced3;
-  color: #e2e5e8;
-}
-
-.bm-sheet .bm-shared-chest-button + .carry-slots-indicator {
-  margin-left: 0;
 }
 
 .bm-sheet .carry-slots-indicator .carry-slots-sep {

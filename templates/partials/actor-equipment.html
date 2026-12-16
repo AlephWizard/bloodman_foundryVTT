@@ -216,7 +216,6 @@
       <section class="equip-block equip-block-objects bm-list-section" data-item-list-drop-target="true" data-item-list-drop-below="true" data-bm-block="objects">
         <h2 class="bm-panel-title equip-title equip-title-row">
           <span class="bm-panel-title-label"><i class="fa-solid fa-box-open" aria-hidden="true"></i> {{localize "BLOODMAN.Equipment.Objects"}}</span>
-          {{#if showSharedChestButton}}<button type="button" class="bm-shared-chest-button" data-tooltip="{{localize 'BLOODMAN.Chest.ButtonTooltip'}}" aria-label="{{localize 'BLOODMAN.Chest.ButtonTooltip'}}"><i class="fa-solid fa-box-archive" aria-hidden="true"></i></button>{{/if}}
           <span class="carry-slots-indicator" data-tooltip="{{localize 'BLOODMAN.Equipment.BagCapacity'}}"><i class="fa-solid fa-backpack carry-slots-icon" aria-hidden="true"></i><span class="carry-slots-count">{{carriedItemsCount}}</span><span class="carry-slots-sep">/</span>{{#if canEditCarriedItemsLimit}}<input type="number" name="system.equipment.carriedItemsMax" class="carried-items-limit-input" value="{{carriedItemsLimit}}" min="0" step="1" aria-label="{{localize 'BLOODMAN.Equipment.BagCapacity'}}" />{{else}}<span class="carry-slots-max">{{carriedItemsLimit}}</span>{{/if}}</span>
         </h2>
         <textarea
@@ -257,6 +256,13 @@
             <li class="bm-empty-list">{{localize "BLOODMAN.Sheet.EmptyObjects"}}</li>
           {{/each}}
         </ol>
+        {{!-- Shared chest of the group, right under the last object (player characters only). --}}
+        {{#if showSharedChestButton}}
+          <button type="button" class="bm-shared-chest-button" data-tooltip="{{localize 'BLOODMAN.Chest.ButtonTooltip'}}">
+            <span class="bm-shared-chest-icon" aria-hidden="true"></span>
+            <span class="bm-shared-chest-label">{{localize "BLOODMAN.Chest.ButtonLabel"}}</span>
+          </button>
+        {{/if}}
       </section>
     </div>
   </div>

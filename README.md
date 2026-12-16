@@ -28,3 +28,7 @@ Ouvrez un ticket sur la page [Issues](https://github.com/AlephWizard/bloodman_fo
 
 © 2026 Abel Guillouet. Système libre d'utilisation à des fins non commerciales, sous licence
 [CC BY-NC 4.0](LICENSE). Toute utilisation commerciale demande l'accord écrit de l'auteur.
+
+L'icône du coffre commun (`images/shared-chest.svg`) vient de
+[Material Design Icons](https://pictogrammers.com/library/mdi/icon/treasure-chest/) (Pictogrammers),
+sous licence [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).

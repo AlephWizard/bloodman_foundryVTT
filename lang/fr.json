@@ -472,6 +472,7 @@
     "Chest": {
       "ActorName": "Coffre commun",
       "WindowTitle": "Coffre commun",
+      "ButtonLabel": "Coffre commun",
       "ButtonTooltip": "Coffre commun du groupe. Le MJ doit accepter chaque ouverture.",
       "SharedBy": "Partagé par tout le groupe",
       "CapacityTooltip": "Place prise dans le coffre. Le MJ règle la place totale.",
