@@ -76,6 +76,8 @@ export function createTradeClient({
   hasActiveAuthority = () => false,
   isPlayerCharacter = actor => actor?.type === "personnage",
   isTradeableItemType = () => true,
+  // The item itself: a power put in the equipment (an implant) is an "objet" that does not trade.
+  isTradeableItem = item => isTradeableItemType(item?.type),
   getWallet = () => 0,
   getDragEventData = () => null,
   resolveUuid = async () => null,
@@ -171,7 +173,7 @@ export function createTradeClient({
       notify("warn", "BLOODMAN.Trade.NoticeOnlyYours");
       return;
     }
-    if (!isTradeableItemType(item.type)) {
+    if (!isTradeableItem(item)) {
       notify("warn", "BLOODMAN.Trade.NoticeNotTradeable", { name: item.name });
       return;
     }

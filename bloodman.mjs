@@ -168,7 +168,7 @@ import {
   renderBloodmanDialogBrand
 } from "./src/ui/dialog-rendering.mjs";
 import { createTradeAuthority } from "./src/hooks/trade-authority.mjs";
-import { buildTradeChatContent } from "./src/rules/item-trade.mjs";
+import { buildTradeChatContent, isPowerOriginItem } from "./src/rules/item-trade.mjs";
 import { createTradeClient } from "./src/ui/trade-window.mjs";
 import { createSearchAuthority } from "./src/hooks/search-authority.mjs";
 import { buildSearchChatContent, isSearchTakeableItem } from "./src/rules/item-search.mjs";
@@ -2856,6 +2856,17 @@ function isTradeItemType(type) {
   return CARRIED_ITEM_TYPES.has(String(type || "").trim().toLowerCase());
 }
 
+// What may change hands (trade, search, shared chest): a carried item, not a power put in the
+// equipment (an implant).
+function isExchangeableItem(item) {
+  return isTradeItemType(item?.type) && !isPowerOriginItem(item);
+}
+
+// The items stored in an item that leave with it: an implant stored in it stays on the character.
+function getExchangeChildItems(actor, item) {
+  return getEquiperAvecChildItemsForParent(actor, item).filter(child => !isPowerOriginItem(child));
+}
+
 async function resolveTradeActor(uuid) {
   const id = String(uuid || "").trim();
   if (!id || typeof fromUuid !== "function") return null;
@@ -2904,6 +2915,7 @@ async function transferExchangeItems({ sourceActor, targetActor, items }) {
     ownerLevel: Number(CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3),
     isGM: true,
     createItemOptions: { [VOYAGE_XP_SKIP_CREATE_OPTION]: true },
+    keepChild: isPowerOriginItem,
     renderTarget: () => renderOpenActorSheetsForActor(targetActor)
   });
   const left = items.filter(item => sourceActor.items?.get?.(item.id));
@@ -2919,9 +2931,9 @@ const tradeAuthority = createTradeAuthority({
   isPlayerCharacter: actor => actor?.type === PLAYER_ACTOR_TYPE,
   userOwnsActor: (actor, user) => Boolean(actor?.testUserPermission?.(user, "OWNER")),
   pickActorPlayer: pickTradeActorPlayer,
-  isTradeableItem: item => isTradeItemType(item?.type),
+  isTradeableItem: isExchangeableItem,
   getItemParentId: (item, actor) => getLinkedParentItemId(item, actor),
-  getChildItems: (actor, item) => getEquiperAvecChildItemsForParent(actor, item),
+  getChildItems: getExchangeChildItems,
   getCarryState: getExchangeCarryState,
   // What leaves the bag: the items that count in it now (an item inside another one does not).
   getOutgoingSlots: (item, actor) => (isCarriedItemCountedForCarry(item, actor) ? getCarriedItemInventorySlots(item) : 0),
@@ -2944,6 +2956,7 @@ const tradeClient = createTradeClient({
   hasActiveAuthority: () => getActivePrivilegedOperatorIds().length > 0,
   isPlayerCharacter: actor => actor?.type === PLAYER_ACTOR_TYPE,
   isTradeableItemType: isTradeItemType,
+  isTradeableItem: isExchangeableItem,
   getWallet: getActorCurrencyCurrent,
   getDragEventData: event => getDragEventData(event),
   resolveUuid: async uuid => {
@@ -3037,7 +3050,7 @@ const searchAuthority = createSearchAuthority({
   dismissQuestion: dismissSearchQuestion,
   isTakeableItem: item => isSearchTakeableItem(item, { isCarriedType: isTradeItemType }),
   getItemParentId: (item, actor) => getLinkedParentItemId(item, actor),
-  getChildItems: (actor, item) => getEquiperAvecChildItemsForParent(actor, item),
+  getChildItems: getExchangeChildItems,
   getCarryState: getExchangeCarryState,
   getIncomingSlots: getExchangeIncomingSlots,
   getWallet: getActorCurrencyCurrent,

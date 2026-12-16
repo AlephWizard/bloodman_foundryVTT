@@ -6,8 +6,23 @@
 // An invitation with no answer is dropped after this time.
 export const TRADE_INVITE_TIMEOUT_MS = 30_000;
 
+const POWER_ITEM_TYPES = new Set(["pouvoir", "aptitude"]);
+
 function toId(value) {
   return String(value ?? "").trim();
+}
+
+/**
+ * A power or an aptitude, also once it was put in the equipment: a power dropped on the equipment
+ * tab, or stored in an item ("équipé avec"), is kept as an "objet" that remembers it was a power.
+ * Implants are such powers. They never change hands (trade, search, shared chest), and they stay on
+ * the character when the item they are stored in leaves.
+ */
+export function isPowerOriginItem(item) {
+  const type = String(item?.type || "").trim().toLowerCase();
+  if (POWER_ITEM_TYPES.has(type)) return true;
+  const originalType = String(item?.system?.link?.originalItemType || "").trim().toLowerCase();
+  return POWER_ITEM_TYPES.has(originalType);
 }
 
 function toNumber(value, fallback = 0) {

@@ -97,7 +97,9 @@ export function createActorItemTransferRules({
     return data.system.link;
   }
 
-  function collectLinkedChildrenForTransfer(sourceActor, parentItem) {
+  // keepChild: a child that stays on the giver (a power such as an implant). It is not moved, and
+  // deleting its parent on the giver frees it there (item-links cleanup).
+  function collectLinkedChildrenForTransfer(sourceActor, parentItem, keepChild = null) {
     if (!sourceActor?.items || !parentItem) return [];
     const parentId = String(parentItem?.id || "").trim();
     if (!parentId) return [];
@@ -116,6 +118,7 @@ export function createActorItemTransferRules({
         : child;
       const childLink = normalizeItemLinkData(childData);
       if (childLink.parentItemId && childLink.parentItemId !== parentId) continue;
+      if (typeof keepChild === "function" && keepChild(child)) continue;
       children.push(child);
     }
     return children;
@@ -125,7 +128,8 @@ export function createActorItemTransferRules({
     targetActor,
     sourceActor,
     droppedItem,
-    itemCreateOptions
+    itemCreateOptions,
+    keepChild = null
   } = {}) {
     if (!targetActor || !sourceActor || !droppedItem) return null;
 
@@ -135,7 +139,7 @@ export function createActorItemTransferRules({
         : droppedItem
     );
     const sourceParentLink = normalizeItemLinkData(sourceParentData);
-    const linkedChildren = collectLinkedChildrenForTransfer(sourceActor, droppedItem);
+    const linkedChildren = collectLinkedChildrenForTransfer(sourceActor, droppedItem, keepChild);
     const sourceDeleteIds = [String(droppedItem?.id || "").trim(), ...linkedChildren.map(child => String(child?.id || "").trim())]
       .filter(Boolean);
 
@@ -230,7 +234,8 @@ export function createActorItemTransferRules({
     ownerLevel = 3,
     isGM = false,
     renderTarget,
-    createItemOptions
+    createItemOptions,
+    keepChild = null
   } = {}) {
     if (!Array.isArray(transferEntries) || !transferEntries.length) return null;
     if (!targetActor) return null;
@@ -273,7 +278,8 @@ export function createActorItemTransferRules({
           targetActor,
           sourceActor,
           droppedItem,
-          itemCreateOptions
+          itemCreateOptions,
+          keepChild
         });
         if (!Array.isArray(transferredBundle) || !transferredBundle.length) continue;
         createdItems.push(...transferredBundle);

@@ -355,6 +355,34 @@ async function run() {
   }]]);
   assert.deepEqual(linkedDeletes, [["parent-a", "child-a", "child-b", "child-c"]]);
 
+  // Trade, search, shared chest: the powers stored in the item (implants) stay on the giver.
+  const keptCreates = [];
+  const keptDeletes = [];
+  const keptUpdates = [];
+  const keptResult = await buildRules().applyActorToActorItemTransfer({
+    targetActor: {
+      id: "target",
+      isOwner: true,
+      createEmbeddedDocuments: async (_type, docs) => {
+        keptCreates.push(docs);
+        return keptCreates.length === 1 ? [{ id: "parent-created" }] : docs.map((_doc, index) => ({ id: `child-created-${index + 1}` }));
+      },
+      updateEmbeddedDocuments: async (_type, updates) => {
+        keptUpdates.push(updates);
+        return updates;
+      },
+      deleteEmbeddedDocuments: async () => {}
+    },
+    transferEntries: [{ droppedItem: linkedParent, sourceActor: { ...linkedSource, deleteEmbeddedDocuments: async (_type, ids) => keptDeletes.push(ids) } }],
+    isGM: true,
+    keepChild: child => ["pouvoir", "aptitude"].includes(child.type)
+  });
+  assert.equal(keptResult.length, 2);
+  assert.equal(keptCreates[1].length, 1);
+  assert.equal(keptCreates[1][0].name, "Viseur ancien");
+  assert.deepEqual(keptUpdates[0][0]["system.link.equiperAvec"], ["child-created-1"]);
+  assert.deepEqual(keptDeletes, [["parent-a", "child-c"]], "the powers are not deleted from the giver");
+
   const isolationPayloads = [];
   const isolationRules = buildRules();
   await isolationRules.applyActorToActorItemTransfer({

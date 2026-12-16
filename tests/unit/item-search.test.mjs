@@ -60,6 +60,12 @@ async function run() {
   assert.equal(isSearchTakeableItem({ type: "objet", system: { searchExcluded: "true" } }, { isCarriedType }), false);
   assert.equal(isSearchTakeableItem({ type: "objet", system: { searchExcluded: false } }, { isCarriedType }), true);
   assert.equal(isSearchTakeableItem({ type: "pouvoir", system: {} }, { isCarriedType }), false, "a power is never taken");
+  assert.equal(
+    isSearchTakeableItem({ type: "objet", system: { link: { originalItemType: "pouvoir" } } }, { isCarriedType }),
+    false,
+    "an implant (a power put in the equipment) is never taken"
+  );
+  assert.equal(isSearchTakeableItem({ type: "objet", system: { link: { originalItemType: "aptitude" } } }, { isCarriedType }), false);
   assert.equal(isSearchTakeableItem(null, { isCarriedType }), false);
 
   // --- The whole search, on the GM's client ---

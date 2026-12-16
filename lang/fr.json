@@ -406,7 +406,7 @@
       "NoticeNoGM": "Échange impossible, aucun MJ n'est connecté.",
       "NoticeInvalid": "Échange impossible avec ce personnage.",
       "NoticeOnlyYours": "Seuls les objets de votre fiche peuvent aller dans l'échange.",
-      "NoticeNotTradeable": "{name} ne peut pas s'échanger. Seuls les armes, protections, objets, soins et rations s'échangent.",
+      "NoticeNotTradeable": "{name} ne peut pas s'échanger. Seuls les armes, protections, objets, soins et rations s'échangent, pas les pouvoirs ni les implants.",
       "NoticeBadMoney": "Tapez un nombre pour la monnaie.",
       "NoticeNotEnoughMoney": "Vous n'avez que {amount} sur vous.",
       "NoticeDone": "Échange terminé.",
