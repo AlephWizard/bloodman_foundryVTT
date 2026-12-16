@@ -421,6 +421,9 @@
       "ChatMoney": "{amount} de monnaie",
       "ChatNothing": "rien"
     },
+    "Reload": {
+      "GmNotice": "{actor} recharge {item} ({loaded} dans l'arme, {stock} en réserve)."
+    },
     "Search": {
       "MenuSearch": "Fouiller",
       "WindowTitle": "Fouille",

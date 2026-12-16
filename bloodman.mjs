@@ -3098,6 +3098,57 @@ const tokenActionMenu = createTokenActionMenu({
   ]
 });
 
+// ---------- Reload of a player's weapon: the GM is told who reloaded ----------
+
+const RELOAD_NOTICE_MESSAGE_TYPE = "reloadNotice";
+
+// Whispered to the GMs, written by the GM's client, so the players do not see it in their chat.
+async function postReloadNoticeForGameMasters(data, sender) {
+  const actor = await resolveTradeActor(data?.actorUuid);
+  if (!actor || actor.type !== PLAYER_ACTOR_TYPE) return;
+  if (!sender?.isGM && !actor.testUserPermission?.(sender, "OWNER")) return;
+  const item = actor.items?.get?.(String(data?.itemId || ""));
+  if (!item) return;
+  const gmIds = (game.users?.contents || Array.from(game.users || [])).filter(user => user.isGM).map(user => user.id);
+  if (!gmIds.length) return;
+  // The numbers come with the message: the GM's copy of the sheet may not have them yet.
+  const count = (value, fallback) => Math.max(0, Math.floor(Number(value ?? fallback) || 0));
+  const loaded = count(data?.loaded, item.system?.loadedAmmo);
+  const capacity = count(item.system?.magazineCapacity, 0);
+  const stock = count(data?.stock, actor.system?.ammo?.stock);
+  const strong = value => `<strong>${escapeChatMarkup(value)}</strong>`;
+  const text = t("BLOODMAN.Reload.GmNotice", {
+    actor: strong(actor.name),
+    item: strong(item.name),
+    loaded: capacity > 0 ? `${loaded} / ${capacity}` : String(loaded),
+    stock
+  });
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    whisper: gmIds,
+    content: `<div class="bm-trade-chat bm-reload-chat"><p><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> ${text}</p></div>`,
+    flags: { bloodman: { reloadNotice: true } }
+  });
+}
+
+// Only for the player characters: the reload of a NPC is the GM's own.
+function notifyGameMastersOfReload(actor, item, { loaded, stock } = {}) {
+  if (!actor || actor.type !== PLAYER_ACTOR_TYPE || !item) return;
+  const payload = {
+    type: RELOAD_NOTICE_MESSAGE_TYPE,
+    actorUuid: String(actor.uuid || ""),
+    itemId: String(item.id || ""),
+    loaded: Number(loaded),
+    stock: Number(stock)
+  };
+  if (isCurrentUserPrimaryPrivilegedOperator()) {
+    Promise.resolve(postReloadNoticeForGameMasters(payload, game.user))
+      .catch(error => bmLog.warn("[bloodman] reload notice failed", { error }));
+    return;
+  }
+  if (hasSocket()) socketEmit(SYSTEM_SOCKET, payload);
+}
+
 // Trade and search messages travel on the system channel; the other handler ignores them.
 function registerTradeSocketHandler() {
   if (!hasSocket()) return;
@@ -3105,6 +3156,14 @@ function registerTradeSocketHandler() {
   if (previous) socketOff(SYSTEM_SOCKET, previous);
   const handler = (data, senderId) => {
     const type = String(data?.type || "");
+    if (type === RELOAD_NOTICE_MESSAGE_TYPE) {
+      const reloader = getAuthenticatedRequestContext(senderId)?.requester || null;
+      if (reloader && isCurrentUserPrimaryPrivilegedOperator()) {
+        Promise.resolve(postReloadNoticeForGameMasters(data, reloader))
+          .catch(error => bmLog.warn("[bloodman] reload notice failed", { error }));
+      }
+      return;
+    }
     const isTrade = type.startsWith("trade");
     if (!isTrade && !type.startsWith("search")) return;
     const sender = getAuthenticatedRequestContext(senderId)?.requester || null;
@@ -8566,6 +8625,7 @@ class BloodmanActorSheet {
       await item.update({ "system.loadedAmmo": reloadPlan.nextMagazine });
       // The reload sound of the weapon (item sheet, under damage and ammunition), heard by everyone.
       void playItemAudio(item, { field: "reloadAudioFile", delayMs: 0 });
+      notifyGameMastersOfReload(this.actor, item, { loaded: reloadPlan.nextMagazine, stock: reloadPlan.nextStock });
     } catch (error) {
       bmLog.warn("[bloodman] weapon reload: loaded ammo update failed", {
         actorId: this.actor?.id,
