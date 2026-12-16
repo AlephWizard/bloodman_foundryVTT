@@ -838,7 +838,7 @@
   justify-content: center;
   width: 30px;
   min-height: 0;
-  margin: -1px 6px -1px auto;
+  margin: -1px 0 -1px auto;
   padding: 0;
   border: 1px solid #7b828a;
   border-radius: var(--bm-sheet-radius);

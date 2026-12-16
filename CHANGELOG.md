@@ -7,6 +7,20 @@
   - Munitions, PP et usage unique sont dépensés comme pour une attaque avec cible.
   - La relance marche aussi. Un jet fait sans cible se relance sans cible (nouveau dé dans le chat, mêmes coûts qu'une relance normale).
   - Avec une ou plusieurs cibles, rien ne change.
+- Coffre commun du groupe.
+  - Un bouton (une petite caisse) apparaît à côté du sac, dans l'onglet Équipement des fiches joueur. Il n'existe pas sur les fiches de PNJ.
+  - Quand un joueur appuie dessus, le MJ reçoit la question « … veut ouvrir le coffre commun. L'y autorisez-vous ? ». Sans réponse au bout d'une minute, le coffre reste fermé. Le MJ, lui, ouvre le coffre sans question, depuis la fiche de n'importe quel joueur.
+  - Le joueur glisse un objet de sa fiche dans la fenêtre pour le ranger, et le reprend avec « Prendre ». Ce qui est rangé dans un objet (« Équipé avec ») part avec lui. La case Monnaie sert à déposer ou reprendre de l'argent.
+  - Tout le groupe voit le même coffre. Si deux joueurs l'ont ouvert en même temps, chacun voit tout de suite ce que l'autre range ou prend.
+  - Le coffre a 20 places au départ. Seul le MJ change ce nombre, dans la fenêtre du coffre. Coffre plein, l'objet reste sur la fiche avec un message. Sac plein, « Prendre » est grisé.
+  - Chaque dépôt et chaque retrait (objet ou monnaie) est écrit dans le chat, visible de tous.
+  - Les pouvoirs, les aptitudes et les implants ne vont pas dans le coffre. Les munitions non plus.
+  - Le coffre est un PNJ nommé « Coffre commun », créé tout seul à la première ouverture. Les joueurs ne le voient pas dans leur liste d'acteurs. Le supprimer vide le coffre.
+- Fouille et échange, implants. Un implant (un pouvoir glissé dans l'équipement) ne se prend plus à la fouille et ne s'échange plus. Un implant rangé dans un objet reste sur le personnage quand l'objet part.
+- Le MJ suit en direct les échanges et les fouilles des joueurs.
+  - Une fenêtre s'ouvre chez le MJ au début de chaque échange ou fouille. Elle montre ce que chacun propose, ou ce qui reste sur le personnage fouillé et ce qui a été pris. Elle se met à jour toute seule.
+  - Elle est en lecture seule, et se ferme d'elle-même à la fin. Si le MJ la ferme, elle ne revient pas pour cet échange ou cette fouille.
+- Rechargement. Quand un joueur recharge une arme de sa fiche, le MJ reçoit un message privé « … recharge … (30 / 30 dans l'arme, 10 en réserve) ». Les joueurs ne le voient pas. Rien ne change pour les PNJ.
 
 ## 0.23.1 (10 décembre 2026)
 
