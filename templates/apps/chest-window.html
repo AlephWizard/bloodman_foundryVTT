@@ -1,0 +1,65 @@
+{{!-- Shared chest of the group (src/ui/chest-window.mjs): what it holds, its money and its room.
+     Items are dropped here from the sheet; each one is taken with "Prendre". --}}
+<div class="bm-search bm-chest">
+  <header class="bm-trade-head bm-search-head bm-chest-head">
+    <span class="bm-chest-icon" aria-hidden="true"><i class="fa-solid fa-box-archive"></i></span>
+    <div class="bm-trade-who">
+      <span class="bm-trade-name">{{chest.name}}</span>
+      <span class="bm-trade-role">{{localize "BLOODMAN.Chest.SharedBy"}}</span>
+    </div>
+    <span class="bm-search-bag bm-chest-load {{#if chestFull}}is-full{{/if}}" data-tooltip="{{localize 'BLOODMAN.Chest.CapacityTooltip'}}">
+      <i class="fa-solid fa-box-archive" aria-hidden="true"></i> {{chestLoad.current}} /
+      {{#if canEditCapacity}}
+        <input type="number" name="chest-capacity" class="bm-chest-capacity" value="{{chestLoad.limit}}" min="0" step="1" aria-label="{{localize 'BLOODMAN.Chest.CapacityTooltip'}}" />
+      {{else}}
+        {{chestLoad.limit}}
+      {{/if}}
+    </span>
+  </header>
+
+  <ol class="bm-trade-items bm-search-items">
+    {{#each chest.items}}
+      <li class="bm-trade-item">
+        <div class="bm-trade-item-main">
+          <img class="bm-trade-item-img" src="{{this.img}}" alt="" />
+          <span class="bm-trade-item-name">{{this.name}}</span>
+          <button type="button" class="bm-search-take" data-chest-take="{{this.id}}" data-tooltip="{{this.takeHint}}" {{#unless this.fits}}disabled{{/unless}}>
+            <i class="fa-solid fa-hand" aria-hidden="true"></i> {{localize "BLOODMAN.Chest.Take"}}
+          </button>
+        </div>
+        {{#if this.children.length}}
+          <ul class="bm-trade-children bm-search-children">
+            {{#each this.children}}
+              <li>
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                <span class="bm-search-child-name">{{this.name}}</span>
+                <button type="button" class="bm-search-take is-small" data-chest-take="{{this.id}}" data-tooltip="{{this.takeHint}}" {{#unless this.fits}}disabled{{/unless}}>{{localize "BLOODMAN.Chest.Take"}}</button>
+              </li>
+            {{/each}}
+          </ul>
+        {{/if}}
+      </li>
+    {{else}}
+      <li class="bm-trade-empty"><i class="fa-solid fa-hand-holding" aria-hidden="true"></i> {{localize "BLOODMAN.Chest.DropHint"}}</li>
+    {{/each}}
+  </ol>
+
+  <div class="bm-trade-money bm-search-money bm-chest-money">
+    <i class="fa-solid fa-coins" aria-hidden="true"></i>
+    <span class="bm-trade-money-label">{{localize "BLOODMAN.Chest.Money"}}</span>
+    <strong class="bm-search-money-left" data-tooltip="{{localize 'BLOODMAN.Chest.MoneyTooltip'}}">{{chest.moneyLabel}}</strong>
+    <input type="text" name="chest-money" class="bm-chest-money-input" inputmode="decimal" autocomplete="off" value="" placeholder="0" aria-label="{{localize 'BLOODMAN.Chest.Money'}}" />
+    <button type="button" class="bm-search-take" data-chest-money-in data-tooltip="{{localize 'BLOODMAN.Chest.DepositMoneyHint'}}" {{#unless hasWallet}}disabled{{/unless}}>{{localize "BLOODMAN.Chest.Deposit"}}</button>
+    <button type="button" class="bm-search-take" data-chest-money-out data-tooltip="{{localize 'BLOODMAN.Chest.TakeMoneyHint'}}" {{#unless chest.hasMoney}}disabled{{/unless}}>{{localize "BLOODMAN.Chest.Take"}}</button>
+  </div>
+
+  <footer class="bm-trade-footer bm-chest-footer">
+    <p class="bm-trade-help">{{localize "BLOODMAN.Chest.Help"}}</p>
+    <span class="bm-search-bag {{#if bagFull}}is-full{{/if}}" data-tooltip="{{localize 'BLOODMAN.Chest.BagTooltip' name=actor.name}}">
+      <i class="fa-solid fa-sack" aria-hidden="true"></i> {{bagLabel}}
+    </span>
+    <span class="bm-search-bag" data-tooltip="{{localize 'BLOODMAN.Trade.WalletTooltip'}}">
+      <i class="fa-solid fa-coins" aria-hidden="true"></i> {{actor.walletLabel}}
+    </span>
+  </footer>
+</div>

@@ -174,6 +174,13 @@ import { createSearchAuthority } from "./src/hooks/search-authority.mjs";
 import { buildSearchChatContent, isSearchTakeableItem } from "./src/rules/item-search.mjs";
 import { createSearchClient } from "./src/ui/search-window.mjs";
 import { createGmWatchWindows } from "./src/ui/gm-watch-windows.mjs";
+import { createChestAuthority } from "./src/hooks/chest-authority.mjs";
+import { createChestClient } from "./src/ui/chest-window.mjs";
+import {
+  SHARED_CHEST_DEFAULT_CAPACITY,
+  SHARED_CHEST_FLAG,
+  buildChestChatContent
+} from "./src/rules/shared-chest.mjs";
 import { createTokenActionMenu } from "./src/ui/token-menu.mjs";
 import { installTokenMenuClass } from "./src/ui/token-right-click.mjs";
 import { getAuthenticatedRequestContext } from "./src/hooks/request-security.mjs";
@@ -3116,6 +3123,118 @@ const tokenActionMenu = createTokenActionMenu({
   ]
 });
 
+// ---------- Shared chest of the group (button beside the bag of a player's sheet) ----------
+
+function isSharedChestActor(actor) {
+  return Boolean(actor?.flags?.[SYSTEM_ID]?.[SHARED_CHEST_FLAG]);
+}
+
+function findSharedChestActor() {
+  return (game.actors?.contents || Array.from(game.actors || [])).find(isSharedChestActor) || null;
+}
+
+// The chest is a NPC of its own, seen by the GM only, made the first time a chest is opened.
+let sharedChestCreation = null;
+async function getSharedChestActor() {
+  const existing = findSharedChestActor();
+  if (existing) return existing;
+  if (!game.user?.isGM || typeof Actor?.create !== "function") return null;
+  if (!sharedChestCreation) {
+    sharedChestCreation = Promise.resolve(Actor.create({
+      name: t("BLOODMAN.Chest.ActorName"),
+      type: NPC_ACTOR_TYPE,
+      img: "icons/svg/chest.svg",
+      ownership: { default: Number(CONST?.DOCUMENT_OWNERSHIP_LEVELS?.NONE ?? 0) },
+      system: { equipment: { carriedItemsMax: SHARED_CHEST_DEFAULT_CAPACITY, monnaiesActuel: 0 } },
+      flags: { [SYSTEM_ID]: { [SHARED_CHEST_FLAG]: true } }
+    })).finally(() => {
+      sharedChestCreation = null;
+    });
+  }
+  return sharedChestCreation;
+}
+
+const chestQuestions = new Map();
+
+async function askGameMasterForChest({ sessionId, userName, actorName }) {
+  const DialogV2 = foundry?.applications?.api?.DialogV2;
+  if (typeof DialogV2?.wait !== "function") return false;
+  const strong = value => `<strong>${escapeChatMarkup(value)}</strong>`;
+  const result = await DialogV2.wait({
+    classes: ["bloodman", "bm-dialog", "bm-search-ask", "bm-chest-ask"],
+    window: { title: t("BLOODMAN.Chest.AskTitle"), icon: "fa-solid fa-box-archive" },
+    content: `<p>${t("BLOODMAN.Chest.AskText", { actor: strong(actorName), user: escapeChatMarkup(userName) })}</p>`,
+    buttons: [
+      { action: "yes", label: t("BLOODMAN.Chest.AskYes"), icon: "fa-solid fa-check" },
+      { action: "no", label: t("BLOODMAN.Chest.AskNo"), icon: "fa-solid fa-xmark" }
+    ],
+    render: (_event, dialog) => {
+      chestQuestions.set(sessionId, dialog);
+      renderBloodmanDialogBrand(dialog);
+    },
+    rejectClose: false
+  });
+  chestQuestions.delete(sessionId);
+  return result === "yes";
+}
+
+function dismissChestQuestion(sessionId) {
+  const dialog = chestQuestions.get(sessionId);
+  chestQuestions.delete(sessionId);
+  dialog?.close?.();
+}
+
+const chestAuthority = createChestAuthority({
+  getCurrentUserId: () => String(game.user?.id || ""),
+  isPrimaryAuthority: () => isCurrentUserPrimaryPrivilegedOperator(),
+  resolveActor: resolveTradeActor,
+  getChest: getSharedChestActor,
+  emit: payload => socketEmit(SYSTEM_SOCKET, payload),
+  deliverLocal: message => chestClient.handleMessage(message, game.user),
+  isPlayerCharacter: actor => actor?.type === PLAYER_ACTOR_TYPE && !isSharedChestActor(actor),
+  userOwnsActor: (actor, user) => Boolean(actor?.testUserPermission?.(user, "OWNER")),
+  askGameMaster: askGameMasterForChest,
+  dismissQuestion: dismissChestQuestion,
+  isStorableItem: isExchangeableItem,
+  getItemParentId: (item, actor) => getLinkedParentItemId(item, actor),
+  getChildItems: getExchangeChildItems,
+  getCarryState: getExchangeCarryState,
+  getChestSlots: chest => getExchangeCarryState(chest).currentSlots,
+  getChestCapacity: chest => getActorCarriedItemsLimit(chest),
+  setChestCapacity: (chest, capacity) => chest.update({ "system.equipment.carriedItemsMax": capacity }),
+  getIncomingSlots: getExchangeIncomingSlots,
+  getWallet: getActorCurrencyCurrent,
+  setWallet: (actor, value) => actor.update({ "system.equipment.monnaiesActuel": value }),
+  transferItems: transferExchangeItems,
+  createChatMessage: entry => ChatMessage.create({
+    speaker: { alias: t("BLOODMAN.Chest.ChatTitle") },
+    content: buildChestChatContent({ ...entry, translate: (key, data) => t(key, data) })
+  }),
+  currencyMax: CURRENCY_CURRENT_MAX,
+  randomId: () => foundry.utils.randomID(),
+  logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)
+});
+
+const chestClient = createChestClient({
+  emit: payload => socketEmit(SYSTEM_SOCKET, payload),
+  isAuthoritySelf: () => isCurrentUserPrimaryPrivilegedOperator(),
+  handleLocally: payload => chestAuthority.handleMessage(payload, game.user),
+  hasActiveAuthority: () => getActivePrivilegedOperatorIds().length > 0,
+  getDragEventData: event => getDragEventData(event),
+  resolveUuid: async uuid => {
+    if (!uuid || typeof fromUuid !== "function") return null;
+    try {
+      return await fromUuid(uuid);
+    } catch (_error) {
+      return null;
+    }
+  },
+  templatePath: `${SYSTEM_ROOT_PATH}/templates/apps/chest-window.html`,
+  decorateWindow: app => renderBloodmanDialogBrand(app),
+  translate: (key, data) => t(key, data),
+  logWarn: (message, data) => bmLog.warn(`[bloodman] ${message}`, data)
+});
+
 // ---------- Reload of a player's weapon: the GM is told who reloaded ----------
 
 const RELOAD_NOTICE_MESSAGE_TYPE = "reloadNotice";
@@ -3182,6 +3301,14 @@ function registerTradeSocketHandler() {
       }
       return;
     }
+    if (type.startsWith("chest")) {
+      const sender = getAuthenticatedRequestContext(senderId)?.requester || null;
+      if (!sender) return;
+      Promise.resolve(chestAuthority.handleMessage(data, sender))
+        .catch(error => bmLog.warn("[bloodman] chest message failed", { type, error }));
+      chestClient.handleMessage(data, sender);
+      return;
+    }
     const isTrade = type.startsWith("trade");
     if (!isTrade && !type.startsWith("search")) return;
     const sender = getAuthenticatedRequestContext(senderId)?.requester || null;
@@ -3202,6 +3329,8 @@ Hooks.on("userConnected", (user, connected) => {
   tradeClient.onUserDisconnected(user?.id);
   searchAuthority.onUserDisconnected(user?.id);
   searchClient.onUserDisconnected(user?.id);
+  chestAuthority.onUserDisconnected(user?.id);
+  chestClient.onUserDisconnected(user?.id);
 });
 // The menu of a token stays by the pointer: it closes when the map moves or changes.
 Hooks.on("canvasPan", () => tokenActionMenu.close());
@@ -3211,11 +3340,13 @@ for (const hookName of ["createItem", "updateItem", "deleteItem"]) {
   Hooks.on(hookName, item => {
     tradeAuthority.onActorChanged(item?.parent);
     searchAuthority.onActorChanged(item?.parent);
+    chestAuthority.onActorChanged(item?.parent, { isChest: isSharedChestActor(item?.parent) });
   });
 }
 Hooks.on("updateActor", actor => {
   tradeAuthority.onActorChanged(actor);
   searchAuthority.onActorChanged(actor);
+  chestAuthority.onActorChanged(actor, { isChest: isSharedChestActor(actor) });
 });
 // A NPC on the map keeps its items on its token: a change there, or the token removed.
 Hooks.on("updateToken", tokenDocument => searchAuthority.onActorChanged(tokenDocument?.actor));
@@ -6936,6 +7067,7 @@ class BloodmanActorSheet {
       npcRoleBossSeul: npcRole === "boss-seul",
       equipment,
       canEditCarriedItemsLimit: Boolean(game.user?.isGM && isCarriedItemLimitedActorType(this.actor?.type)),
+      showSharedChestButton: Boolean(isPlayerActor && this.isEditable !== false),
       carriedItemsCount,
       carriedItemsLimit,
       weapons,
@@ -7317,6 +7449,13 @@ class BloodmanActorSheet {
       ev.preventDefault();
       ev.stopPropagation();
       await this.rollSimpleAttack();
+    });
+    // Shared chest of the group, beside the bag (player characters only).
+    html.find(".bm-shared-chest-button").click(ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!this.canActFromSheet() || this.actor?.type !== PLAYER_ACTOR_TYPE) return;
+      chestClient.openFor(this.actor);
     });
     // ATTACK button: its letters decrypt themselves on hover. Damage chips: their dice roll.
     html.find(".weapon-simple-attack").each((_index, button) => attachScrambleHover(button));

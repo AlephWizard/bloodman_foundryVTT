@@ -1175,3 +1175,83 @@
 .bm-reload-chat i {
   color: #e6c25a;
 }
+
+/* ---------- Shared chest of the group (templates/apps/chest-window.html) ---------- */
+/* It borrows the rows of the search window: only what differs is styled here. */
+
+.bm-chest {
+  border-radius: var(--bm-ds-radius-lg);
+  outline: 1px dashed transparent;
+  outline-offset: 4px;
+  transition: outline-color 120ms ease;
+}
+
+/* An item held over the window: it will go in the chest. */
+.bm-chest.is-drop-target {
+  outline-color: var(--bm-ds-purple-soft);
+}
+
+.bm-chest-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--bm-ds-border);
+  border-radius: var(--bm-ds-radius);
+  color: #e6c25a;
+  font-size: 20px;
+}
+
+.bm-chest-load input.bm-chest-capacity {
+  width: 46px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+  color: var(--bm-ds-text);
+  font-size: 12px;
+  text-align: center;
+  box-shadow: none;
+}
+
+.bm-chest-money input[name="chest-money"] {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 26px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--bm-ds-radius);
+  background: var(--bm-ds-field);
+  color: var(--bm-ds-text);
+  font-family: var(--bm-ds-font);
+  font-size: 14px;
+  text-align: right;
+  box-shadow: none;
+}
+
+.bm-chest-money input[name="chest-money"]:focus-visible,
+.bm-chest-load input.bm-chest-capacity:focus-visible {
+  outline: 1px solid var(--bm-ds-purple-soft);
+  outline-offset: 0;
+}
+
+.bm-chest-footer {
+  flex-wrap: wrap;
+}
+
+.bm-chest-chat .bm-trade-chat-title i {
+  color: #e6c25a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-chest {
+    transition: none !important;
+  }
+}
