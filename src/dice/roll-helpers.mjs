@@ -1472,10 +1472,8 @@ async function confirmDamageSplitBeforeSpending(actor, totalDamage, sourceName =
 
 async function applyDamageToTargets(sourceActor, total, options = {}) {
   const targets = Array.from(game.user.targets || []);
-  if (!targets.length) {
-    safeWarn(t("BLOODMAN.Notifications.NoTargetSelected"));
-    return { outputs: [], contextTargets: [] };
-  }
+  // A roll without a target stays in the chat only: the GM takes the damage off by hand.
+  if (!targets.length) return { outputs: [], contextTargets: [] };
   const hasActivePrivilegedOperator = game.users?.some(user => canUserProcessPrivilegedRequests(user)) || false;
   const penetration = toNonNegativeInt(options.penetration, 0);
   const ignoreArmor = toCheckboxBoolean(options.ignoreArmor, false);
@@ -1590,13 +1588,6 @@ async function applyDamageToTargets(sourceActor, total, options = {}) {
   return { outputs, contextTargets };
 }
 
-function ensureDamageTargetsSelectedBeforeRoll() {
-  const targets = Array.from(game.user?.targets || []);
-  if (targets.length > 0) return true;
-  safeWarn(t("BLOODMAN.Notifications.NoTargetSelected"));
-  return false;
-}
-
 // Damage of any item: its die, its ammunition when it fires at distance, its PP cost.
 // options.formula: the die the sheet shows. options.weaponCategory: "distance", "corps" or "" (an item
 // that is not a weapon and has no choice ticked). options.canRoll only checks (enough PP) once the
@@ -1632,7 +1623,7 @@ export async function doDamageRoll(actor, item, options = {}) {
       return null;
     }
   }
-  if (!ensureDamageTargetsSelectedBeforeRoll()) return null;
+  // No target needed: without one, the die and its result go to the chat and nothing is applied.
 
   const rawDie = die.toString();
   const defaultFormula = normalizeDamageFormula(rawDie) || "1d4";
@@ -1809,7 +1800,6 @@ export async function doHealRoll(actor, item, options = {}) {
 
 export async function doDirectDamageRoll(actor, formula, sourceName = "", options = {}) {
   if (!actor) return null;
-  if (!ensureDamageTargetsSelectedBeforeRoll()) return null;
   const sourceItem = actor.items?.get?.(String(options.itemId || ""));
   const ignoreArmor = toCheckboxBoolean(options.ignoreArmor ?? sourceItem?.system?.ignoreArmor, false);
   const defaultFormula = normalizeDamageFormula(formula) || "1d4";

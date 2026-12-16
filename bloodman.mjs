@@ -8679,27 +8679,32 @@ class BloodmanActorSheet {
     if (!context || state?.itemId !== rerollItemId) return;
     if (!isItemRerollContextValid(context)) return;
     if (shouldBlockByRerollWindow(this.actor?.type, this.isRerollWindowActive(state?.at))) return;
-    const targetResolution = resolveItemRerollTargets({
-      contextTargets: context.targets,
-      selectedTargets: Array.from(game.user.targets || []),
-      requestedTotalDamage: Number(context.totalDamage || 0)
-    });
-    let targets = targetResolution.targets;
-    if (targetResolution.fallbackUsed) context.targets = targets;
-    if (!targets.length) {
-      ui.notifications?.warn(t("BLOODMAN.Notifications.NoTargetSelected"));
-      return;
-    }
-    if (!this.isDamageRerollReady({ ...context, targets })) {
-      ui.notifications?.warn(t("BLOODMAN.Notifications.RerollNotReady"));
-      this.render(false);
-      return;
-    }
-    // Without a GM (or an assistant) connected, a player can only change the targets they own.
-    // The reroll is refused before any PP is spent when one target belongs to someone else.
-    if (!game.user?.isGM && !game.users?.activeGM && !this.canApplyRerollLocally(targets)) {
-      ui.notifications?.warn(tl("BLOODMAN.Notifications.RerollRequiresGM", "Aucun MJ connecte pour appliquer la relance. Aucun PP n'a ete depense."));
-      return;
+    // A roll made without a target is rerolled the same way: a new die in the chat, nothing applied,
+    // whatever token is targeted now.
+    const withoutTarget = !Array.isArray(context.targets) || context.targets.length === 0;
+    if (!withoutTarget) {
+      const targetResolution = resolveItemRerollTargets({
+        contextTargets: context.targets,
+        selectedTargets: Array.from(game.user.targets || []),
+        requestedTotalDamage: Number(context.totalDamage || 0)
+      });
+      const targets = targetResolution.targets;
+      if (targetResolution.fallbackUsed) context.targets = targets;
+      if (!targets.length) {
+        ui.notifications?.warn(t("BLOODMAN.Notifications.NoTargetSelected"));
+        return;
+      }
+      if (!this.isDamageRerollReady({ ...context, targets })) {
+        ui.notifications?.warn(t("BLOODMAN.Notifications.RerollNotReady"));
+        this.render(false);
+        return;
+      }
+      // Without a GM (or an assistant) connected, a player can only change the targets they own.
+      // The reroll is refused before any PP is spent when one target belongs to someone else.
+      if (!game.user?.isGM && !game.users?.activeGM && !this.canApplyRerollLocally(targets)) {
+        ui.notifications?.warn(tl("BLOODMAN.Notifications.RerollRequiresGM", "Aucun MJ connecte pour appliquer la relance. Aucun PP n'a ete depense."));
+        return;
+      }
     }
 
     const validationMeta = {
@@ -8789,6 +8794,12 @@ class BloodmanActorSheet {
       }),
       flags: buildChatRollFlags(CHAT_ROLL_TYPES.DAMAGE, { chatRollReroll: true })
     });
+
+    if (!allocations.length) {
+      this.markItemReroll(rerollItemId, context);
+      this.render(false);
+      return;
+    }
 
     if (!isCurrentUserPrimaryPrivilegedOperator() && hasActiveGM) {
       for (const target of allocations) target.pending = true;

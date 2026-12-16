@@ -27,6 +27,18 @@ async function run() {
   assert.equal(publicMarkup.includes(">2<"), true);
   assert.equal(publicMarkup.includes("Source :"), false);
   assert.equal(publicMarkup.includes(">G<"), false);
+  assert.equal(publicMarkup.includes("Sans cible"), false);
+
+  // A roll without a target names nobody and says so.
+  const noTargetMarkup = buildDamageRollFlavorMarkup({
+    attackerName: "Croize",
+    targetNames: [],
+    totalDamage: 4
+  });
+  assert.equal(noTargetMarkup.includes("Croize"), true);
+  assert.equal(noTargetMarkup.includes("degats a"), false);
+  assert.equal(noTargetMarkup.includes(">Cible<"), false);
+  assert.equal(noTargetMarkup.includes("Sans cible"), true);
 
   const gmMarkup = buildGmDamageSummaryMarkup({
     attackerName: "Croize",

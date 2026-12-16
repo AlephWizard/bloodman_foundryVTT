@@ -111,10 +111,15 @@ export function buildDamageRollFlavorMarkup({
   ];
   const metaEntries = [];
   if (safeModeTag) metaEntries.push(safeModeTag);
+  // Rolled without a target: nothing was applied, the GM takes the damage off by hand.
+  if (targetSummary.count === 0) metaEntries.push("Sans cible");
+  const targetPart = targetSummary.count > 0
+    ? ` a <strong>${escapeHtml(targetSummary.label)}</strong>`
+    : "";
   return `<section class="bm-damage-chat bm-damage-chat--public">
     <div class="bm-damage-chat-head">
       <p class="bm-damage-chat-eyebrow">Attaque</p>
-      <p class="bm-damage-chat-title"><strong>${escapeHtml(safeAttacker)}</strong> inflige <strong class="bm-damage-chat-title-damage">${safeTotalDamage}</strong> degats a <strong>${escapeHtml(targetSummary.label)}</strong></p>
+      <p class="bm-damage-chat-title"><strong>${escapeHtml(safeAttacker)}</strong> inflige <strong class="bm-damage-chat-title-damage">${safeTotalDamage}</strong> degats${targetPart}</p>
     </div>
     <div class="bm-damage-chat-grid">${buildCards(cards, escapeHtml)}</div>
     ${buildMetaPills(metaEntries, escapeHtml)}

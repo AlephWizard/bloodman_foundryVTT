@@ -1,5 +1,13 @@
 # Journal des versions
 
+## En préparation
+
+- Dégâts sans cible. Un joueur (ou le MJ) peut lancer ses dégâts sans avoir ciblé de jeton, avec une arme, un objet, un pouvoir ou l'attaque simple, sur les fiches joueur et PNJ. Avant, le jet était refusé avec « Aucune cible selectionnee ».
+  - Le dé part dans le chat comme d'habitude. Le message dit « … inflige 4 degats » avec la mention « Sans cible », et rien n'est retiré à personne. Le MJ retire les PV à la main.
+  - Munitions, PP et usage unique sont dépensés comme pour une attaque avec cible.
+  - La relance marche aussi. Un jet fait sans cible se relance sans cible (nouveau dé dans le chat, mêmes coûts qu'une relance normale).
+  - Avec une ou plusieurs cibles, rien ne change.
+
 ## 0.23.1 (10 décembre 2026)
 
 - Case Monnaie des fiches joueur et PNJ, après des retours de joueurs.
